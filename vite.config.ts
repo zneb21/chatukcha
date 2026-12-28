@@ -1,11 +1,13 @@
 import { defineConfig } from 'vitest/config'
 import { VitePWA } from 'vite-plugin-pwa'
 
-export default defineConfig({
-  base: '/chatukcha/',
-  build: { target: 'es2023', chunkSizeWarningLimit: 1800 },
+// `vite build --mode android` makes the copy that goes inside the Android app. It needs no service worker.
+export default defineConfig(({ mode }) => ({
+  base: mode === 'android' ? '/' : '/chatukcha/',
+  build: { outDir: mode === 'android' ? 'dist-android' : 'dist', target: 'es2023', chunkSizeWarningLimit: 1800 },
   plugins: [
     VitePWA({
+      disable: mode === 'android',
       registerType: 'prompt',
       includeAssets: ['apple-touch-icon.png'],
       manifest: {
@@ -33,4 +35,4 @@ export default defineConfig({
     }),
   ],
   test: { include: ['src/**/*.test.ts'] },
-})
+}))

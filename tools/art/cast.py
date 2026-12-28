@@ -13,7 +13,7 @@ CAST = [
     dict(name="bea", skin=3, build="slim", style="ponytail", hair=("cocoa", 1), top=("hoodie", "ube", 2), extras=["headset"], lashes=True),
     dict(name="dodong", skin=1, build="broad", style="balding", hair=("stone", 3), beard="handlebar", age=True, top=("polo", "blue", 1), extras=["towel"], brows="thick"),
     dict(name="vince", skin=4, build="regular", style="slick", hair=("ink", 1), top=("blazer", "stone", 1), shirt=("ink", 1), brows="thick", extras=["badge"]),
-    dict(name="zneb", skin=3, build="regular", style="neat", hair=("ink", 1), top=("polo", "ink", 1), glasses=("square", "ink", 0), extras=["lanyard", "laptop"]),
+    dict(name="zneb", easy=True, skin=3, build="regular", style="tousled", hair=("cocoa", -1), top=("polo", "ink", 1), glasses=("square", "ink", 0), extras=["lanyard", "laptop"]),
     dict(name="amihan", skin=2, build="regular", hat=("hijab", "teal", 3), style="none", hair=("cocoa", 1), top=("cardigan", "wall", 3), shirt=("pink", 3), lashes=True, lips=1),
     dict(name="paeng", skin=1, build="broad", style="afro", hair=("ink", 1), top=("tee", "mango", 3), print="sun", beard="full"),
     dict(name="mika", skin=3, build="slim", style="braids", hair=("cha", 1), top=("blouse", "lemon", 2), print="flowers", glasses=("round", "red", 2), blush=True),

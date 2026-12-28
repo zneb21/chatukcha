@@ -9,7 +9,7 @@ test('a new owner is welcomed once, opens a shop and serves someone, and the sho
   page.on('pageerror', (error) => errors.push(error.message))
   await openGame(page)
   await scene(page, 'welcome')
-  await press(page, 'Next')
+  await press(page, 'Step inside')
   await press(page, 'Next')
   await press(page, 'Start')
   await scene(page, 'title')

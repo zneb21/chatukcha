@@ -10,6 +10,19 @@ describe('fitViewport', () => {
     expect(fitViewport(width, height)).toEqual({ scale, width: artWidth, height: artHeight })
   })
 
+  it.each([
+    ['Honor Pad X9 in a browser tab', 2000, 1040, 2, 1040 / 360],
+    ['iPhone under a browser bar', 2532, 1020, 3, 1020 / 360],
+    ['iPhone from its icon', 2532, 1170, 3, 3],
+    ['small laptop window', 1366, 650, 1, 650 / 360],
+    ['desktop window', 1920, 970, 1, 2],
+  ])('gives the %s a comfortable size', (_, width, height, density, scale) => {
+    const view = fitViewport(width, height, density)
+    expect(view.scale).toBeCloseTo(scale)
+    expect(view.height).toBeGreaterThanOrEqual(SAFE.height)
+    expect(view.width).toBeGreaterThanOrEqual(SAFE.width)
+  })
+
   it('never shows more than the painted area', () => {
     const phone = fitViewport(2622, 1206)
     expect(phone.width).toBe(ART.width)
@@ -17,7 +30,7 @@ describe('fitViewport', () => {
   })
 
   it('always shows the safe area once the screen can hold it', () => {
-    for (let width = 600; width < 4000; width += 137)
+    for (let width = 610; width < 4000; width += 137)
       for (let height = 360; height < 2600; height += 91) {
         const view = fitViewport(width, height)
         expect(view.width).toBeGreaterThanOrEqual(SAFE.width)

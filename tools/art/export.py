@@ -99,24 +99,15 @@ def bench_job(time):
     return f"bench-{time}", (704, 448)
 
 
-def tinted(im):
-    """Fills the body of a clear pitcher with a breath of blue. The game does this itself while a pitcher stands."""
-    from scipy.ndimage import label
-
-    a = np.array(im)
-    holes, _ = label(a[..., 3] == 0)
-    sizes = np.bincount(holes.ravel())
-    sizes[[0, holes[0, 0]]] = 0
-    a[holes == sizes.argmax()] = GLASS
-    return Image.fromarray(a)
-
-
 def props_job(_):
     import effects
     import props
+    import toolset
+    import tools
 
     images = {k: c.image() for k, c in props.props().items()}
-    images |= {k: tinted(im) for k, im in images.items() if k.startswith("pitcher-")}
+    images |= toolset.images(RENDERS)
+    (ROOT / "src/render/tools.json").write_text(json.dumps(tools.points(), separators=(",", ":")) + "\n", encoding="utf-8")
     size = pack("props", images)
     return "props, effects", size, pack("effects", {k: c.image() for k, c in effects.effects().items()})
 

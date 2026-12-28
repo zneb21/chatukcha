@@ -7,7 +7,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 W, H = 704, 448
 SHEET = (-W // 2, 0, W, H)
-WALL = 416  # 208 rows of worktop, seen from 30 degrees above
+WALL = 532  # 266 rows of worktop, seen from 30 degrees above
+LEDGE = 34  # depth of the wooden prep ledge along the back
 LAMPS = [(-190, 250, 250), (0, 230, 270), (190, 250, 250)]
 
 
@@ -17,6 +18,10 @@ def model():
 
     x0, x1 = -460, 460
     box("benchtop", x0, -20, -6, x1 - x0, WALL + 20, 6)
+    box("slab", x0, WALL - LEDGE, 0, x1 - x0, LEDGE, 8)
+    # Our own edge of the counter: a rounded lip with a wooden nose.
+    tube("benchtop", [(x0, 16, 0), (x1, 16, 0)], 3)
+    box("slab", x0, -20, -8, x1 - x0, 33, 9)
     box("wall", x0, WALL, 0, x1 - x0, 6, 420)
     # The orange panel with round holes, laid on its side as a splashback.
     box("orange", x0, WALL - 4, 0, x1 - x0, 4, 32)
@@ -26,13 +31,13 @@ def model():
         x = x0 + 6 + i * 13
         disc("hole", x, WALL - 4.4, 17, 4.2, 0.3)
         mesh([(x - 3.6, WALL - 4.6, 15.4), (x, WALL - 4.6, 12.8), (x + 3.6, WALL - 4.6, 15.4), (x, WALL - 4.6, 14.4)], [(0, 1, 2, 3)], "orange", False, 0.8)
-    edge = lambda x: 206 + 9 * math.sin(x / 74 + 0.5) + 4 * math.sin(x / 31)
+    edge = lambda x: 146 + 9 * math.sin(x / 74 + 0.5) + 4 * math.sin(x / 31)
     xs = [x0 + i * 8 for i in range((x1 - x0) // 8 + 1)]
     n = len(xs)
     v = [(x, WALL - 26, edge(x)) for x in xs] + [(x, WALL - 26, 440) for x in xs] + [(x, WALL, edge(x)) for x in xs]
     mesh(v, [(i, i + 1, n + i + 1, n + i) for i in range(n - 1)] + [(i, 2 * n + i, 2 * n + i + 1, i + 1) for i in range(n - 1)], "ceiling", True)
     tube("led", [(x, WALL - 27.6, edge(x) + 5) for x in xs], 1.7)
-    for x, length, seed in ((-336, 90, 3), (-322, 60, 4), (322, 96, 5), (338, 66, 6), (150, 34, 8), (162, 48, 9)):
+    for x, length, seed in ((-336, 74, 3), (-322, 50, 4), (322, 78, 5), (338, 54, 6), (178, 26, 8), (190, 38, 9)):
         vine("leaf", x, WALL - 30, edge(x) + 2, length, seed)
     return kit
 

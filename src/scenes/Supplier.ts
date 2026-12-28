@@ -10,9 +10,10 @@ import { session } from '../game/session'
 import { CupView } from '../render/cupView'
 import { Fx } from '../render/fx'
 import { lookOf } from '../render/look'
+import { tint } from '../render/palette'
 import { Button } from '../ui/button'
-import { eveningBar, heading, label, pesos } from '../ui/kit'
-import { paperTexture } from '../ui/skin'
+import { eveningBar, heading, label, pesos, purse } from '../ui/kit'
+import { nicheTexture, paperTexture } from '../ui/skin'
 import { StageScene } from './stage'
 
 type Tab = 'recipes' | 'tools' | 'board'
@@ -49,9 +50,7 @@ export class Supplier extends StageScene {
     const { save } = session
     this.add.image(0, 0, 'bench-evening').setOrigin(0)
     heading(this, 176, view.top + 24, { recipes: 'New recipes', tools: 'Better tools', board: "Today's menu" }[tab])
-    const purse = this.add.image(638, view.top + 11, paperTexture(this, 96, 26)).setOrigin(1, 0)
-    label(this, purse.x - 12, purse.y + 9, pesos(save.money), { align: 1 })
-    this.add.image(purse.x - 84, purse.y + 13, 'props', 'icon-coin')
+    purse(this, 638, view.top + 11, save.money)
 
     const cards = { recipes: () => this.recipes(save), tools: () => this.tools(save), board: () => this.board(save) }[tab]()
     const pages = Math.max(1, Math.ceil(cards.length / PER_PAGE))
@@ -91,7 +90,7 @@ export class Supplier extends StageScene {
   private recipes(save: Save) {
     return recipesForSale(save).map((drink) => (box: Phaser.GameObjects.Container) => {
       const price = recipePrice(drink)
-      box.add(drinkPicture(this, 32, 66, drink))
+      box.add([this.add.image(6, 5, nicheTexture(this, 52, 64)).setOrigin(0), drinkPicture(this, 32, 61, drink)])
       box.add(label(this, 62, 9, drink.name, { width: 208, ramp: 'red', step: 1 }))
       box.add(label(this, 62, 9 + (drink.name.length > 30 ? 24 : 13), drink.made, { width: 146 }))
       const sells = Math.min(...Object.values(drink.prices))
@@ -106,13 +105,14 @@ export class Supplier extends StageScene {
       const upgrade = upgradeById(id)
       const next = nextTier(save, id)
       const have = tier(save, id)
-      const picture = this.add.image(34, 36, 'props', PICTURES[id])
+      box.add(this.add.image(6, 5, nicheTexture(this, 62, 64)).setOrigin(0))
+      const picture = this.add.image(37, 36, 'props', PICTURES[id])
       const { width, height } = picture
-      if (height > 66 || width > 60) picture.setCrop(Math.max(0, (width - 60) / 2), Math.max(0, 0), 60, 64).setY(36 + Math.max(0, (height - 66) / 2))
+      if (height > 52 || width > 52) picture.setCrop(Math.max(0, (width - 52) / 2), 0, 52, 52).setY(36 + Math.max(0, (height - 52) / 2))
       box.add(picture)
       box.add(label(this, 72, 9, upgrade.name, { ramp: 'red', step: 1 }))
       const level = this.add.graphics()
-      for (let i = 0; i < upgrade.tiers.length; i++) level.fillStyle(0x2e1f2f).fillRect(WIDTH - 18 - (upgrade.tiers.length - i) * 10, 9, 8, 8).fillStyle(i < have ? 0xf2a32b : 0xcbb8a4).fillRect(WIDTH - 17 - (upgrade.tiers.length - i) * 10, 10, 6, 6)
+      for (let i = 0; i < upgrade.tiers.length; i++) level.fillStyle(i < have ? tint('mango', 1) : tint('wall', 1)).fillRoundedRect(WIDTH - 18 - (upgrade.tiers.length - i) * 10, 9, 8, 8, 2).fillStyle(i < have ? tint('mango', 3) : tint('wall', 3)).fillRect(WIDTH - 17 - (upgrade.tiers.length - i) * 10, 10, 6, 5)
       box.add(level)
       box.add(label(this, 72, 23, next?.text ?? upgrade.tiers[have - 1]?.text ?? '', { width: next ? 130 : 196 }))
       if (next) box.add(new Button(this, WIDTH - 72, 40, pesos(next.price), { width: 64, height: 26, font: 'small', sound: null, onTap: () => this.bought(buyUpgrade(session.save, id), box) }).setEnabled(save.money >= next.price))
@@ -123,7 +123,7 @@ export class Supplier extends StageScene {
   private board(save: Save) {
     return save.recipes.map(drinkById).map((drink) => (box: Phaser.GameObjects.Container) => {
       const on = save.board.includes(drink.id)
-      box.add(drinkPicture(this, 32, 66, drink))
+      box.add([this.add.image(6, 5, nicheTexture(this, 52, 64)).setOrigin(0), drinkPicture(this, 32, 61, drink)])
       box.add(label(this, 62, 9, drink.name, { width: 208, ramp: 'red', step: 1 }))
       box.add(label(this, 62, 34, on ? 'On the menu' : 'Resting', { ramp: on ? 'teal' : 'stone', step: 1 }))
       box.add(label(this, 62, 52, `${save.board.length} of ${BOARD_SIZE} places used`))

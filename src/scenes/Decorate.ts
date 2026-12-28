@@ -4,16 +4,15 @@ import { DECOR, type Decor } from '../content/decor'
 import { buyDecor, place } from '../core/progress'
 import { session } from '../game/session'
 import { Fx } from '../render/fx'
-import { tint } from '../render/palette'
 import { Room } from '../render/room'
 import { Button } from '../ui/button'
-import { eveningBar, label, pesos } from '../ui/kit'
-import { paperTexture } from '../ui/skin'
+import { eveningBar, label, pesos, purse } from '../ui/kit'
+import { knobTexture, panel } from '../ui/skin'
 import { StageScene } from './stage'
 
 /** Middle of each place in the room, where its marker hangs. */
 const SPOTS: Record<string, [number, number]> = {
-  mural: [275, 138], neon: [452, 138], sign: [530, 130], shelf: [622, 170], window: [112, 228], tree: [358, 120], rug: [374, 322], bench: [470, 232], planter: [300, 190], cat: [394, 238], tables: [302, 282], chairs: [488, 290], stools: [88, 290], lamps: [300, 78], cups: [600, 356],
+  mural: [218, 116], neon: [474, 116], sign: [300, 110], shelf: [622, 126], window: [92, 206], tree: [282, 206], rug: [144, 372], bench: [352, 312], planter: [474, 216], cat: [256, 298], tables: [144, 316], chairs: [536, 308], stools: [64, 256], lamps: [352, 100], cups: [600, 356],
 }
 const SLOT_NAMES: Record<string, string> = {
   mural: 'Wall art', neon: 'Neon', sign: 'Round sign', shelf: 'Alcove', window: 'Window sill', tree: 'Tree', rug: 'Rug', bench: 'Bench', planter: 'Planter', cat: 'A friend', tables: 'Tables', chairs: 'Chairs', stools: 'Window stools', lamps: 'Lamps', cups: 'Counter',
@@ -36,10 +35,8 @@ export class Decorate extends StageScene {
     this.fresh()
     this.room = new Room(this, 'evening', session.save.placed)
     this.markers = this.add.container()
-    this.panel = this.add.container(66, 0)
-    this.add.image(638, this.view.top + 11, paperTexture(this, 96, 26)).setOrigin(1, 0)
-    this.add.image(554, this.view.top + 24, 'props', 'icon-coin')
-    this.purse = label(this, 626, this.view.top + 20, '', { align: 1 })
+    this.panel = this.add.container(70, 0)
+    this.purse = purse(this, 638, this.view.top + 11, session.save.money)
     eveningBar(this, 'Decorate')
     this.fx = new Fx(this, this.add.container())
     const open = DECOR.find((d) => d.day <= session.save.day && !session.save.placed[d.slot])
@@ -54,19 +51,19 @@ export class Decorate extends StageScene {
 
   private draw(trying?: Decor) {
     const { save } = session
-    this.purse.setText(pesos(save.money)).setX(626 - this.purse.width)
+    this.purse.setText(pesos(save.money)).setX(627 - this.purse.width)
     this.markers.removeAll(true)
     for (const [slot, [x, y]] of Object.entries(SPOTS)) {
       const day = Math.min(...DECOR.filter((d) => d.slot === slot).map((d) => d.day))
       if (day > save.day) continue
       const on = slot === this.slot
-      const pin = this.add.rectangle(x, Math.max(y, this.view.top + 60), on ? 16 : 12, on ? 16 : 12, tint(on ? 'mango' : save.placed[slot] ? 'teal' : 'wall', on ? 3 : save.placed[slot] ? 2 : 5)).setStrokeStyle(2, tint('ink', 1)).setAngle(45)
+      const pin = this.add.image(x, Math.max(y, this.view.top + 60), knobTexture(this, on ? 'mango' : save.placed[slot] ? 'moss' : 'wall')).setScale(1)
       const touch = this.add.zone(pin.x, pin.y, 34, 34).setInteractive().on('pointerdown', () => (play('tap'), this.choose(slot)))
       this.markers.add([pin, touch])
     }
     this.panel.removeAll(true)
-    const y = 326
-    this.panel.add(this.add.image(0, y, paperTexture(this, 572, 82)).setOrigin(0))
+    const y = 312
+    this.panel.add(panel(this, 0, y, 564, 80))
     this.panel.add(label(this, 12, y + 9, SLOT_NAMES[this.slot] ?? '', { font: 'big', ramp: 'red', step: 1 }))
     DECOR.filter((d) => d.slot === this.slot).forEach((item, i) => {
       const x = 118 + i * 150

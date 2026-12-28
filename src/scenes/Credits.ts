@@ -1,7 +1,7 @@
 import { BRAND } from '../brand'
 import { Button } from '../ui/button'
 import { heading, label } from '../ui/kit'
-import { paperTexture } from '../ui/skin'
+import { panel } from '../ui/skin'
 import { StageScene } from './stage'
 
 const TEXT = [
@@ -21,7 +21,7 @@ export class Credits extends StageScene {
     const { view } = this
     this.add.image(0, 0, 'front').setOrigin(0)
     const y = view.top + 60
-    this.add.image(view.cx, y, paperTexture(this, 400, 226)).setOrigin(0.5, 0)
+    panel(this, view.cx, y, 400, 226, 0.5)
     heading(this, view.cx, y + 4, 'About', 'teal')
     let line = y + 34
     for (const text of TEXT) line += label(this, view.cx, line, text, { align: 0.5, width: 350 }).height + 12

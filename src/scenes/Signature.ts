@@ -9,7 +9,7 @@ import { BASE_NAMES, EXTRA_NAMES, FLAVOUR_NAMES } from '../stations/kitchen'
 import { Button } from '../ui/button'
 import { textBox } from '../ui/input'
 import { heading, label, pesos } from '../ui/kit'
-import { paperTexture } from '../ui/skin'
+import { panel } from '../ui/skin'
 import { StageScene } from './stage'
 
 const FIRST = ['Midnight', 'Tuk-Tuk', 'Sunday', 'Lantern', 'Golden', 'Rainy', 'Velvet', 'Arcade', 'Lucky', 'Quiet']
@@ -41,7 +41,7 @@ export class Signature extends StageScene {
     this.add.image(0, 0, 'bench-evening').setOrigin(0)
     heading(this, view.cx, view.top + 24, 'Your festival drink')
     const y = view.top + 52
-    this.add.image(236, y, paperTexture(this, 400, 250)).setOrigin(0)
+    panel(this, 236, y, 400, 250)
     label(this, 252, y + 14, 'Name')
     const name = textBox(this, 312, y + 6, 214, this.draft.name, 22)
     name.addEventListener('input', () => (this.draft.name = name.value.trim() || 'No Name Yet'))

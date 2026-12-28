@@ -5,7 +5,7 @@ import { exportShop, pickFile, readShop } from '../platform/backup'
 import { storageStatus } from '../platform/storage'
 import { Button } from '../ui/button'
 import { heading, label, pesos } from '../ui/kit'
-import { paperTexture } from '../ui/skin'
+import { panel, paperTexture } from '../ui/skin'
 import { StageScene } from './stage'
 
 /** Three shops, each with its own save, and a way to keep a copy somewhere else. */
@@ -68,7 +68,7 @@ export class Shops extends StageScene {
   private confirm(_index: number, question: string, yes: () => Promise<void>) {
     const { view } = this
     const cover = this.add.rectangle(view.left, view.top, view.width, view.height, 0x2e1f2f, 0.6).setOrigin(0).setInteractive()
-    const paper = this.add.image(view.cx, view.top + 120, paperTexture(this, 300, 112)).setOrigin(0.5, 0)
+    const paper = panel(this, view.cx, view.top + 120, 300, 112, 0.5)
     const words = label(this, view.cx, view.top + 138, question, { align: 0.5, width: 260 })
     const parts = [cover, paper, words]
     const no = new Button(this, view.cx - 136, view.top + 186, 'Keep it', { width: 128, height: 32, onTap: () => [...parts, no, go].forEach((p) => p.destroy()) })

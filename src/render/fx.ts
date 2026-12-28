@@ -2,9 +2,8 @@ import Phaser from 'phaser'
 import { settings } from '../game/session'
 import type { Person } from './person'
 import type { Room } from './room'
-import { shade, tint, type Ramp } from './palette'
-import { hash, Pixels } from './pixels'
-import { upload } from './texture'
+import { tint, type Ramp } from './palette'
+import { signTexture } from '../ui/skin'
 
 const LENGTHS = { burst: 9, flick: 6, splash: 6, steam: 8, flame: 6, streak: 5, dust: 5 } as const
 export type Effect = keyof typeof LENGTHS
@@ -122,11 +121,11 @@ export class Fx {
     }
   }
 
-  /** Words on a brush-stroke ribbon with flame tails. It unrolls, holds and tears away. */
+  /** Words on a sign with light bulbs. It opens, holds and floats away. */
   banner(text: string, x: number, y: number, ramp: Ramp = 'red', hold = 900) {
     const label = this.scene.add.bitmapText(0, 0, 'big', text).setTint(tint('wall', 5))
-    const width = Math.ceil(label.width) + 64
-    const cloth = this.scene.add.image(0, 0, ribbonTexture(this.scene, width, ramp))
+    const width = Math.ceil(label.width) + 52
+    const cloth = this.scene.add.image(0, 0, signTexture(this.scene, width, ramp))
     label.setPosition(-Math.round(label.width / 2), -9)
     const box = this.scene.add.container(x, y, [cloth, label])
     this.layer.add(box)
@@ -172,34 +171,6 @@ export class Fx {
       this.paint.fillStyle(b.color).fillRect(Math.round(b.x), Math.round(b.y), b.size, b.size)
     }
   }
-}
-
-/** A painted ribbon with split, curling ends. */
-export function ribbonTexture(scene: Phaser.Scene, width: number, ramp: Ramp): string {
-  const key = `ribbon-${ramp}-${width}`
-  if (scene.textures.exists(key)) return key
-  const h = 40
-  const p = new Pixels(width, h)
-  for (let x = 0; x < width; x++) {
-    const t = x / width
-    const mid = h / 2 + Math.sin(t * Math.PI * 2 + 0.4) * 3
-    const end = Math.min(x, width - 1 - x)
-    const half = 12 - (end < 22 ? (22 - end) * 0.42 : 0)
-    // Dry bristles leave gaps near the ends.
-    for (let y = Math.round(mid - half); y <= mid + half; y++) {
-      const dry = end < 26 && hash(x >> 3, y, 4) > 0.45 + end / 40
-      if (dry) continue
-      const edge = y <= mid - half + 1 ? 1 : y >= mid + half - 2 ? -1 : 0
-      const streak = hash(y, 3, 9) > 0.8 && hash(x >> 4, y, 2) > 0.4 ? 0.8 : 0
-      p.set(x, y, shade(ramp, 1.6 + edge + streak))
-    }
-    // The hooked flame at each tip.
-    if (end < 14) {
-      const lift = Math.round(Math.sin((end / 14) * Math.PI) * 6)
-      for (let k = 0; k < 3; k++) p.set(x, mid - 9 - lift + k, shade('mango', 3 - k * 0.5))
-    }
-  }
-  return upload(scene, key, p)
 }
 
 /** Falling liquid, drawn as a ribbon that thins as it drops. */

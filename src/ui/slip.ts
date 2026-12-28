@@ -7,7 +7,7 @@ import { ADDONS } from '../content/menu'
 import { settings } from '../game/session'
 import { tint } from '../render/palette'
 import { BASE_NAMES, EXTRA_NAMES, FLAVOUR_NAMES, TOOL_NAMES } from '../stations/kitchen'
-import { paperTexture } from './skin'
+import { paperTexture, ringTexture } from './skin'
 
 const WIDTH = 158
 export const SIZE_NAMES = { R: 'Regular', L: 'Large', T: 'Titan' } as const
@@ -99,7 +99,7 @@ export class Slip extends Phaser.GameObjects.Container {
     this.removeAll(true)
 
     const parts: Phaser.GameObjects.GameObject[] = []
-    let y = 9
+    let y = 11
     const write = (text: string, color: number, font: 'small' | 'big' = 'small', x = 10, room = WIDTH - x - 10) => {
       const label = scene.add.bitmapText(x, y, font, text).setTint(color).setMaxWidth(room)
       parts.push(label)
@@ -107,7 +107,7 @@ export class Slip extends Phaser.GameObjects.Container {
     }
     const line = ({ text, done }: Line) => {
       if (done) parts.push(scene.add.image(15, y + 4, 'props', 'icon-check'))
-      else parts.push(scene.add.rectangle(11, y + 1, 7, 7).setOrigin(0).setStrokeStyle(1, tint('stone', 1)))
+      else parts.push(scene.add.image(10, y, ringTexture(scene)).setOrigin(0))
       write(text, done ? tint('stone', 1) : tint('ink', 1), 'small', 24)
     }
     if (side === 'recipe' && pinned) {
@@ -120,7 +120,7 @@ export class Slip extends Phaser.GameObjects.Container {
     for (let x = 10; x < WIDTH - 10; x += 4) parts.push(scene.add.rectangle(x, y, 2, 1, tint('wood', 4)).setOrigin(0))
     y += 5
     notes.forEach(line)
-    const height = Math.ceil((y + 6) / 8) * 8
+    const height = Math.ceil((y + 9) / 8) * 8
     const paper = scene.add.image(0, 0, paperTexture(scene, WIDTH, height, true)).setOrigin(0)
     paper.setInteractive().on('pointerdown', () => {
       play('page')

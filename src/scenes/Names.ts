@@ -6,7 +6,7 @@ import { keepData } from '../platform/storage'
 import { Button } from '../ui/button'
 import { textBox } from '../ui/input'
 import { heading, label } from '../ui/kit'
-import { paperTexture } from '../ui/skin'
+import { panel } from '../ui/skin'
 import { StageScene } from './stage'
 
 const PACES: [Pace, string, string][] = [
@@ -28,7 +28,7 @@ export class Names extends StageScene {
     const { view } = this
     this.add.image(0, 0, 'front').setOrigin(0)
     const y = view.top + 34
-    this.add.image(view.cx, y, paperTexture(this, 380, 286)).setOrigin(0.5, 0)
+    panel(this, view.cx, y, 380, 286, 0.5)
     heading(this, view.cx, y + 4, 'Sign the lease')
     const x = view.cx - 160
     label(this, x, y + 34, 'Your name')

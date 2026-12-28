@@ -10,7 +10,7 @@ import { Room } from '../render/room'
 import { spout } from '../stations/kitchen'
 import { Button } from '../ui/button'
 import { heading, label } from '../ui/kit'
-import { paperTexture } from '../ui/skin'
+import { panel } from '../ui/skin'
 import { StageScene } from './stage'
 
 const CARDS = [
@@ -81,7 +81,7 @@ export class Welcome extends StageScene {
     }
     const y = 358
     const note = this.add.container(view.cx, y)
-    note.add(this.add.image(0, 0, paperTexture(this, 440, 76)).setOrigin(0.5, 0))
+    note.add(panel(this, 0, 0, 440, 76, 0.5))
     note.add(heading(this, 0, 2, card.title))
     note.add(label(this, 0, 28, card.text, { align: 0.5, width: 400 }))
     for (let i = 0; i < CARDS.length; i++) note.add(this.add.rectangle(-16 + i * 16, 60, 8, 4, tint(i === page ? 'red' : 'wood', i === page ? 1.6 : 5)))
@@ -113,7 +113,7 @@ export class Welcome extends StageScene {
     const tablet = detectTablet(navigator) === 'android' ? 'android' : 'ipad'
     this.picture.add(this.add.image(0, 0, 'front').setOrigin(0))
     const y = view.top + 60
-    this.add.image(view.cx, y, paperTexture(this, 400, 226)).setOrigin(0.5, 0)
+    panel(this, view.cx, y, 400, 226, 0.5)
     heading(this, view.cx, y + 4, 'Keep the shop on your tablet', 'teal')
     label(this, view.cx, y + 34, 'As an app it is full screen, plays without internet, and keeps your save safe.', { align: 0.5, width: 340 })
     INSTALL[tablet].forEach((step, i) => {

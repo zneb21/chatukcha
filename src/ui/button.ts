@@ -97,8 +97,8 @@ export class Button extends Phaser.GameObjects.Container {
     const wide = this.label.width + (this.icon ? 10 + gap : 0)
     const x = Math.round((this.width - wide) / 2)
     this.icon?.setPosition(x + 5, Math.round(this.height / 2) - 1 + sink).setAlpha(state === 'off' ? 0.5 : 1)
-    this.label.setPosition(x + (this.icon ? 10 + gap : 0), Math.round((this.height - (big ? 12 : 8)) / 2) - (big ? 2 : 1) + sink)
-    const pale = state !== 'off' && ['teal', 'berry', 'red', 'cocoa', 'blue', 'ube'].includes(this.ramp)
-    this.label.setTint(pale ? tint('wall', 5) : tint('ink', state === 'off' ? 2 : 1))
+    this.label.setPosition(x + (this.icon ? 10 + gap : 0), Math.round((this.height - (big ? 12 : 8)) / 2) - (big ? 3 : 1) + sink)
+    const pale = state !== 'off' && ['teal', 'moss', 'berry', 'red', 'cocoa', 'blue', 'ube'].includes(this.ramp)
+    this.label.setTint(pale ? tint('wall', 5) : state === 'off' ? tint('wall', 0) : tint('ink', 1))
   }
 }

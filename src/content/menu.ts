@@ -107,8 +107,13 @@ export const MENU: readonly Drink[] = [
 
 const byId = new Map(MENU.map((d) => [d.id, d]))
 
+/** The drink the player designed for the festival. There is one per shop, so it is swapped in when a shop is opened. */
+let mine: Drink | null = null
+export const useCreation = (drink: Drink | null) => (mine = drink)
+export const MINE = 'mine'
+
 export function drinkById(id: string): Drink {
-  const found = byId.get(id)
+  const found = id === MINE ? mine : byId.get(id)
   if (!found) throw new Error(`No drink called ${id}`)
   return found
 }

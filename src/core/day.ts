@@ -1,6 +1,6 @@
 import { CAST } from '../content/cast'
 import { FRIENDS } from '../content/friends'
-import { ADDONS, drinkById } from '../content/menu'
+import { ADDONS, drinkById, MINE } from '../content/menu'
 import type { Bottom, Drink } from './drinks'
 import { writeOrder, type Order } from './orders'
 import type { Save } from './progress'
@@ -13,6 +13,8 @@ export interface Visit {
   who: Character | null
   beat: Beat | null
   orders: Order[]
+  /** Friends who came along. Each of them asks for one of the orders after the first. */
+  company?: string[]
 }
 
 /** Everyday customers without a story. */
@@ -22,6 +24,7 @@ const everyone: readonly Character[] = [...CAST, ...FRIENDS]
 export const characterById = (id: string) => everyone.find((c) => c.id === id)
 export const allCharacters = () => everyone
 
+export const TABLE_DAY = 30
 export const customersOn = (day: number) => Math.min(14, 6 + Math.floor(((day - 1) * 8) / 39))
 
 /** The next story visit of a character, if it is time and the shop sells what they came for. */
@@ -47,6 +50,15 @@ export function planDay(save: Save): Visit[] {
     return { look: who.id, who, beat, orders }
   }
 
+  /** The friends' table: one long Saturday order, once enough of them know the shop. */
+  const table = (): Visit | null => {
+    const met = [...FRIENDS, ...(FRIENDS.length ? CAST.filter((c) => c.id === 'zneb') : [])].filter((c) => (save.beats[c.id] ?? 0) > 0)
+    if (save.day < TABLE_DAY || save.lessons.includes('table') || met.length < 3) return null
+    const [first, ...rest] = met
+    const orders = met.slice(0, 5).map((c) => order(drinkById(save.recipes.includes(c.usual) ? c.usual : 'cha-yen'), c))
+    return { look: first!.id, who: first!, beat: null, orders, company: rest.map((c) => c.id) }
+  }
+
   if (save.day === 1) return everyone.filter((c) => c.story[0]?.day === 1).slice(0, total).map((c) => visit(c, c.story[0]!))
 
   const due = everyone.map((c) => [c, dueBeat(save, c)] as const).filter((x): x is readonly [Character, Beat] => x[1] !== null)
@@ -57,7 +69,9 @@ export function planDay(save: Save): Visit[] {
 
   // New recipes are ordered at least twice on their first day on sale.
   const fresh = save.recipes.filter((id) => save.board.includes(id) && !(id in save.stats.best) && id !== 'cha-yen')
-  const wanted = random.shuffle(fresh.flatMap((id) => [id, id]))
+  const wanted = random.shuffle(fresh.filter((id) => id !== MINE).flatMap((id) => [id, id]))
+  // The festival drink is what people came for: every other guest asks for it on its first day.
+  if (fresh.includes(MINE)) for (let i = 0; i < 4; i++) wanted.splice(Math.max(0, wanted.length - i * 2), 0, MINE)
 
   const regulars = random.shuffle(everyone.filter((c) => !here.has(c.id) && (save.beats[c.id] ?? 0) > 0))
   const crowd = random.shuffle(CROWD)
@@ -73,7 +87,10 @@ export function planDay(save: Save): Visit[] {
   // Stories are spread through the day, never back to back if it can be helped.
   const gap = total / Math.max(1, stories.length)
   stories.forEach((story, i) => others.splice(Math.min(others.length, Math.floor(i * gap + gap / 2)), 0, story))
-  return others.slice(0, total)
+  const party = table()
+  if (party) others.splice(Math.floor(total / 2), 0, party)
+  // Nobody is in two places at once.
+  return others.filter((v) => v === party || !(party && (v.look === party.look || party.company!.includes(v.look)) && !v.beat)).slice(0, total)
 }
 
 export const WALK_IN_HELLO = ['Hi po!', 'Hello! First time here.', 'Pabili po!', 'Wow, ang ganda dito.', 'My friend sent me.', 'Is this the place from the video?', 'Good day!', 'It smells amazing in here.']

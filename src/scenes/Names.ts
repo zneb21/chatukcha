@@ -36,7 +36,7 @@ export class Names extends StageScene {
     label(this, x + 166, y + 34, 'Name of the shop')
     const shop = textBox(this, x + 166, y + 46, 154, `${BRAND.short} Corner`, 18)
     label(this, x, y + 88, 'How fast should it run? You can change this any time.')
-    let pace: Pace = 'standard'
+    let pace: Pace = 'cozy'
     const note = label(this, x, y + 146, '', { ramp: 'teal', step: 1 })
     const buttons = PACES.map(([id, text], i) => new Button(this, x + i * 164, y + 106, text, { width: 156, height: 32, ramp: 'wall', onTap: () => choose(id) }))
     const choose = (id: Pace) => {

@@ -1,4 +1,5 @@
 import { newSave, type Pace, type Save } from '../core/progress'
+import { recall } from '../core/creation'
 import { load, save as store } from '../platform/storage'
 import { setMusicVolume, volume } from '../audio/audio'
 import type { Order } from '../core/orders'
@@ -19,7 +20,7 @@ export const SLOTS = 3
 /** A day in progress, so closing the app never loses the customers already served. */
 export interface Today {
   day: number
-  visits: { look: string; who: string | null; beat: number | null; orders: Order[] }[]
+  visits: { look: string; who: string | null; beat: number | null; orders: Order[]; company?: string[] }[]
   next: number
   takings: Takings
 }
@@ -42,7 +43,7 @@ export interface Slot {
 }
 
 class Session {
-  slot = 0
+  private at = 0
   slots: (Slot | null)[] = []
   welcomed = false
 
@@ -58,6 +59,14 @@ class Session {
     applyVolumes()
   }
 
+  get slot() {
+    return this.at
+  }
+  set slot(value: number) {
+    this.at = value
+    recall(this.slots[value]?.save ?? null)
+  }
+
   get current(): Slot {
     return this.slots[this.slot]!
   }
@@ -66,6 +75,7 @@ class Session {
   }
   set save(value: Save) {
     this.current.save = value
+    recall(value)
   }
 
   /** The shop that was played last. */

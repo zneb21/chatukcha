@@ -1,5 +1,5 @@
 import Phaser from 'phaser'
-import { play, playMusic, playNote, speak } from '../audio/audio'
+import { heatMusic, play, playMusic, playNote, speak } from '../audio/audio'
 import { chapterFor } from '../content/chapters'
 import { ADDONS, drinkById } from '../content/menu'
 import { REMARKS } from '../content/remarks'
@@ -28,7 +28,7 @@ import { Slip } from '../ui/slip'
 import { Speech } from '../ui/speech'
 import { ART_HEIGHT, ART_WIDTH, StageScene } from './stage'
 
-const COUNTER = 352
+export const COUNTER = 352
 const STAND = 352
 const ORDER: Step['station'][] = ['brew', 'mix', 'build']
 const pick = <T>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]!
@@ -61,6 +61,7 @@ export class Shop extends StageScene {
   private order: Order | null = null
   private served: (() => void) | null = null
   private sliding = false
+  private company: Person[] = []
   private idle = 0
   private lastStep = ''
   private asked = 0
@@ -73,6 +74,7 @@ export class Shop extends StageScene {
     this.fresh()
     const { save } = session
     this.person = null
+    this.company = []
     this.making = false
     this.pinned = null
     this.order = null
@@ -81,11 +83,14 @@ export class Shop extends StageScene {
     const gear = equipment(save)
     this.bench = new Bench(gear)
     const addons = (Object.keys(ADDONS) as Bottom[]).filter((a) => ADDONS[a].day <= save.day && save.day >= 4)
-    const stock = stockFor(save.board.map(drinkById), addons)
     this.today = this.openDay()
+    // Regulars may ask for drinks that are resting today, so the counter holds whatever is ordered as well.
+    const wishes = this.today.visits.flatMap((v) => v.orders.map((o) => o.wish))
+    const stock = stockFor([...new Set([...save.board, ...wishes.map((w) => w.drinkId)])].map(drinkById), [...new Set([...addons, ...wishes.flatMap((w) => (w.addon ? [w.addon] : []))])])
     this.room = new Room(this, this.timeOfDay(), save.placed)
     const chapter = chapterFor(save.day)
     playMusic(chapter.music)
+    heatMusic((save.stats.streak - 1) / 5)
     keepAwake(true)
 
     this.buildBench()
@@ -133,7 +138,7 @@ export class Shop extends StageScene {
     if (slot.today?.day === slot.save.day) return slot.today
     const visits = planDay(slot.save)
       .filter((v) => hasLook(this, v.look))
-      .map((v) => ({ look: v.look, who: v.who?.id ?? null, beat: v.beat && v.who ? v.who.story.indexOf(v.beat) : null, orders: v.orders }))
+      .map((v) => ({ look: v.look, who: v.who?.id ?? null, beat: v.beat && v.who ? v.who.story.indexOf(v.beat) : null, orders: v.orders, ...(v.company ? { company: v.company.filter((c) => hasLook(this, c)) } : {}) }))
     slot.today = { day: slot.save.day, visits, next: 0, takings: noTakings() }
     void session.keep()
     return slot.today
@@ -245,7 +250,22 @@ export class Shop extends StageScene {
     this.person = person
     this.room.people.add(person)
     play('door')
+    // Company stands behind, spread to both sides.
+    const company = (plan.company ?? []).map((look, i) => {
+      const side = i % 2 ? 1 : -1
+      const friend = new Person(this, this.view.left - 120 - i * 40, COUNTER, look)
+      this.room.people.addAt(friend, 0)
+      void friend.walkTo(STAND + side * (62 + Math.floor(i / 2) * 58))
+      return friend
+    })
     await person.walkTo(STAND)
+    this.company = company
+    if (company.length) {
+      play('fanfare')
+      this.fx.petals(this.view, 16)
+      await this.fx.banner('The whole table!', this.view.cx, this.view.top + 74, 'teal', 1500)
+      session.save = { ...session.save, lessons: [...session.save.lessons, 'table'] }
+    }
     const say = (line: string, mood: Mood = 'neutral', stay = false) => {
       person.setMood(mood)
       return this.speech.say(name, line, { step: voice, syllable: () => person.syllable() }, stay)
@@ -259,7 +279,10 @@ export class Shop extends StageScene {
       this.order = order
       const drink = drinkById(order.wish.drinkId)
       const lead = i > 0 ? 'And one more. ' : ''
-      await say(lead + order.text, 'neutral', true)
+      const guest = i > 0 ? company[i - 1] : undefined
+      const asking = guest ? characterById(guest.look) : undefined
+      if (guest && asking) await this.speech.say(asking.name, order.text, { step: asking.voice, syllable: () => guest.syllable() }, true)
+      else await say(lead + order.text, 'neutral', true)
       await this.listen(order, say)
       this.pinned = order.style === 'direct' || this.asked > 1 ? drink : null
       this.patienceTotal = patienceFor(session.save)
@@ -293,6 +316,11 @@ export class Shop extends StageScene {
       if (beat.gift) await this.receive(beat.gift, name ?? '')
     }
     this.speech.hide()
+    this.company = []
+    company.forEach((c) => {
+      c.setMood('happy')
+      void c.walkTo(this.view.right + 90, 1).then(() => c.destroy())
+    })
     await person.walkTo(this.view.right + 80, 1)
     person.destroy()
     this.person = null
@@ -459,6 +487,7 @@ export class Shop extends StageScene {
     const head = { x: STAND, y: COUNTER - 120 }
     const sale = sell(session.save, drink, order.wish.size, order.wish.addon, verdict, this.patience, this.asked)
     session.save = bank(session.save, drink.id, sale, verdict)
+    heatMusic((session.save.stats.streak - 1) / 5)
     const { takings } = this.today
     takings.sales += sale.price
     takings.cost += sale.cost
@@ -591,6 +620,7 @@ export class Shop extends StageScene {
     const seconds = Math.min(delta, 50) / 1000
     this.room.update(delta)
     this.person?.update(delta)
+    for (const friend of this.company) friend.update(delta)
     this.fx.update(delta)
     if (!this.making) return
     this.station[this.at].tick(seconds)

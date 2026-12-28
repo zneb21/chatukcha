@@ -1,5 +1,7 @@
 import { play, playMusic, playNote } from '../audio/audio'
 import { drinkById } from '../content/menu'
+import { LAST_DAY } from '../content/chapters'
+import { CREATION_DAY } from '../core/creation'
 import { noTakings, session } from '../game/session'
 import { Fx } from '../render/fx'
 import { Room } from '../render/room'
@@ -53,7 +55,7 @@ export class Recap extends StageScene {
     const foot = label(this, 112, 196, best, { align: 0.5, width: 190, ramp: 'berry', step: 1 }).setVisible(false)
     roll.add(foot)
     this.fx = new Fx(this, this.add.container())
-    const button = new Button(this, this.view.cx - 62, 448 - 46, 'To the supplier', { height: 32, width: 124, font: 'small', onTap: () => this.goTo('Supplier', { tab: 'recipes' }) })
+    const button = new Button(this, this.view.cx - 62, 448 - 46, ...this.next())
     button.setVisible(false)
 
     void (async () => {
@@ -77,6 +79,15 @@ export class Recap extends StageScene {
       }
       button.setVisible(true)
     })()
+  }
+
+  /** Most evenings lead to the supplier. Two of them do not. */
+  private next(): [string, { height: number; width: number; font: 'small'; onTap: () => void }] {
+    const { save } = session
+    const button = (text: string, key: string, data?: object): [string, { height: number; width: number; font: 'small'; onTap: () => void }] => [text, { height: 32, width: 124, font: 'small', onTap: () => this.goTo(key, data) }]
+    if (save.day > LAST_DAY && !save.lessons.includes('ending')) return button('Step outside', 'Ending')
+    if (save.day >= CREATION_DAY && !save.creation) return button('Invent a drink', 'Signature')
+    return button('To the supplier', 'Supplier', { tab: 'recipes' })
   }
 
   update(_time: number, delta: number) {

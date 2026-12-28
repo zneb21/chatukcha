@@ -1,7 +1,8 @@
 import type Phaser from 'phaser'
 
 let game: Phaser.Game | null = null
-let music: { key: string; source: AudioBufferSourceNode; gain: GainNode } | null = null
+let music: { key: string; source: AudioBufferSourceNode; gain: GainNode; heat: { source: AudioBufferSourceNode; gain: GainNode } | null } | null = null
+let warmth = 0
 
 export const volume = { music: 0.5, effects: 0.8, voices: 0.7 }
 
@@ -41,14 +42,27 @@ export function speak(step: number) {
   volume.effects = effects
 }
 
-/** Starts a sound that lasts, such as pouring. Call `stop` when the hand lets go. */
+/** Starts a sound that lasts, such as pouring. It eases in and out, so holding and letting go never clicks. */
 export function hum(key: string, level = 1): { rate(value: number): void; stop(): void } {
-  if (!game || volume.effects === 0 || !game.cache.audio.exists(key)) return { rate: () => {}, stop: () => {} }
-  const sound = game.sound.add(key) as Phaser.Sound.WebAudioSound
-  sound.play({ loop: true, volume: volume.effects * level })
+  const context = audioContext()
+  const buffer = game?.cache.audio.get(key) as AudioBuffer | undefined
+  if (!context || !buffer || volume.effects === 0) return { rate: () => {}, stop: () => {} }
+  const source = context.createBufferSource()
+  source.buffer = buffer
+  source.loop = true
+  source.loopStart = OVERLAP
+  source.loopEnd = buffer.duration - OVERLAP
+  const gain = context.createGain()
+  gain.gain.setValueAtTime(0, context.currentTime)
+  gain.gain.setTargetAtTime(volume.effects * level, context.currentTime, 0.04)
+  source.connect(gain).connect(context.destination)
+  source.start(0, OVERLAP)
   return {
-    rate: (value: number) => void sound.setRate(value),
-    stop: () => sound.destroy(),
+    rate: (value: number) => source.playbackRate.setTargetAtTime(value, context.currentTime, 0.03),
+    stop: () => {
+      gain.gain.setTargetAtTime(0, context.currentTime, 0.04)
+      source.stop(context.currentTime + 0.25)
+    },
   }
 }
 
@@ -67,27 +81,44 @@ export function playMusic(key: string | null) {
   const context = audioContext()
   if (!game || !context || music?.key === key) return
   if (music) {
-    music.gain.gain.linearRampToValueAtTime(0, context.currentTime + FADE)
-    music.source.stop(context.currentTime + FADE)
+    for (const part of [music, music.heat]) {
+      if (!part) continue
+      part.gain.gain.setTargetAtTime(0, context.currentTime, FADE / 4)
+      part.source.stop(context.currentTime + FADE)
+    }
     music = null
   }
   const buffer = key && (game.cache.audio.get(key) as AudioBuffer | undefined)
   if (!key || !buffer) return
-  const source = context.createBufferSource()
-  source.buffer = buffer
-  source.loop = true
-  source.loopStart = OVERLAP
-  source.loopEnd = buffer.duration - OVERLAP
-  const gain = context.createGain()
-  gain.gain.setValueAtTime(0, context.currentTime)
-  gain.gain.linearRampToValueAtTime(volume.music, context.currentTime + FADE)
-  source.connect(gain).connect(context.destination)
-  source.start(0, OVERLAP)
-  music = { key, source, gain }
+  // The tune and its streak layer are the same length and start together, so they stay in step.
+  const start = context.currentTime + 0.05
+  const part = (sound: AudioBuffer, level: number) => {
+    const source = context.createBufferSource()
+    source.buffer = sound
+    source.loop = true
+    source.loopStart = OVERLAP
+    source.loopEnd = buffer.duration - OVERLAP
+    const gain = context.createGain()
+    gain.gain.setValueAtTime(0, context.currentTime)
+    gain.gain.setTargetAtTime(level, start, FADE / 4)
+    source.connect(gain).connect(context.destination)
+    source.start(start, OVERLAP)
+    return { source, gain }
+  }
+  const layer = game.cache.audio.get(key.replace('music-', 'heat-')) as AudioBuffer | undefined
+  music = { key, ...part(buffer, volume.music), heat: layer ? part(layer, volume.music * warmth) : null }
+}
+
+/** How much of the streak layer is heard, from 0 to 1. */
+export function heatMusic(value: number) {
+  warmth = Math.min(1, Math.max(0, value))
+  setMusicVolume(volume.music)
 }
 
 export function setMusicVolume(value: number) {
   volume.music = value
   const context = audioContext()
-  if (music && context) music.gain.gain.setTargetAtTime(value, context.currentTime, 0.05)
+  if (!music || !context) return
+  music.gain.gain.setTargetAtTime(value, context.currentTime, 0.05)
+  music.heat?.gain.gain.setTargetAtTime(value * warmth, context.currentTime, 0.5)
 }

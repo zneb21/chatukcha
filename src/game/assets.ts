@@ -8,6 +8,7 @@ const SOUNDS = [
   'tap', 'place', 'perfect', 'scoop', 'pour', 'steep', 'ready', 'lift', 'pull', 'plop', 'ice', 'shake', 'whisk', 'smear', 'blend', 'torch', 'seal', 'slide', 'spill',
   'door', 'coins', 'buy', 'oops', 'happy', 'page', 'voice', 'fanfare',
   'music-title', 'music-day', 'music-groove', 'music-rain', 'music-rush', 'music-festival',
+  'heat-day', 'heat-groove', 'heat-rain', 'heat-rush', 'heat-festival',
 ]
 
 /** Queues everything that has not arrived yet, so trying again after a lost connection only fetches the rest. */

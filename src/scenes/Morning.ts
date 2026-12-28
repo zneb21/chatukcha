@@ -2,6 +2,7 @@ import { play, playMusic } from '../audio/audio'
 import { CHAPTERS, chapterFor } from '../content/chapters'
 import { drinkById } from '../content/menu'
 import { customersOn } from '../core/day'
+import { goalOf, specialOf, turnWeek } from '../core/endless'
 import { session } from '../game/session'
 import { Fx } from '../render/fx'
 import { Room } from '../render/room'
@@ -27,6 +28,8 @@ export class Morning extends StageScene {
 
   create() {
     this.fresh()
+    const week = turnWeek(session.save)
+    session.save = week.save
     const { save } = session
     const chapter = chapterFor(save.day)
     const opening = CHAPTERS.find((c) => c.from === save.day)
@@ -49,8 +52,13 @@ export class Morning extends StageScene {
       write(chapter.title, { font: 'big', ramp: 'red', step: 1 })
       for (const news of chapter.news) write(news)
     } else write(THOUGHTS[save.day % THOUGHTS.length]!)
+    const special = specialOf(save)
+    const goal = goalOf(save)
+    if (special) write(`Today's special, with better tips: ${drinkById(special).name}`, { ramp: 'red', step: 1 })
+    if (week.reward) write(`Last week's goal is done. ${pesos(week.reward)} from the arcade!`, { ramp: 'teal', step: 1 })
+    else if (goal) write(`${goal.text} this week: ${goal.done} of ${goal.target}`)
     const fresh = save.board.filter((id) => !(id in save.stats.best))
-    if (fresh.length && save.day > 1) write(`New on the menu: ${fresh.map((id) => drinkById(id).name).join(', ')}`, { ramp: 'teal', step: 1 })
+    if (fresh.length && save.day > 1 && !special) write(`New on the menu: ${fresh.map((id) => drinkById(id).name).join(', ')}`, { ramp: 'teal', step: 1 })
     card.add(this.add.rectangle(-width / 2 + 20, height - 62, width - 40, 1, tint('wood', 4)).setOrigin(0))
     card.add(label(this, -width / 2 + 22, height - 52, `${customersOn(save.day)} customers`))
     card.add(label(this, width / 2 - 22, height - 52, pesos(save.money), { align: 1 }))

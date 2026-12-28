@@ -6,7 +6,7 @@ import type { equipment } from '../core/progress'
 import { isTea } from '../core/drinks'
 import type { Fx } from '../render/fx'
 import type { StageScene } from '../scenes/stage'
-import { shelfTexture } from '../ui/skin'
+import { groundTexture, shelfTexture, trayTexture } from '../ui/skin'
 import { CupView } from '../render/cupView'
 
 /** Only what today's recipes need is on the workbench. */
@@ -113,6 +113,36 @@ export const EXTRA_NAMES: Record<Bottom | Swirl | Foam | Top, string> = {
   sugar: 'Sugar', biscoff: 'Biscoff', pistachio: 'Pistachio', cookiebits: 'Cookie bits', kataifi: 'Kataifi', lemon: 'Lemon', berries: 'Berries', strawberry: 'Strawberry',
 }
 export const mixName = (mix: Mix) => [mix.base ? BASE_NAMES[mix.base] : '', ...mix.flavours.map((f) => FLAVOUR_NAMES[f])].filter(Boolean).join(' + ')
+
+/** A tray or mat under a group of things, given by its corners on the sheet. */
+export function tray({ scene }: Kitchen, parent: Phaser.GameObjects.Container, kind: 'wood' | 'slate', x0: number, y0: number, x1: number, y1: number) {
+  const image = scene.add.image(x0, y0, trayTexture(scene, x1 - x0, y1 - y0, kind)).setOrigin(0)
+  parent.add(image)
+  return image
+}
+
+type Standing = Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Transform & Phaser.GameObjects.Components.Visible
+
+/** Shadows under everything that stands on the bench. A shadow goes away while its owner is in the hand. */
+export class Grounds {
+  private all: { shadow: Phaser.GameObjects.Image; owner: Standing; x: number; y: number }[] = []
+
+  constructor(
+    private scene: Phaser.Scene,
+    private parent: Phaser.GameObjects.Container,
+  ) {}
+
+  /** `width` is the width of the base and `dx` its distance from the owner's middle. */
+  under(owner: Standing, width: number, dx = 0) {
+    const shadow = this.scene.add.image(Math.round(owner.x + dx - width / 2), owner.y - 8, groundTexture(this.scene, width)).setOrigin(0)
+    this.parent.addAt(shadow, this.parent.getIndex(owner))
+    this.all.push({ shadow, owner, x: owner.x, y: owner.y })
+  }
+
+  tick() {
+    for (const { shadow, owner, x, y } of this.all) shadow.setVisible(owner.visible && Math.abs(owner.x - x) < 5 && Math.abs(owner.y - y) < 5)
+  }
+}
 
 /** A shelf of spare things, so the wall looks lived in before the shop has much to put there. */
 export function wallShelf({ scene }: Kitchen, parent: Phaser.GameObjects.Container, things: readonly string[], x: number) {

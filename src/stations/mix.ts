@@ -10,9 +10,10 @@ import { Pixels } from '../render/pixels'
 import { Glass } from '../render/pitcher'
 import { upload } from '../render/texture'
 import { shelfTexture } from '../ui/skin'
-import { anyTapStops, BASE_NAMES, mixName, reach, spout, TOOL_NAMES, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
+import { anyTapStops, BASE_NAMES, Grounds, mixName, reach, spout, TOOL_NAMES, tray, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
 
-const JUG = { x: 372, y: 398 }
+const JUG = { x: 376, y: 392 }
+const SHORT: Partial<Record<Base, string>> = { thai: 'Thai', green: 'Jasmine', black: 'Black', tuki: 'Tuki' }
 const TIN = { x: 300, y: 326 }
 const TOOLS: Record<Technique, { x: number; y: number; frame: string }> = {
   pull: { x: 482, y: 396, frame: 'steel' },
@@ -31,6 +32,7 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
   private bottles = new Map<Flavour, Phaser.GameObjects.Image>()
   private tools = new Map<Technique, Phaser.GameObjects.Image>()
   private jug: Glass
+  private grounds: Grounds
   private tin: Phaser.GameObjects.Image
   private flow: Phaser.GameObjects.Graphics
   private sweet: Phaser.GameObjects.Graphics
@@ -65,6 +67,13 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
 
     if (!stock.flavours.length) wallShelf(kitchen, this.shelf, ['jar-thai', 'tin', 'bowl', 'jar-black', 'tin'], 250)
 
+    // What goes in stands on the left, the work happens in the middle, and tools wait on the right.
+    this.grounds = new Grounds(scene, this.shelf)
+    const many = stock.bases.length > 3
+    tray(kitchen, this.shelf, 'wood', 62, many ? 290 : 306, 104 + Math.min(3, stock.bases.length) * 58, many ? 408 : 346)
+    tray(kitchen, this.shelf, 'slate', 276, 302, 424, 410)
+    tray(kitchen, this.shelf, 'wood', 434, 296, 640, 410)
+
     // Tea, milk and lemonade.
     stock.bases.forEach((base, i) => {
       const box = scene.add.container(100 + (i % 3) * 66, (stock.bases.length > 3 ? 314 : 330) + Math.floor(i / 3) * 80)
@@ -81,23 +90,27 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
         this.bases.set(base, { box, note })
       }
       add(box)
+      this.grounds.under(box, isTea(base) ? 38 : 32, isTea(base) ? -3 : -1)
     })
 
     this.jug = add(new Glass(scene, JUG.x, JUG.y, 'pitcher'))
+    this.grounds.under(this.jug, 38, -3)
     this.flow = add(scene.add.graphics())
     this.sweet = add(scene.add.graphics())
     this.tin = add(scene.add.image(TIN.x, TIN.y, 'props', 'tin').setOrigin(0.5, 1))
+    this.grounds.under(this.tin, 28, -1)
     reach(this.tin, { down: () => this.startSweet(), up: () => this.stopSweet() }, 8)
     scene.input.on('pointerup', this.release, this)
     for (const technique of stock.techniques) {
       const { x, y, frame } = TOOLS[technique]
       const tool = technique === 'none' ? scene.add.image(x, y, this.spoon()) : scene.add.image(x, y, 'props', frame)
       add(tool.setOrigin(0.5, 1))
+      this.grounds.under(tool, { none: 12, pull: 44, shake: 26, whisk: 40, blend: 56 }[technique], technique === 'pull' ? -5 : technique === 'blend' ? -4 : 0)
       reach(tool, { tap: () => this.start(technique) })
       add(scene.add.bitmapText(x, y + 2, 'small', TOOL_NAMES[technique]).setOrigin(0.5, 0).setTint(tint('wall', 5)))
       this.tools.set(technique, tool)
     }
-    this.label = add(scene.add.bitmapText(JUG.x, 404, 'small', '').setOrigin(0.5, 0).setTint(tint('wall', 5)))
+    this.label = add(scene.add.bitmapText(350, 400, 'small', '').setOrigin(0.5, 0).setTint(tint('wall', 5)))
     this.refresh()
   }
 
@@ -229,7 +242,8 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
       const ready = isTea(base) ? bench.teas[base] : undefined
       const tone = TEA_TONES[base].plain
       glass.fill(ready ? (ready.left / this.kitchen.gear.servings) * 0.85 : 0, tone.ramp, tone.tone)
-      note.setText(ready?.left ? `x${ready.left}` : 'Brew')
+      // An empty pitcher needs no label. One with tea in it says which.
+      note.setText(ready?.left ? `${SHORT[base]} x${ready.left}` : '')
       box.setAlpha(1)
     }
     this.level = bench.mix.base ? 1 : 0
@@ -258,6 +272,7 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
 
   tick(seconds: number) {
     this.clock += seconds
+    this.grounds.tick()
     const { bench } = this.kitchen
     if (this.game) return this.game.tick(seconds)
     if (this.pouring) {
@@ -286,6 +301,7 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
     }
     this.shelf.setVisible(false)
     this.show.setVisible(true).removeAll(true)
+    tray(this.kitchen, this.show, 'slate', STAGE.x - 110, 330, STAGE.x + 110, 408)
     this.game = { pull: () => this.pull(), shake: () => this.shake(), whisk: () => this.whisk(), blend: () => this.blend() }[technique]()
   }
 

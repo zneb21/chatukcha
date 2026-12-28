@@ -8,7 +8,7 @@ import { shade, tint } from '../render/palette'
 import { Glass } from '../render/pitcher'
 import { Dial } from '../ui/dial'
 import { trayTexture } from '../ui/skin'
-import { anyTapStops, BASE_NAMES, Grounds, reach, spout, stand, tray, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
+import { BASE_NAMES, carry, Grounds, reach, spout, stand, tray, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
 
 const RING = { x: 380, y: 228 }
 const BASE = 340
@@ -60,7 +60,14 @@ export class BrewStation extends Phaser.GameObjects.Container implements Station
     this.flow = add(scene.add.graphics())
     this.kettle = add(stand(scene.add.image(KETTLE.x, KETTLE.y, 'props', 'kettle'), 'kettle'))
     this.grounds.under(this.kettle, 48)
-    reach(this.kettle, { down: () => this.startPour(), up: () => this.stopPour() }, 8)
+    carry(
+      kitchen, this.kettle, this.kettle,
+      {
+        over: ({ x, y }) => Math.abs(x - RING.x) < 66 && y < BASE,
+        pour: { start: () => (this.startPour(), this.pouring !== null), stop: () => this.stopPour(true), flows: () => this.pouring !== null },
+      },
+      8,
+    )
     scene.input.on('pointerup', this.release, this)
     this.plaque = add(scene.add.image(PLAQUE.x, PLAQUE.y, trayTexture(scene, PLAQUE.width, PLAQUE.height, 'slate')).setOrigin(0))
     // Tea colours from pale to bitter.
@@ -130,14 +137,14 @@ export class BrewStation extends Phaser.GameObjects.Container implements Station
 
   private startPour() {
     const { bench } = this.kitchen
-    if (this.pouring) return this.stopPour(true)
+    if (this.pouring) return
     if (!bench.brew.tea || bench.brew.time !== null || bench.brew.water >= 1) {
       play('tap', { pitch: 0.7 })
+      if (this.kettle.getData('held')) return
       this.scene.tweens.add({ targets: this.kettle, x: KETTLE.x + 2, duration: 45, yoyo: true, repeat: 1 })
       return
     }
     this.pouring = hum('pour')
-    anyTapStops(this.kitchen, () => this.pouring, () => this.stopPour(true))
     const tip = spout('kettle-30')
     this.kettle.setFrame('kettle-30').setOrigin(0.5).setPosition(Math.round(RING.x - tip.x), Math.round(RING.y - 26 - tip.y))
   }
@@ -185,7 +192,7 @@ export class BrewStation extends Phaser.GameObjects.Container implements Station
     this.filter.setFrame(brew.tea ? `filter-${brew.tea}${brew.time !== null ? '-wet' : ''}` : 'filter')
     this.gauge.setVisible(brew.time !== null)
     const scoops = brew.scoops ? `${brew.scoops} of ${SCOOPS} scoops` : ''
-    const text = brew.time !== null ? 'Lift the filter inside the gold marks' : brew.water > 0 ? 'Pour to the line' : scoops
+    const text = brew.time !== null ? 'Lift it in the gold marks' : brew.water > 0 ? 'Pour to the line' : scoops
     this.label.setText(text)
     this.label.setY(brew.time !== null ? 396 : 380)
     this.plaque.setVisible(text !== '')
@@ -242,7 +249,7 @@ export class BrewStation extends Phaser.GameObjects.Container implements Station
       const jar = this.jars.get(step.target as Tea)!
       return this.busy ? { kind: 'wait' } : { kind: 'drag', x: jar.x, y: jar.y - 34, to: { x: RING.x, y: RING.y } }
     }
-    if (step.do === 'water') return { kind: 'hold', x: KETTLE.x, y: KETTLE.y - 24 }
+    if (step.do === 'water') return { kind: 'hold', x: KETTLE.x, y: KETTLE.y - 24, to: { x: RING.x + 30, y: RING.y - 10 } }
     if (step.do === 'lift' && !this.busy) return { kind: 'tap', x: RING.x, y: RING.y + 24 }
     return { kind: 'wait' }
   }

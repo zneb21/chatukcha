@@ -7,7 +7,8 @@ import { isTea } from '../core/drinks'
 import type { Fx } from '../render/fx'
 import type { StageScene } from '../scenes/stage'
 import tools from '../render/tools.json'
-import { shade } from '../render/palette'
+import { play } from '../audio/audio'
+import { shade, tint } from '../render/palette'
 import { groundTexture, shelfTexture, trayTexture } from '../ui/skin'
 import { CupView } from '../render/cupView'
 
@@ -64,7 +65,9 @@ export interface Kitchen {
 
 /** How the guide shows a step. Positions are on the station's sheet. */
 export type Gesture =
-  | { kind: 'tap' | 'hold'; x: number; y: number }
+  | { kind: 'tap'; x: number; y: number }
+  /** `to` is where it can also be carried. */
+  | { kind: 'hold'; x: number; y: number; to?: { x: number; y: number } }
   | { kind: 'drag'; x: number; y: number; to: { x: number; y: number } }
   | { kind: 'rub' | 'pull' | 'shake' | 'whisk'; x: number; y: number; size: number }
   | { kind: 'wait' }
@@ -114,11 +117,134 @@ export function reach(target: Phaser.GameObjects.Image, on: { tap?: () => void; 
   return target
 }
 
-/** With tap to pour, the next tap anywhere stops. The container has moved over the cup by then, so its old place is no help. */
-export function anyTapStops({ scene, tapToPour }: Kitchen, pouring: () => unknown, stop: () => void) {
-  if (!tapToPour) return
-  const started = pouring()
-  scene.input.once('pointerup', () => scene.input.once('pointerdown', () => pouring() === started && stop()))
+type Thing = Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Transform & Phaser.GameObjects.Components.Visible
+type Spot = { x: number; y: number }
+
+interface Handling {
+  /** Whether hands are free for this. */
+  free?: () => boolean
+  /** Is this place, on the station's sheet, above what it goes into? */
+  over: (at: Spot) => boolean
+  /** Something taken out of the thing, such as a scoop. Without it the thing itself is carried. */
+  taken?: () => Thing
+  /** Called when it leaves its place. */
+  lifted?: () => void
+  /** For single helpings: a tap, or letting go over the target. */
+  drop?: (at: Spot | null) => void
+  /** For pouring: starts and says whether anything flows, stops, and says whether it flows now. */
+  pour?: { start: () => boolean; stop: () => void; flows: () => boolean }
+}
+
+/** How far a finger moves before a press becomes a drag, and how long it rests before a press becomes a pour. */
+const DRAG = 9
+const REST = 0.11
+let inHand: Phaser.Scene | null = null
+
+/**
+ * Everything on the bench can be used in two ways. Tap it, or hold it to pour. Or pick it up:
+ * it follows the finger, and works while it is over its target.
+ */
+export function carry(kitchen: Kitchen, target: Phaser.GameObjects.Image, body: Thing, on: Handling, pad = 4) {
+  const { scene } = kitchen
+  const { pour } = on
+  const press = (pointer: Phaser.Input.Pointer) => {
+    if (inHand === scene || pour?.flows()) return
+    if (on.free?.() === false) {
+      // Something is still landing. A finger that stays down gets its turn right after.
+      const wait = () => {
+        if (pointer.isDown && on.free?.() === false) return
+        scene.events.off('update', wait)
+        if (pointer.isDown) press(pointer)
+      }
+      scene.events.on('update', wait)
+      scene.events.once('shutdown', () => scene.events.off('update', wait))
+      return
+    }
+    inHand = scene
+    const parent = body.parentContainer
+    const home = { x: body.x, y: body.y }
+    const depth = parent.getIndex(body)
+    const finger = () => ({ x: pointer.worldX - parent.getWorldTransformMatrix().tx, y: pointer.worldY })
+    const from = finger()
+    let held: Thing | null = null
+    let rested = 0
+    let inside = false
+
+    const letGo = () => {
+      scene.events.off('update', follow)
+      scene.events.off('shutdown', letGo)
+      inHand = null
+    }
+    /** Puts everything back where it was. */
+    const putBack = (slowly: boolean) => {
+      if (!held) return
+      const thing = held
+      held = null
+      const done = () => {
+        if (thing !== body) return thing.destroy()
+        body.setPosition(home.x, home.y).setData('held', false)
+        if (body.parentContainer === parent) parent.moveTo(body, Math.min(depth, parent.length - 1))
+      }
+      if (slowly) scene.tweens.add({ targets: thing, ...home, duration: 130, ease: 'Quad.out', onComplete: done })
+      else done()
+    }
+    const follow = (_time: number, delta: number) => {
+      const at = finger()
+      if (!pointer.isDown) {
+        letGo()
+        if (pour) {
+          if (held || !kitchen.tapToPour) pour.stop()
+          else if (pour.start()) scene.input.once('pointerdown', () => pour.stop())
+          return putBack(true)
+        }
+        const hit = Boolean(held) && on.over(at)
+        const tapped = !held
+        putBack(!hit)
+        if (hit) on.drop?.(at)
+        else if (tapped) on.drop?.(null)
+        return
+      }
+      if (!held) {
+        if (Math.hypot(at.x - from.x, at.y - from.y) < DRAG) {
+          const before = rested
+          rested += delta / 1000
+          if (pour && !kitchen.tapToPour && before < REST && rested >= REST) pour.start()
+          return
+        }
+        pour?.stop()
+        on.lifted?.()
+        held = on.taken?.() ?? body
+        held.setData('held', true)
+        parent.bringToTop(held)
+        play('tap', { volume: 0.5 })
+      }
+      const over = on.over(at)
+      if (pour && over !== inside) {
+        inside = over
+        if (!over) pour.stop()
+        else if (!pour.start()) {
+          letGo()
+          return putBack(true)
+        }
+      }
+      if (!pour?.flows()) held.setPosition(Math.round(held === body ? home.x + at.x - from.x : at.x), Math.round(held === body ? home.y + at.y - from.y : at.y))
+    }
+    scene.events.on('update', follow)
+    scene.events.once('shutdown', letGo)
+  }
+  return reach(target, { down: press }, pad)
+}
+
+/** A scoop with something on it, to carry from a tub to the cup. */
+export function scoopOf(kitchen: Kitchen, parent: Phaser.GameObjects.Container, ramp: Parameters<typeof shade>[0], tone: number) {
+  const { scene } = kitchen
+  const g = scene.add.graphics()
+  // Pieces lie in the bowl of the scoop, lighter towards the top left.
+  const pieces = [[-9, 1, 0], [-3, 2, -0.6], [3, 1, -1], [-6, -4, 1], [0, -4, 0.4], [6, -3, -0.6], [-2, -8, 1.4], [3, -8, 0.6]] as const
+  for (const [x, y, up] of pieces) g.fillStyle(tint(ramp, tone - 1.4 + up)).fillRect(x - 3, y - 2, 6, 5).fillRect(x - 2, y - 3, 4, 7).fillStyle(tint(ramp, tone + up)).fillRect(x - 2, y - 2, 4, 4).fillStyle(tint(ramp, tone + 1.6 + up)).fillRect(x - 2, y - 2, 2, 1)
+  const box = scene.add.container(0, 0, [scene.add.image(1, -22, 'props', 'spoon'), g])
+  parent.add(box)
+  return box
 }
 
 export const BASE_NAMES: Record<Base, string> = { thai: 'Thai tea', green: 'Jasmine green', black: 'Black tea', tuki: 'Tuki tea', milk: 'Milk', lemonade: 'Lemonade' }

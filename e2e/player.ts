@@ -32,10 +32,16 @@ function read(page: Page): Promise<State> {
   })
 }
 
+/** Waits until the shop asks for something else. */
+const past = (page: Page, step: string) =>
+  page.waitForFunction((was) => { const h = (window as any).game.scene.getScene('Shop').hint(); return !h || `${h.step.do}:${h.step.target ?? ''}` !== was }, step, { polling: 'raf', timeout: 60_000 })
+
 /** Plays the shop with a real mouse, the way the ghost hand shows. Stops when `until` says so. */
 export async function playShop(page: Page, until: (state: State) => boolean, limit = 180_000) {
   const { mouse } = page
   const start = Date.now()
+  // Pouring works by holding a thing where it stands and by carrying it over the cup. The robot takes turns.
+  let carried = false
   const pause = (ms: number) => page.waitForTimeout(ms)
   while (Date.now() - start < limit) {
     const s = await read(page)
@@ -68,14 +74,21 @@ export async function playShop(page: Page, until: (state: State) => boolean, lim
       await mouse.up()
       await pause(220)
     } else if (s.kind === 'hold') {
+      if (s.taps && !s.step!.startsWith('technique')) {
+        // With tap to pour, one tap starts and the next one stops.
+        await mouse.click(x, y)
+        await past(page, s.step!)
+        await mouse.click(x, y)
+        await pause(120)
+        continue
+      }
       await mouse.move(x, y)
       await mouse.down()
+      if (s.to && (carried = !carried)) await mouse.move(s.to.x, s.to.y, { steps: 5 })
       if (s.step!.startsWith('technique')) {
         await page.waitForFunction(() => (window as any).game.scene.getScene('Shop').blending?.() ?? true, undefined, { polling: 'raf' })
-      } else await page.waitForFunction((step) => { const h = (window as any).game.scene.getScene('Shop').hint(); return !h || `${h.step.do}:${h.step.target ?? ''}` !== step }, s.step, { polling: 'raf', timeout: 60_000 })
+      } else await past(page, s.step!)
       await mouse.up()
-      // With tap to pour, letting go changes nothing and a second tap stops.
-      if (s.taps && !s.step!.startsWith('technique')) await mouse.click(x, y)
       await pause(120)
     } else {
       const reach = s.size ?? 40

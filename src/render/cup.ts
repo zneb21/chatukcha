@@ -170,7 +170,12 @@ export function paintCup(out: Pixels, shape: CupShape, look: CupLook) {
 
   // Ice under the surface shows as clear edges; the cubes on top are drawn after it.
   const size = big ? 12 : 5
-  const cubes = total > 0 ? (look.ice ?? 0) : 0
+  const ice = look.ice ?? 0
+  // Ice lies in a heap on whatever is at the bottom. Once the drink is deeper than the heap, it floats.
+  const under = Math.min(shape.height * 0.4, (look.bottom ?? []).reduce((sum, b) => sum + b.scoops, 0) * (big ? 7 : 3))
+  const heap = y1 - under - Math.ceil(ice / 3) * (size - 1)
+  const floats = total > 0 && surface <= heap
+  const cubes = floats ? ice : 0
   const cube = (i: number) => {
     const y = surface + Math.floor(i / 3) * (size + 3) + Math.round(hash(i, 2) * 4)
     const x = Math.round(cx - size / 2 + ((i % 3) - 1) * half(y) * 0.6 + (hash(i, 5) - 0.5) * 3)
@@ -188,6 +193,19 @@ export function paintCup(out: Pixels, shape: CupShape, look: CupLook) {
         if (y < surface + rows - 2 || hash(x >> 1, y) > 0.4) wall(x, y, shade(last.ramp, hash(x >> 1, y >> 1, 4) > 0.66 ? 9 : last.tone + 1.4))
   }
 
+  const resting = (above: boolean) => {
+    for (let i = 0; !floats && i < ice; i++) {
+      const row = Math.floor(i / 3)
+      const y = Math.round(y1 - under - (row + 1) * (size - 1) - hash(i, 2) * 2)
+      const x = Math.round(cx - size / 2 + ((i % 3) - 1) * (half(y) - size / 2 - 1) * 0.92 + (row % 2 ? 1 : -1))
+      const top = y + dip(x + size / 2, y) - 1
+      if (total > 0 && y > surface) {
+        if (!above) paintIce(out, x, top, size)
+      } else if (above) paintCube(out, x, top, size)
+    }
+  }
+  resting(false)
+
   // The surface, seen from above.
   if (last && total > 0)
     disc(surface, half(surface) - 1, (x, y, u, v) => {
@@ -195,6 +213,7 @@ export function paintCup(out: Pixels, shape: CupShape, look: CupLook) {
       const edge = u * u + v * v > 0.86 ? (v < 0 ? -0.6 : 0.9) : 0
       out.set(x, y, shade(last.ramp, bubble ? 9 : last.tone + 0.6 + edge + (look.froth ? 0.8 : 0) + (noise(x * 0.12, y * 0.24, 5) > 0.66 ? 0.6 : 0)))
     })
+  resting(true)
   for (let i = 0; i < Math.min(3, cubes); i++) {
     const { x } = cube(i)
     paintCube(out, x, surface - Math.round(size * 0.75) + (i === 1 ? Math.round(size * 0.35) : -1), size)

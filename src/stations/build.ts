@@ -30,6 +30,8 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
   private sources = new Map<Liquid, { box: Phaser.GameObjects.Container; glass?: Glass }>()
   private cup: CupView | null = null
   private cupSpot: Phaser.GameObjects.Graphics
+  /** Behind the cup, for the moment it is finished. */
+  private halo: Phaser.GameObjects.Container
   private flow: Phaser.GameObjects.Graphics
   private lines: Phaser.GameObjects.Graphics
   private torch: Phaser.GameObjects.Image | null = null
@@ -60,7 +62,7 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
       groups.forEach((list, page) => {
         const box = add(scene.add.container())
         const rows = Math.max(1, Math.ceil(Math.max(inside.length, above.length) / 7))
-        for (let r = 0; r < rows; r++) box.add(scene.add.image(236, (rows === 1 ? 222 : 168 + r * 56) - 2, shelfTexture(scene, 342)).setOrigin(0))
+        for (let r = 0; r < Math.ceil(list.length / 7); r++) box.add(scene.add.image(236, (rows === 1 ? 222 : 168 + r * 56) - 2, shelfTexture(scene, 342)).setOrigin(0))
         list.forEach((extra, i) => {
           const row = Math.floor(i / 7)
           const tub = scene.add.image(262 + (i % 7) * 48, rows === 1 ? 222 : 168 + row * 56, 'props', `tub-${extra}`).setOrigin(0.5, 1)
@@ -115,6 +117,7 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
     this.sealer = add(scene.add.image(SEALER.x, SEALER.y, 'props', 'sealer').setOrigin(0.5, 1))
     reach(this.sealer, { tap: () => this.seal() })
     this.cupSpot = add(scene.add.graphics())
+    this.halo = add(scene.add.container())
     this.flow = add(scene.add.graphics())
     this.lines = add(scene.add.graphics())
     this.serveButton = add(new Button(scene, 420, 330, 'Serve!', { ramp: 'mango', width: 84, height: 34, onTap: () => this.serve() }))
@@ -443,7 +446,12 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
         this.busy = false
         this.cup?.setVisible(true)
         this.refresh()
+        fx.show('burst', CUP.x, CUP.y - 44, { fps: 15, parent: this.halo })
         fx.show('flick', CUP.x + this.offset(), this.rim, { fps: 13 })
+        const color = mixTone(bench.mix)
+        fx.spray(CUP.x + this.offset(), this.rim, color.ramp, color.tone, 14, { spread: 90, up: 150 })
+        if (this.cup) scene.tweens.add({ targets: this.cup, y: CUP.y - 7, duration: 90, ease: 'Quad.out', yoyo: true })
+        playNote('scoop', 7, 0.8)
         this.kitchen.changed('seal')
       },
     })

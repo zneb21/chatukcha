@@ -204,10 +204,29 @@ export function trackTexture(scene: Phaser.Scene, width: number, part: number): 
 export function knobTexture(scene: Phaser.Scene, ramp: Ramp = 'wall'): string {
   return cached(scene, `knob-${ramp}`, 20, 20, (p) => {
     const [edge, lip, face, light] = enamel(ramp)
-    slab(p, 0, 0, 19, 19, 10, edge)
-    slab(p, 1, 1, 18, 18, 9, lip)
-    slab(p, 1, 1, 18, 15, 8, light)
-    slab(p, 2, 3, 17, 15, 7, face)
+    const inside = (x: number, y: number, cy: number, r: number) => Math.hypot(x - 9.5, y - cy) < r
+    for (let y = 0; y < 20; y++)
+      for (let x = 0; x < 20; x++) {
+        if (!inside(x, y, 9.5, 10)) continue
+        // The face floats above its lip, with light along the top.
+        const raised = inside(x, y, 8, 8.4)
+        p.set(x, y, !inside(x, y, 9.5, 9) ? edge : !raised ? lip : inside(x, y, 9.5, 8.4) ? face : light)
+      }
+  })
+}
+
+/** Marks a place in the room: a tick where something stands, a plus where nothing does yet. */
+export function pinTexture(scene: Phaser.Scene, on: boolean, full: boolean): string {
+  return cached(scene, `pin-${on}-${full}`, 19, 23, (p) => {
+    const [edge, lip, face, light] = enamel(on ? 'mango' : 'wall')
+    const inside = (x: number, y: number, r: number) => Math.hypot(x - 9, y - 9) < r || (y > 9 && Math.abs(x - 9) < (r + 12 - y) * 0.62)
+    for (let y = 0; y < 23; y++)
+      for (let x = 0; x < 19; x++) {
+        if (!inside(x, y, 9.5)) continue
+        p.set(x, y, !inside(x, y, 8.3) ? edge : y > 14 ? lip : Math.hypot(x - 9, y - 10) < 7.6 ? face : light)
+      }
+    const mark = full ? ['.......#', '......##', '#....##.', '##..##..', '.####...', '..##....'] : ['...##...', '...##...', '.######.', '.######.', '...##...', '...##...']
+    mark.forEach((row, j) => [...row].forEach((c, i) => c === '#' && p.set(5 + i, 6 + j, full && !on ? shade('moss', 1) : shade('ink', 1))))
   })
 }
 

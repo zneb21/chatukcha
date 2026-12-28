@@ -131,7 +131,7 @@ class Session {
     const { latest } = this
     const slot = latest === null ? null : this.slots[latest]
     if (!slot) return
-    slot.save = { ...slot.save, lessons: slot.save.lessons.filter((l) => l !== 'tour') }
+    slot.save = { ...slot.save, lessons: slot.save.lessons.filter((l) => l === 'table' || l === 'ending') }
     await store(`shop-${latest}`, slot)
   }
 

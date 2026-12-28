@@ -22,7 +22,7 @@ import { BuildStation } from '../stations/build'
 import { stockFor, type Gesture, type Kitchen, type Station } from '../stations/kitchen'
 import { MixStation } from '../stations/mix'
 import { Button } from '../ui/button'
-import { GAME_LESSONS, Guide, LESSONS } from '../ui/guide'
+import { GAME_LESSONS, Guide, LESSONS, MOVE_ON } from '../ui/guide'
 import { buttonTexture, nicheTexture, paperTexture } from '../ui/skin'
 import { Slip } from '../ui/slip'
 import { Speech } from '../ui/speech'
@@ -98,7 +98,7 @@ export class Shop extends StageScene {
     this.fx = new Fx(this, this.add.container())
     this.speech = new Speech(this, 72, 366)
     this.choices = this.add.container()
-    this.guide = new Guide(this, 404, this.view.top + 8)
+    this.guide = new Guide(this, 397, this.view.top + 8)
     // Stations are made last, because they draw effects and read the stock.
     const pinned = () => this.pinned
     const kitchen: Kitchen = {
@@ -567,29 +567,18 @@ export class Shop extends StageScene {
     }
     const blink = this.tweens.add({ targets: spot, alpha: 0.35, duration: 380, yoyo: true, repeat: -1 })
     const say = (line: string) => this.speech.say("P'Nok", line, { step: 3, syllable: () => guide.syllable() })
-    const skip = new Button(this, this.view.right - 116, this.view.top + 46, 'Skip the tour', { font: 'small', ramp: 'wall', width: 104, onTap: () => (skipped = true) })
+    const skip = new Button(this, this.view.right - 84, this.view.top + 46, 'Skip', { ramp: 'wall', width: 72, onTap: () => (skipped = true) })
     let skipped = false
-    const stops: [string, (() => void | Promise<void>)?][] = [
-      ["Sawasdee ka. I am P'Nok. I will show you around. It is a small shop, so this is quick."],
-      ['This is your counter. People stop here and tell you what they want.', () => mark(this.view.left + 14, 344, this.view.width - 28, 92)],
-      ['Behind you is the workbench. First you brew the tea.', async () => {
-        spot.clear()
-        this.table.setVisible(true)
-        this.stations.setX(0)
-        await this.move({ targets: this.table, y: { from: ART_HEIGHT, to: ART_HEIGHT - 420 }, duration: 300, ease: 'Quad.out' })
-      }],
-      ['Then you mix it. Ours is pulled, high in the air. That is the good part.', () => void this.tweens.add({ targets: this.stations, x: -ART_WIDTH, duration: 300, ease: 'Quad.inOut' })],
-      ['And here you build the cup, layer by layer.', () => void this.tweens.add({ targets: this.stations, x: -2 * ART_WIDTH, duration: 300, ease: 'Quad.inOut' })],
-      ['After closing, the supplier sells new recipes and better tools. The rest of this room is yours to fill.', async () => {
-        await this.move({ targets: this.table, y: ART_HEIGHT, duration: 260, ease: 'Quad.in' })
-        this.table.setVisible(false)
-        mark(230, 96, 330, 236)
-      }],
-      ['Enough talking. Let me see you make one.', () => void spot.clear()],
+    // Only what the first drink cannot show. The guide teaches the benches while the player's own hands do the work.
+    const stops: [string, (() => void)?][] = [
+      ["Sawasdee ka! I am P'Nok. Welcome to your shop."],
+      ['People order here, at the counter. Their slip stays with you while you work.', () => mark(this.view.left + 14, 344, this.view.width - 28, 92)],
+      ['At night you can buy recipes and tools, and make this room your own.', () => mark(230, 96, 330, 236)],
+      ['Now make one for me. Follow the little hand.', () => void spot.clear()],
     ]
     for (const [line, act] of stops) {
       if (skipped) break
-      await act?.()
+      act?.()
       await say(line)
     }
     skip.destroy()
@@ -661,7 +650,7 @@ export class Shop extends StageScene {
       this.guide.hide()
       return firstDay
     }
-    this.guide.show(game ? GAME_LESSONS[game]! : LESSONS[hint.step.do], hint.gesture)
+    this.guide.show(hint.step.station !== this.at && hint.step.do !== 'restart' ? MOVE_ON[hint.step.station] : game ? GAME_LESSONS[game]! : LESSONS[hint.step.do], hint.gesture)
     return true
   }
 

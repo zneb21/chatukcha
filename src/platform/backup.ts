@@ -17,13 +17,19 @@ export async function exportShop(slot: Slot) {
   setTimeout(() => URL.revokeObjectURL(link.href), 5000)
 }
 
-/** Checks that a file really is a shop before it replaces anything. */
+/** Checks that a value really is a shop, and returns it without anything extra. */
+export function asShop(value: unknown): Slot | null {
+  const data = value as Partial<Slot> | null | undefined
+  const s = data?.save
+  const fine = s?.version === 1 && typeof s.day === 'number' && s.day >= 1 && typeof s.money === 'number' && Array.isArray(s.recipes) && s.recipes.includes('cha-yen') && Array.isArray(s.board) && Array.isArray(s.decor) && Array.isArray(s.lessons) && typeof s.placed === 'object' && typeof s.stats === 'object'
+  return fine ? { save: s, today: data?.today ?? null } : null
+}
+
+/** Reads a backup file before it replaces anything. */
 export function readShop(text: string): Slot | null {
   try {
-    const data = JSON.parse(text) as Partial<Slot> & { kind?: string }
-    const s = data.save
-    const fine = data.kind === KIND && s?.version === 1 && typeof s.day === 'number' && s.day >= 1 && typeof s.money === 'number' && Array.isArray(s.recipes) && s.recipes.includes('cha-yen') && Array.isArray(s.board) && Array.isArray(s.decor) && typeof s.placed === 'object' && typeof s.stats === 'object'
-    return fine ? { save: s, today: data.today ?? null } : null
+    const data = JSON.parse(text) as { kind?: string } | null
+    return data?.kind === KIND ? asShop(data) : null
   } catch {
     return null
   }

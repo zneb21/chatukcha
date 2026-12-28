@@ -57,3 +57,24 @@ test.describe('on a first visit', () => {
     await scene(page, 'ready')
   })
 })
+
+/* eslint-disable @typescript-eslint/no-explicit-any -- the game is only reachable through the window here */
+test('a shop that cannot be read comes back from its spare copy', async ({ page }) => {
+  test.setTimeout(120 * seconds)
+  await openGame(page)
+  await page.evaluate(() => (window as any).session.open(0, 'Tester', 'Corner', 'cozy'))
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('chatukcha', 1)
+        request.onerror = () => reject(new Error('no storage'))
+        request.onsuccess = () => {
+          const transaction = request.result.transaction('data', 'readwrite')
+          transaction.objectStore('data').put({ save: { version: 1 } }, 'shop-0')
+          transaction.oncomplete = () => resolve()
+        }
+      }),
+  )
+  await openGame(page)
+  expect(await page.evaluate(() => (window as any).session.slots[0]?.save.name)).toBe('Tester')
+})

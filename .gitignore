@@ -11,3 +11,6 @@ __pycache__/
 *.jks
 # working notes and personal reference photos stay on this computer
 /notes/
+
+# Python cache from the art and sound tools
+__pycache__/

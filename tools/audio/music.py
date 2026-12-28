@@ -1,0 +1,78 @@
+"""The game's music: molam funk. A phin lead, khaen stabs, bass and break drums, all in five-note scales."""
+import numpy as np
+from synth import RATE, bass, ching, drive, hat, hz, khaen, kick, lowpass, phin, put, room, silence, snare, thap, wah, write
+
+DRUMS = {
+    "kick": "x..x..x...x..x..",
+    "snare": "....x..-.-..x..-",
+    "hat": "x-x-x-xox-x-x-x-",
+    "ching": "....o.......o...",
+    "chap": "x.......x.......",
+    "high": "..x..x.x..x..xx.",
+    "low": "x.......x..x....",
+}
+FILL = {"kick": "x..x..x.x.......", "snare": "....x..xx.x-xxxx", "hat": "x-x-x-xo........", "ching": "............o...", "chap": "x.......x.......", "high": "..x..x.xxxx.x...", "low": "x.......x...x..."}
+HIT = {"x": 1.0, "-": 0.4, "o": 1.0}
+
+
+def groove(bpm, bars, bass_lines, stabs, lead, drums=True, swing=0.16, pedal=2.0):
+    """Everything sits on a 16-step bar. bass_lines and stabs repeat; lead is a list of (step, note, steps, slide)."""
+    step = 60 / bpm / 4
+    x, guitar = silence(bars * 16 * step), silence(bars * 16 * step)
+    when = lambda s: (s + (swing if s % 2 else 0)) * step
+    loose = np.random.default_rng(5)
+    for bar in range(bars):
+        at = bar * 16
+        if drums:
+            pattern = FILL if bar % 8 == 7 else DRUMS
+            sounds = {"kick": kick, "snare": snare, "hat": hat, "ching": ching, "chap": lambda: ching(False), "high": thap, "low": lambda: thap(True)}
+            levels = {"kick": 0.62, "snare": 0.5, "hat": 0.2, "ching": 0.2, "chap": 0.3, "high": 0.24, "low": 0.3}
+            for name, row in pattern.items():
+                for i, c in enumerate(row):
+                    if c != ".":
+                        sound = hat(True) if name == "hat" and c == "o" else sounds[name]()
+                        put(x, when(at + i) + loose.uniform(0, 0.006), sound, levels[name] * HIT[c] * loose.uniform(0.85, 1.05))
+        for s, note, length in bass_lines[bar % len(bass_lines)]:
+            put(x, when(at + s), bass(hz(note), length * step * 0.92), 0.4)
+        for s, notes, length in stabs[bar % len(stabs)]:
+            for note in notes:
+                put(x, when(at + s), khaen(hz(note), length * step * 0.9), 0.17)
+    for s, note, length, slide in lead:
+        put(guitar, when(s), phin(hz(note), max(0.25, length * step * 1.25), slide), 0.95)
+    # The pedal rocks in time with the beat.
+    beat = 60 / bpm
+    put(x, 0, wah(guitar, lambda t: 0.5 + 0.45 * np.sin(2 * np.pi * t / (beat * pedal) - 1.2)))
+    # A short slap echo on the lead, three steps behind.
+    put(x, 3 * step, lowpass(guitar, 2400), 0.16)
+    return drive(room(x, 0.7, 0.1, wrap=True), 0.9)
+
+
+def phrase(bar, text, slide=()):
+    """Reads "0:A4:2 3:C5:1" as step, note and length within a bar. Notes at steps in `slide` are bent into."""
+    out = []
+    for part in text.split():
+        s, note, length = part.split(":")
+        out.append((bar * 16 + int(s), note, int(length), -2 if int(s) in slide else 0))
+    return out
+
+
+BASS = [
+    [(0, "A1", 3), (3, "A1", 1), (6, "C2", 2), (8, "D2", 2), (11, "E2", 1), (12, "G2", 2), (14, "E2", 2)],
+    [(0, "A1", 3), (3, "A2", 1), (6, "G2", 1), (7, "E2", 2), (10, "D2", 2), (13, "C2", 1), (14, "G1", 2)],
+]
+AM = ["A3", "E4", "G4", "A4"]
+DM = ["A3", "D4", "E4", "A4"]
+STABS = [[(2, AM, 1), (5, AM, 1), (10, DM, 2)], [(2, AM, 1), (7, DM, 3), (13, AM, 1)]]
+
+
+def title():
+    hook = phrase(0, "0:A4:2 2:C5:1 3:D5:3 6:E5:2 8:D5:1 9:C5:1 10:D5:2 12:A4:3", (3, 12)) + phrase(1, "0:G4:1 1:A4:3 6:C5:1 7:D5:1 8:E5:4 13:D5:1 14:C5:2", (8,))
+    answer = phrase(0, "0:E5:2 2:G5:1 3:A5:3 7:G5:1 8:E5:2 10:D5:1 11:E5:1 12:C5:3", (3,)) + phrase(1, "0:D5:1 1:C5:1 2:A4:4 8:G4:1 9:A4:1 10:C5:1 11:D5:1 12:A4:4", (2,))
+    shift = lambda notes, bars: [(s + bars * 16, n, k, b) for s, n, k, b in notes]
+    high = phrase(0, "0:A5:1 1:A5:1 3:G5:1 4:A5:2 7:C6:1 8:A5:1 9:G5:1 10:E5:2 13:G5:1 14:A5:2", (4,)) + phrase(1, "0:E5:1 1:D5:1 2:E5:1 3:G5:1 4:E5:1 5:D5:1 6:C5:1 7:D5:1 8:A4:6", (8,))
+    lead = shift(hook, 0) + shift(answer, 2) + shift(hook, 4) + shift(high, 6) + shift(answer, 10) + shift(high, 12) + shift(answer, 14)
+    write("music-title", groove(98, 16, BASS, STABS, lead), 0.72, loop=True)
+
+
+if __name__ == "__main__":
+    title()

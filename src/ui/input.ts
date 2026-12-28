@@ -12,9 +12,14 @@ export function textBox(scene: StageScene, x: number, y: number, width: number, 
   const fit = () => {
     const canvas = scene.game.canvas.getBoundingClientRect()
     const k = canvas.width / scene.view.width
-    Object.assign(box.style, { left: `${canvas.left + (x - scene.view.left) * k}px`, top: `${canvas.top + (y - scene.view.top) * k}px`, width: `${width * k}px`, height: `${26 * k}px`, fontSize: `${14 * k}px` })
+    Object.assign(box.style, { left: `${canvas.left + (x - scene.view.left) * k}px`, top: `${canvas.top + (y - scene.view.top) * k}px`, width: `${width * k}px`, height: `${26 * k}px`, fontSize: `${20 * k}px` })
   }
   fit()
+  // Only letters that the game's own fonts can draw. Others lose their accent, or are left out.
+  box.addEventListener('input', () => {
+    const clean = box.value.replace(/[^\wÑñ '"&!?.,:;()+*/%=<>-]/gu, (c) => c.normalize('NFD').replace(/\W/g, ''))
+    if (clean !== box.value) box.value = clean
+  })
   box.addEventListener('keydown', (e) => {
     e.stopPropagation()
     if (e.key === 'Enter') box.blur()

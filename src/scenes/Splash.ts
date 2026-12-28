@@ -1,21 +1,25 @@
 import Phaser from 'phaser'
-import { loadShop } from '../game/assets'
+import { loadShop, street } from '../game/assets'
 import { session } from '../game/session'
 import { canFillScreen, detectTablet, fillScreen } from '../platform/device'
 import { CupView } from '../render/cupView'
-import { shade, tint } from '../render/palette'
-import { hash, Pixels } from '../render/pixels'
-import { upload } from '../render/texture'
+import { tint } from '../render/palette'
+import { Ride } from '../render/ride'
 import { Button } from '../ui/button'
+import { buttonTexture, panel } from '../ui/skin'
+import { StageScene } from './stage'
 
 const LINES = ['Pulling the tea...', 'Counting the pearls...', 'Chilling the ice...', 'Warming up the sign...']
+const FONTS = ['huge', 'big', 'small']
 const FULL = 0.92
 
-/** Loads everything while a cup fills up. The level in the cup is the real progress. */
-export class Splash extends Phaser.Scene {
+/** Loads everything while a cup fills up and the tuk-tuk drives to the shop. The level in the cup is the real progress. */
+export class Splash extends StageScene {
   private cup!: CupView
   private hint!: Phaser.GameObjects.BitmapText
-  private tuktuk!: Phaser.GameObjects.Image
+  private ride!: Ride
+  private card!: { x: number; y: number }
+  private open: Phaser.GameObjects.Container | null = null
   private shown = 0
   private target = 0
   private failed = false
@@ -29,26 +33,39 @@ export class Splash extends Phaser.Scene {
   preload() {
     // The text boxes use this one, so it should be ready before the first is shown.
     void document.fonts.load('20px "Shop Hand"').catch(() => {})
-    this.load.bitmapFont('big', 'assets/big.png', 'assets/big.xml')
-    this.load.bitmapFont('small', 'assets/small.png', 'assets/small.xml')
+    // The window can change size while things load, which starts this screen again.
+    if (this.textures.exists('title')) return
+    for (const font of FONTS) this.load.image(font, `assets/${font}.png`).xml(font, `assets/${font}.xml`)
     this.load.atlas('title', 'assets/title.png', 'assets/title.json')
+    this.load.image(street(), `assets/${street()}.png`)
+  }
+
+  /** Phaser's own font loader shifts every letter by a pixel when it reads the same sheet twice. This may run any number of times. */
+  private readFonts() {
+    for (const font of FONTS) {
+      if (this.cache.bitmapFont.exists(font)) continue
+      const data = Phaser.GameObjects.BitmapText.ParseXMLBitmapFont(this.cache.xml.get(font), this.textures.getFrame(font))
+      this.cache.bitmapFont.add(font, { data, texture: font, frame: null })
+    }
   }
 
   create() {
-    this.paintSky()
-    const { width, height } = this.scale
-    this.cup = new CupView(this, Math.round(width / 2), Math.round(height * 0.66), 'L', this.fill(0))
-    this.add.image(Math.round(width / 2), Math.round(height * 0.2), 'title', 'logo')
-    this.tuktuk = this.add.image(0, Math.round(height * 0.7), 'title', 'tuktuk-0').setOrigin(1, 1)
-    this.hint = this.add.bitmapText(Math.round(width / 2), Math.round(height * 0.8), 'small', LINES[0]).setOrigin(0.5, 0).setTint(tint('pink', 4))
+    const { view } = this
+    this.readFonts()
+    this.fresh()
+    this.open = null
+    this.shown = 0
+    this.add.image(0, 0, street()).setOrigin(0)
+    this.ride = new Ride(this, street() === 'front-night')
+    this.add.image(240, view.top + 62, 'title', 'logo')
+    // A note beside the shop: the cup that fills, and what is going on.
+    this.card = { x: 86, y: view.top + 112 }
+    const { x, y } = this.card
+    panel(this, x, y, 176, 72)
+    this.cup = new CupView(this, x + 30, y + 58, 'smallL', this.fill(0))
+    this.hint = this.add.bitmapText(x + 58, y + 18, 'big', LINES[0]).setTint(tint('ink', 1)).setMaxWidth(110)
     this.time.addEvent({ delay: 1400, loop: true, callback: () => !this.opened && !this.failed && this.target < 1 && this.hint.setText(Phaser.Utils.Array.GetRandom(LINES)) })
-    this.scale.on('resize', this.redraw, this)
-    this.events.once('shutdown', () => this.scale.off('resize', this.redraw, this))
     this.fetchEverything()
-  }
-
-  private redraw() {
-    if (!this.opened) this.scene.restart()
   }
 
   private fetchEverything() {
@@ -63,16 +80,14 @@ export class Splash extends Phaser.Scene {
   }
 
   private offerRetry() {
-    this.hint.setText("Some of the shop didn't arrive. Your save is safe.")
-    const { width, height } = this.scale
-    this.again = new Button(this, 0, 0, 'Try again', {
+    this.hint.setFont('small').setText("Some of the shop didn't arrive. Your save is safe.")
+    this.again = new Button(this, this.card.x, this.card.y + 78, 'Try again', {
       onTap: () => {
         this.again?.destroy()
-        this.hint.setText(LINES[0]!)
+        this.hint.setFont('big').setText(LINES[0]!)
         this.fetchEverything()
       },
     })
-    this.again.setPosition(Math.round((width - this.again.width) / 2), Math.round(height * 0.87))
   }
 
   private fill(level: number) {
@@ -88,12 +103,12 @@ export class Splash extends Phaser.Scene {
   }
 
   update(time: number, delta: number) {
-    const { width } = this.scale
-    // The tuk-tuk brings the shop: it crosses the street as the loading goes on.
-    this.tuktuk.setX(Math.round(-10 + (width + 140) * this.shown)).setFrame(`tuktuk-${Math.floor(time / 110) % 2}`)
+    // The tuk-tuk brings the shop: it reaches the door when everything has arrived, and waits there.
+    this.ride.arrive(this.shown, time / 1000)
+    if (this.open && !this.opened) this.open.setY(this.card.y + 90 + (Math.sin(time / 260) > 0.3 ? -2 : 0))
     if (this.opened || this.shown >= 1) return
-    // Follows the real progress, with a pace that keeps a fast start readable for about a second.
-    this.shown = Math.min(this.target, this.shown + delta / 900)
+    // Follows the real progress, with a pace that lets the tuk-tuk arrive at an easy speed.
+    this.shown = Math.min(this.target, this.shown + delta / 1500)
     this.cup.look = this.fill(this.shown)
     this.cup.repaint()
     if (this.shown >= 1) void session.start().then(() => this.ready())
@@ -101,31 +116,16 @@ export class Splash extends Phaser.Scene {
 
   private ready() {
     document.documentElement.dataset.scene = 'ready'
-    this.hint.setText('Tap to open')
-    this.time.addEvent({ delay: 550, loop: true, callback: () => this.hint.setVisible(!this.hint.visible || this.opened) })
+    this.hint.setText('Your tea is ready.')
+    const text = this.add.bitmapText(0, 0, 'big', 'Tap to open').setTint(tint('ink', 1))
+    const wide = Math.ceil(text.width) + 40
+    text.setPosition(20, 9)
+    this.open = this.add.container(this.card.x + 88 - Math.round(wide / 2), this.card.y + 90, [this.add.image(0, 0, buttonTexture(this, wide, 36, 'mango', 'idle')).setOrigin(0), text])
     this.input.once('pointerup', () => {
       this.opened = true
       // Android's browser bars take a fifth of the height, so the first tap hides them.
       if (detectTablet(navigator) === 'android' && canFillScreen()) void fillScreen()
       this.scene.start(session.welcomed ? 'Title' : 'Welcome')
     })
-  }
-
-  private paintSky() {
-    const { width, height } = this.scale
-    const p = new Pixels(width, height)
-    const bands = [shade('ube', 0), shade('ube', 1), shade('berry', 1), shade('berry', 2), shade('berry', 3), shade('cha', 3), shade('mango', 4)]
-    const horizon = height * 0.7
-    for (let y = 0; y < height; y++)
-      for (let x = 0; x < width; x++) {
-        if (y >= horizon) {
-          p.set(x, y, shade('ink', y < horizon + 3 ? 2 : hash(x >> 2, y, 1) > 0.94 ? 2 : 1))
-          continue
-        }
-        // Bands meet in long, uneven strokes, like brushed cloud.
-        const at = (y / horizon) * bands.length + (hash(x >> 4, y >> 1, 2) - 0.5) * 0.5
-        p.set(x, y, bands[Math.max(0, Math.min(bands.length - 1, Math.floor(at)))]!)
-      }
-    this.add.image(0, 0, upload(this, 'splash-sky', p)).setOrigin(0)
   }
 }

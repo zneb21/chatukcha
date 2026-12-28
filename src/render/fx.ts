@@ -88,8 +88,8 @@ export class Fx {
     this.freeze(110)
     window.setTimeout(() => {
       if (!block.scene) return
-      block.setFillStyle(tint('red', 1))
-      figure.flash('mango', 4)
+      block.setFillStyle(tint('mango', 4))
+      figure.flash('cha', 2)
     }, 60)
     window.setTimeout(() => {
       if (!block.scene) return

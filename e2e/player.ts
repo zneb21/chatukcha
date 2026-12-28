@@ -119,6 +119,8 @@ export async function press(page: Page, text: string) {
         const k = canvas.width / scene.view.width
         const at = button.getWorldTransformMatrix()
         const spot = { x: canvas.left + (at.tx + button.width / 2 - scene.view.left) * k, y: canvas.top + (at.ty + button.height / 2 - scene.view.top) * k }
+        // Nobody can press a button that is still waiting outside the screen.
+        if (spot.x < 0 || spot.y < 0 || spot.x > innerWidth || spot.y > innerHeight) return null
         // Cards slide in, so the button has to stay in the same place for a few drawn frames.
         const { frame } = game.loop
         const last = win.lastSpot

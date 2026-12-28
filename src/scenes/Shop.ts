@@ -213,7 +213,7 @@ export class Shop extends StageScene {
   private async runDay() {
     const { today } = this
     await this.wait(settings.calm ? 200 : 650)
-    if (session.save.day === 1 && !session.save.lessons.includes('tour')) await this.tour()
+    if (!session.save.lessons.includes('tour')) await this.tour()
     while (today.next < today.visits.length) {
       await this.serveVisit(today.visits[today.next]!)
       await session.keep()

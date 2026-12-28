@@ -152,10 +152,10 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
     }
     if (!bench.addBase(base)) return this.no(box)
     // The container swings over the jug, empties and comes back.
-    const kind = isTea(base) ? 'pitcher' : 'carton'
-    const tip = spout(kind, 60)
+    const frame = isTea(base) ? 'pitcher-60' : (`carton-${base}-60` as const)
+    const tip = spout(frame)
     const from = { x: box.x, y: box.y }
-    const flying = pourer(this.scene, isTea(base) ? 'pitcher-60' : `carton-${base}-60`, TEA_TONES[base].plain).setPosition(Math.round(JUG.x - tip.x), 300 - Math.round(tip.y))
+    const flying = pourer(this.scene, frame, TEA_TONES[base].plain).setPosition(Math.round(JUG.x - tip.x), 300 - Math.round(tip.y))
     this.shelf.add(flying)
     box.setVisible(false)
     const sound = hum('pour')
@@ -214,7 +214,7 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
     this.pouring = hum('pour', 0.5)
     anyTapStops(this.kitchen, () => this.pouring, () => this.stopSweet(true))
     this.pouring.rate(0.6)
-    const tip = spout('tin', 60)
+    const tip = spout('tin-60')
     this.shelf.bringToTop(this.tin)
     this.tin.setFrame('tin-60').setOrigin(0.5).setPosition(Math.round(JUG.x + 8 - tip.x), Math.round(318 - tip.y))
   }
@@ -356,7 +356,7 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
     this.show.add([back, lower, froth, ribbon, upper])
     new Grounds(scene, this.show).under(lower, 42)
     const dots = this.dots(PULLS, () => rule.pulls)
-    const tip = spout('steel', 60)
+    const tip = spout('steel-60')
     let grab: { y: number; height: number } | null = null
     let height = 0.12
     let sway = 0

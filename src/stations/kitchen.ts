@@ -78,6 +78,9 @@ export interface Station extends Phaser.GameObjects.Container {
 type Art = { w: number; h: number; foot: number[]; tip?: number[]; plate?: number[]; rim?: number[] }
 /** Feet and pouring points of the modelled tools, written by tools/art/export.py. */
 export const ART = tools as Record<string, Art>
+type Tools = typeof tools
+/** Pictures that liquid can leave. A name without a pouring point does not compile. */
+type Tilted = { [K in keyof Tools]: Tools[K] extends { tip: number[] } ? K : never }[keyof Tools]
 
 /** Puts the middle of a tool's base on its position. Tools without that data stand on their lowest row. */
 export function stand<T extends Phaser.GameObjects.Image>(image: T, name: string): T {
@@ -86,7 +89,7 @@ export function stand<T extends Phaser.GameObjects.Image>(image: T, name: string
 }
 
 /** A tilted pitcher or carton with the drink showing through. Its position is the middle of the picture. */
-export function pourer(scene: Phaser.Scene, frame: string, tone: { ramp: Parameters<typeof shade>[0]; tone: number }) {
+export function pourer(scene: Phaser.Scene, frame: Tilted, tone: { ramp: Parameters<typeof shade>[0]; tone: number }) {
   const box = scene.add.container(0, 0)
   if (frame.startsWith('pitcher')) box.add(scene.add.image(0, 0, 'props', `${frame}-fill`).setTint(Phaser.Display.Color.GetColor(...shade(tone.ramp, tone.tone))))
   box.add(scene.add.image(0, 0, 'props', frame))
@@ -94,9 +97,9 @@ export function pourer(scene: Phaser.Scene, frame: string, tone: { ramp: Paramet
 }
 
 /** Where liquid leaves a container that is tilted to the left, measured from its middle. */
-export function spout(kind: 'kettle' | 'pitcher' | 'steel' | 'carton' | 'tin', angle: 30 | 60) {
-  const art = ART[`${kind}-${angle}`]!
-  return { x: art.tip![0]! - art.w / 2, y: art.tip![1]! - art.h / 2 }
+export function spout(frame: Tilted) {
+  const { w, h, tip } = tools[frame]
+  return { x: tip[0]! - w / 2, y: tip[1]! - h / 2 }
 }
 
 /** An object on the bench that reacts to fingers. */

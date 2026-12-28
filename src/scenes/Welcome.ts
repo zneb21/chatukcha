@@ -134,7 +134,7 @@ export class Welcome extends StageScene {
     // The signature pull, looping.
     const { g, upper } = this.tea
     const h = (1 - Math.cos(this.clock * 3)) / 2
-    const tip = spout('steel', 60)
+    const tip = spout('steel-60')
     const x = this.view.cx + 4
     const y = 236 - h * 116
     upper.setPosition(Math.round(x - tip.x), Math.round(y - tip.y))

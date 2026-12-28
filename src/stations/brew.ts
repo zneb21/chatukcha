@@ -138,7 +138,7 @@ export class BrewStation extends Phaser.GameObjects.Container implements Station
     }
     this.pouring = hum('pour')
     anyTapStops(this.kitchen, () => this.pouring, () => this.stopPour(true))
-    const tip = spout('kettle', 30)
+    const tip = spout('kettle-30')
     this.kettle.setFrame('kettle-30').setOrigin(0.5).setPosition(Math.round(RING.x - tip.x), Math.round(RING.y - 26 - tip.y))
   }
 

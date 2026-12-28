@@ -382,9 +382,9 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
     }
     if (bench.level >= 1) return this.no(box, 'The cup is full')
     bench.startStroke()
-    const kind = liquid === 'mix' ? 'pitcher' : 'carton'
-    const tip = spout(kind, 60)
-    const flying = pourer(scene, liquid === 'mix' ? 'pitcher-60' : `carton-${liquid}-60`, liquid === 'mix' ? mixTone(bench.mix) : TEA_TONES[liquid].plain).setPosition(Math.round(CUP.x - tip.x), Math.round(this.rim - 24 - tip.y))
+    const frame = liquid === 'mix' ? 'pitcher-60' : (`carton-${liquid}-60` as const)
+    const tip = spout(frame)
+    const flying = pourer(scene, frame, liquid === 'mix' ? mixTone(bench.mix) : TEA_TONES[liquid].plain).setPosition(Math.round(CUP.x - tip.x), Math.round(this.rim - 24 - tip.y))
     this.add(flying)
     box.setVisible(false)
     this.pouring = { liquid, sound: hum('pour'), flying }

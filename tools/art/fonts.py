@@ -1,102 +1,10 @@
-"""Builds the two bitmap fonts. "small" is drawn here by hand; "big" is Jersey 10 (OFL) plus our own peso sign."""
+"""Builds the bitmap fonts from Baloo 2 (OFL), and the letters of the logo from Jersey 10 (OFL)."""
 from functools import lru_cache
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "public/assets"
-
-# Seven rows from the cap line to the baseline; two more rows are used by letters that hang below.
-SMALL = """
-A .###. #...# #...# ##### #...# #...# #...#
-B ####. #...# #...# ####. #...# #...# ####.
-C .###. #...# #.... #.... #.... #...# .###.
-D ####. #...# #...# #...# #...# #...# ####.
-E #### #... #... ###. #... #... ####
-F #### #... #... ###. #... #... #...
-G .###. #...# #.... #.### #...# #...# .####
-H #...# #...# #...# ##### #...# #...# #...#
-I ### .#. .#. .#. .#. .#. ###
-J ..## ...# ...# ...# #..# #..# .##.
-K #..# #..# #.#. ##.. #.#. #..# #..#
-L #... #... #... #... #... #... ####
-M #...# ##.## #.#.# #.#.# #...# #...# #...#
-N #...# ##..# ##..# #.#.# #..## #..## #...#
-O .###. #...# #...# #...# #...# #...# .###.
-P ####. #...# #...# ####. #.... #.... #....
-Q .###. #...# #...# #...# #.#.# #..#. .##.#
-R ####. #...# #...# ####. #.#.. #..#. #...#
-S .#### #.... #.... .###. ....# ....# ####.
-T ##### ..#.. ..#.. ..#.. ..#.. ..#.. ..#..
-U #...# #...# #...# #...# #...# #...# .###.
-V #...# #...# #...# #...# #...# .#.#. ..#..
-W #...# #...# #...# #.#.# #.#.# ##.## #...#
-X #...# #...# .#.#. ..#.. .#.#. #...# #...#
-Y #...# #...# .#.#. ..#.. ..#.. ..#.. ..#..
-Z ##### ....# ...#. ..#.. .#... #.... #####
-a .... .... .##. ...# .### #..# .###
-b #... #... ###. #..# #..# #..# ###.
-c ... ... .## #.. #.. #.. .##
-d ...# ...# .### #..# #..# #..# .###
-e .... .... .##. #..# #### #... .###
-f .## #.. ### #.. #.. #.. #..
-g .... .... .### #..# #..# #..# .### ...# .##.
-h #... #... ###. #..# #..# #..# #..#
-i # . # # # # #
-j .# .. .# .# .# .# .# .# #.
-k #... #... #..# #.#. ##.. #.#. #..#
-l #. #. #. #. #. #. .#
-m ..... ..... ####. #.#.# #.#.# #.#.# #.#.#
-n .... .... ###. #..# #..# #..# #..#
-o .... .... .##. #..# #..# #..# .##.
-p .... .... ###. #..# #..# #..# ###. #... #...
-q .... .... .### #..# #..# #..# .### ...# ...#
-r ... ... #.# ##. #.. #.. #..
-s .... .... .### #... .##. ...# ###.
-t #.. #.. ### #.. #.. #.. .##
-u .... .... #..# #..# #..# #..# .###
-v ..... ..... #...# #...# #...# .#.#. ..#..
-w ..... ..... #...# #.#.# #.#.# #.#.# .#.#.
-x .... .... #..# #..# .##. #..# #..#
-y .... .... #..# #..# #..# #..# .### ...# .##.
-z .... .... #### ...# .##. #... ####
-0 .##. #..# #..# #..# #..# #..# .##.
-1 .# ## .# .# .# .# .#
-2 .##. #..# ...# ..#. .#.. #... ####
-3 ###. ...# ...# .##. ...# ...# ###.
-4 ..#. .##. .##. #.#. #### ..#. ..#.
-5 #### #... ###. ...# ...# #..# .##.
-6 .##. #... #... ###. #..# #..# .##.
-7 #### ...# ...# ..#. ..#. .#.. .#..
-8 .##. #..# #..# .##. #..# #..# .##.
-9 .##. #..# #..# .### ...# ...# .##.
-. . . . . . . #
-, .. .. .. .. .. .. .# .# #.
-! # # # # # . #
-? .##. #..# ...# ..#. .#.. .... .#..
-: . . # . . . #
-; .. .. .# .. .. .. .# .# #.
-' # # . . . . .
-" #.# #.# ... ... ... ... ...
-- ... ... ... ### ... ... ...
-+ ..... ..... ..#.. ..#.. ##### ..#.. ..#..
-/ ..# ..# .#. .#. .#. #.. #..
-( .# #. #. #. #. #. .#
-) #. .# .# .# .# .# #.
-% #...# #..#. ...#. ..#.. .#... .#..# #...#
-& .##.. #..#. #.#.. .#... #.#.# #..#. .##.#
-* ... #.# .#. #.# ... ... ...
-= .... .... #### .... #### .... ....
-_ .... .... .... .... .... .... ####
-< ..# .#. .#. #.. .#. .#. ..#
-> #.. .#. .#. ..# .#. .#. #..
-ñ .#.# #.#. ###. #..# #..# #..# #..#
-é ..#. .#.. .##. #..# #### #... .###
-₱ .####. .#...# ###### .#...# ###### .#.... .#....
-× ... ... ... #.# .#. #.# ...
-… ..... ..... ..... ..... ..... ..... #.#.#
-• .. .. .. ## ## .. ..
-""".strip().splitlines()
 
 BIG_PESO = [
     "..######..",
@@ -144,14 +52,6 @@ def save(name, glyphs, line, base, space):
     )
 
 
-def small():
-    glyphs = {}
-    for text in SMALL:
-        ch, *rows = text.split(" ")
-        glyphs[ch] = (rows, 1, len(rows[0]) + 1)
-    save("small", glyphs, 11, 8, 3)
-
-
 @lru_cache
 def big_rows():
     """Every large letter as {char: (rows, top offset, advance)}."""
@@ -172,11 +72,51 @@ def big_rows():
     return glyphs
 
 
-def big():
-    glyphs = big_rows()
-    save("big", glyphs, 16, glyphs["E"][1] + len(glyphs["E"][0]), 5)
+def letters(size, weight, cut):
+    """Baloo 2 as whole pixels, one letter at a time so that equal strokes get equal widths. {char: (rows, top, advance)}, with the top counted from the capital letters."""
+    font = ImageFont.truetype(str(ROOT / "art/fonts/Baloo2.ttf"), size)
+    font.set_variation_by_axes([weight])
+
+    def draw(ch):
+        im = Image.new("L", (size * 3, size * 3))
+        ImageDraw.Draw(im).text((size, 4), ch, 255, font=font)
+        return im.point(lambda v: 255 * (v > cut))
+
+    line = draw("E").getbbox()[1]
+    glyphs = {}
+    for ch in [chr(c) for c in range(33, 127)] + list("ñéÑ×…₱"):
+        im = draw(ch)
+        x0, y0, x1, y1 = im.getbbox()
+        rows = [["#" if im.getpixel((x, y)) else "." for x in range(x0, x1)] for y in range(y0, y1)]
+        if ch in "ij":
+            # The dot stands clear of its stem.
+            gap = draw("x").getbbox()[1] - y0 - 1
+            rows[gap] = ["."] * len(rows[gap])
+        glyphs[ch] = (["".join(r) for r in rows], y0 - line, x1 - x0 + 1)
+    return glyphs
+
+
+def write(name, size, weight, cut, top, line, space):
+    """`top` is the row where capital letters begin."""
+    glyphs = letters(size, weight, cut)
+    save(name, {c: (rows, top + y, adv) for c, (rows, y, adv) in glyphs.items()}, line, top + len(glyphs["E"][0]), space)
+    return len(glyphs["E"][0])
+
+
+def typed():
+    """The same letters for the boxes people type their names in."""
+    from fontTools import subset
+    from fontTools.ttLib import TTFont
+    from fontTools.varLib.instancer import instantiateVariableFont
+
+    font = instantiateVariableFont(TTFont(ROOT / "art/fonts/Baloo2.ttf"), {"wght": 700})
+    options = subset.Options(flavor="woff", layout_features=["kern"])
+    cut = subset.Subsetter(options)
+    cut.populate(unicodes=[*range(32, 127), *range(0xC0, 0x180), 0x20B1])
+    cut.subset(font)
+    subset.save_font(font, str(ROOT / "public/type.woff"), options)
 
 
 if __name__ == "__main__":
-    small()
-    big()
+    typed()
+    print(write("small", 13, 700, 112, 0, 12, 4), write("big", 17, 700, 118, 2, 17, 5), write("huge", 24, 800, 118, 2, 24, 7))

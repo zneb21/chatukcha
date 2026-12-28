@@ -7,13 +7,13 @@ import { detectTablet, isInstalled, isPhone } from '../platform/device'
 import { install, pwa } from '../platform/pwa'
 import { Fx } from '../render/fx'
 import { tint } from '../render/palette'
+import { Ride } from '../render/ride'
 import { Room } from '../render/room'
-import { spout, stand } from '../stations/kitchen'
+import { ART, spout, stand } from '../stations/kitchen'
 import { Button } from '../ui/button'
 import { heading, label } from '../ui/kit'
 import { panel } from '../ui/skin'
 import { StageScene } from './stage'
-import { ROAD } from './Title'
 
 const CARDS = [
   { title: `Welcome to ${BRAND.title}`, text: 'A tiny Thai tea shop in a sunny arcade. It just became yours.' },
@@ -30,6 +30,7 @@ const INSTALL = {
 export class Welcome extends StageScene {
   private page = 0
   private room: Room | null = null
+  private ride: Ride | null = null
   private fx!: Fx
   private picture!: Phaser.GameObjects.Container
   private tea: { g: Phaser.GameObjects.Graphics; upper: Phaser.GameObjects.Image } | null = null
@@ -46,6 +47,7 @@ export class Welcome extends StageScene {
     this.page = page
     this.next = next
     this.room = null
+    this.ride = null
     this.tea = null
     this.clock = 0
     playMusic('music-title')
@@ -60,14 +62,18 @@ export class Welcome extends StageScene {
     const card = CARDS[page]!
     if (page === 0) {
       this.picture.add(this.add.image(0, 0, street()).setOrigin(0))
-      const tuktuk = this.add.image(view.left - 180, ROAD, 'title', 'tuktuk-0').setOrigin(0, 1)
-      this.picture.add(tuktuk)
-      this.tweens.add({ targets: tuktuk, x: 84, duration: 1800, ease: 'Cubic.out' })
+      this.ride = new Ride(this, street() === 'front-night')
+      this.picture.add(this.ride)
+      return this.greeting()
     } else if (page === 1) {
       this.picture.add(this.add.image(0, 0, 'bench-morning').setOrigin(0))
       const g = this.add.graphics()
       const upper = this.add.image(0, 0, 'props', 'steel-60')
-      this.picture.add([stand(this.add.image(view.cx, 322, 'props', 'steel'), 'steel'), g, upper])
+      const thing = (name: keyof typeof ART, x: number, y: number) => stand(this.add.image(x, y, 'props', name), name)
+      const tea = (['thai', 'black', 'green', 'tuki'] as const).map((t, i) => thing(`jar-${t}`, 110 + i * 54, 300))
+      const syrups = (['pink', 'cocoa', 'okinawa', 'banana', 'peach', 'blueberry'] as const).map((s, i) => thing(`bottle-${s}`, 262 + i * 36, 166))
+      this.picture.add([...syrups, ...tea, thing('carton-milk', 480, 300), thing('tin', 536, 300), thing('ice', 600, 306)])
+      this.picture.add([stand(this.add.image(view.cx + 28, 322, 'props', 'steel'), 'steel'), g, upper])
       this.tea = { g, upper }
     } else {
       this.room = new Room(this, 'morning', { till: 'classic' })
@@ -81,17 +87,42 @@ export class Welcome extends StageScene {
         }),
       )
     }
-    const y = 358
+    const y = 362
     const note = this.add.container(view.cx, y)
-    note.add(panel(this, 0, 0, 556, 72, 0.5))
-    note.add(heading(this, 0, 2, card.title))
-    note.add(label(this, 0, 28, card.text, { align: 0.5, width: 380 }))
-    for (let i = 0; i < CARDS.length; i++) note.add(this.add.rectangle(-16 + i * 16, 58, 8, 4, tint(i === page ? 'red' : 'wood', i === page ? 1.6 : 5)))
+    note.add(panel(this, 0, 0, 548, 70, 0.5))
+    note.add(heading(this, 0, -8, card.title))
+    note.add(label(this, 0, 18, card.text, { align: 0.5, width: 384, font: 'big' }))
+    note.add(this.dots(0, 58))
     note.setY(470)
     this.tweens.add({ targets: note, y, duration: 380, ease: 'Back.out', delay: 200 })
-    note.add(new Button(this, 198, 28, page < 2 ? 'Next' : 'Start', { width: 70, height: 34, onTap: () => this.turn() }))
-    if (page < 2) note.add(new Button(this, -268, 32, 'Skip', { font: 'small', ramp: 'wall', width: 56, onTap: () => this.finish() }))
-    // Postcards can also be swiped.
+    note.add(new Button(this, 194, 24, page < 2 ? 'Next' : 'Start', { width: 70, height: 34, onTap: () => this.turn() }))
+    if (page < 2) note.add(new Button(this, -264, 28, 'Skip', { font: 'small', ramp: 'wall', width: 56, onTap: () => this.finish() }))
+    this.swipe()
+  }
+
+  /** The first card stands beside the shop, so nothing covers it. */
+  private greeting() {
+    const { view } = this
+    const width = 214
+    const x = Math.max(view.left + 12, 62) + width / 2
+    const y = view.top + 34
+    const card = this.add.container(x - 300, y)
+    card.add(panel(this, 0, 0, width, 162, 0.5))
+    card.add(heading(this, 0, -6, BRAND.title))
+    card.add(label(this, 0, 18, CARDS[0]!.text, { align: 0.5, width: 180, font: 'big' }))
+    card.add(this.dots(0, 100))
+    card.add(new Button(this, -92, 116, 'Skip', { font: 'small', ramp: 'wall', width: 62, height: 30, onTap: () => this.finish() }))
+    card.add(new Button(this, -22, 114, 'Step inside', { width: 114, height: 34, onTap: () => this.turn() }))
+    this.tweens.add({ targets: card, x, duration: 420, ease: 'Back.out', delay: 250 })
+    this.swipe()
+  }
+
+  private dots(x: number, y: number) {
+    return CARDS.map((_, i) => this.add.rectangle(x - 16 + i * 16, y, 8, 4, tint(i === this.page ? 'red' : 'wood', i === this.page ? 1.6 : 5)))
+  }
+
+  /** Postcards can also be swiped. */
+  private swipe() {
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
       if (p.downX - p.upX > 60) this.turn()
     })
@@ -116,7 +147,7 @@ export class Welcome extends StageScene {
     this.picture.add(this.add.image(0, 0, street()).setOrigin(0))
     const y = view.top + 60
     panel(this, view.cx, y, 400, 226, 0.5)
-    heading(this, view.cx, y + 4, isPhone() ? 'Keep the shop on your phone' : 'Keep the shop on your tablet', 'teal')
+    heading(this, view.cx, y - 6, isPhone() ? 'Keep the shop on your phone' : 'Keep the shop on your tablet', 'teal')
     label(this, view.cx, y + 34, 'As an app it is full screen, plays without internet, and keeps your save safe.', { align: 0.5, width: 340 })
     INSTALL[tablet].forEach((step, i) => {
       label(this, view.cx - 168, y + 70 + i * 26, String(i + 1), { font: 'big', ramp: 'red', step: 1 })
@@ -130,12 +161,13 @@ export class Welcome extends StageScene {
     this.clock += delta / 1000
     this.fx.update(delta)
     this.room?.update(delta)
+    this.ride?.arrive(Math.min(1, this.clock / 2.4), this.clock)
     if (!this.tea) return
     // The signature pull, looping.
     const { g, upper } = this.tea
     const h = (1 - Math.cos(this.clock * 3)) / 2
     const tip = spout('steel-60')
-    const x = this.view.cx + 4
+    const x = this.view.cx + 32
     const y = 236 - h * 116
     upper.setPosition(Math.round(x - tip.x), Math.round(y - tip.y))
     g.clear()

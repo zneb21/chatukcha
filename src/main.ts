@@ -1,6 +1,6 @@
 import Phaser from 'phaser'
 import { startAudio } from './audio/audio'
-import { startPwa } from './platform/pwa'
+import { onUpdate, startPwa } from './platform/pwa'
 import { followWindow, measure, zoomFor } from './render/screen'
 import { Credits } from './scenes/Credits'
 import { session } from './game/session'
@@ -9,6 +9,7 @@ import { Decorate } from './scenes/Decorate'
 import { Ending } from './scenes/Ending'
 import { Morning } from './scenes/Morning'
 import { Names } from './scenes/Names'
+import { News } from './scenes/News'
 import { Book, Pause, Settings } from './scenes/Overlays'
 import { Recap } from './scenes/Recap'
 import { Shop } from './scenes/Shop'
@@ -31,9 +32,10 @@ const game = new Phaser.Game({
   // Two fingers at most: one for each hand.
   input: { activePointers: 2 },
   banner: false,
-  scene: [Splash, Welcome, Title, Names, Shops, Morning, Shop, Recap, Supplier, Decorate, Signature, Ending, Credits, Pause, Settings, Book, Curtain],
+  scene: [Splash, Welcome, Title, Names, Shops, Morning, Shop, Recap, Supplier, Decorate, Signature, Ending, Credits, Pause, Settings, Book, News, Curtain],
 })
 startAudio(game)
+onUpdate(() => game.scene.run('News'))
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) void session.keepNow()
 })

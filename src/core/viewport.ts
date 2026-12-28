@@ -23,3 +23,27 @@ export function fitViewport(deviceWidth: number, deviceHeight: number, density =
     height: Math.min(ART.height, Math.ceil(deviceHeight / scale - 1e-6)),
   }
 }
+
+export interface Glass {
+  /** What the browser reports for the page. */
+  width: number
+  height: number
+  /** What the device reports for the whole screen. */
+  screen: { width: number; height: number }
+  /** Height of a clock or camera cut-out that lies over the page. */
+  inset: number
+  /** Opened from its icon on an iPhone or iPad. */
+  iosApp: boolean
+}
+
+/**
+ * The part of the screen the game may use, in CSS pixels. An installed iPad app lies under the clock,
+ * and there iPadOS reports a page that is too short by exactly the clock's height, which leaves a bare strip at the bottom.
+ */
+export function clearOfClock({ width, height, screen, inset, iosApp }: Glass): { top: number; height: number } {
+  const long = Math.max(screen.width, screen.height)
+  const short = Math.min(screen.width, screen.height)
+  const missing = iosApp && width === long && height < short && short - height <= 60 ? short - height : 0
+  const top = Math.max(inset, missing)
+  return { top, height: height + missing - top }
+}

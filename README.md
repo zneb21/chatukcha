@@ -75,7 +75,7 @@ Built with [Phaser 4](https://phaser.io), TypeScript, Vite and Capacitor. The lo
 
 | What | How |
 |---|---|
-| 70 unit tests | Scoring, recipes, tips, saves, stories, and 40 simulated days |
+| 76 unit tests | Scoring, recipes, tips, saves, stories, and 40 simulated days |
 | 8 browser tests, at 2 tablet sizes and 1 phone size | A robot welcomes itself in, opens a shop, makes drinks with real gestures, reloads and finds its save. Run in Chromium and in WebKit, the engine behind Safari |
 | Damaged saves | A test breaks a save on purpose and expects the spare copy to take over |
 | Speed | On a desktop processor slowed to a quarter, half of all frames are ready within 4 ms and 95 in 100 within 8 ms. Smooth play at 60 frames a second allows 16.7 ms |

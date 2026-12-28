@@ -29,8 +29,8 @@ export class Names extends StageScene {
     const { view } = this
     this.add.image(0, 0, street()).setOrigin(0)
     const y = view.top + 34
-    panel(this, view.cx, y, 380, 286, 0.5)
-    heading(this, view.cx, y + 4, 'Sign the lease')
+    panel(this, view.cx, y, 380, 266, 0.5)
+    heading(this, view.cx, y - 6, 'Sign the lease')
     const x = view.cx - 160
     label(this, x, y + 34, 'Your name')
     const name = textBox(this, x, y + 46, 150, 'Boss', 14)
@@ -48,8 +48,7 @@ export class Names extends StageScene {
       })
     }
     choose(pace)
-    label(this, view.cx, y + 176, `${BRAND.notice}. Not made by or connected to the real shop.`, { align: 0.5, width: 300, ramp: 'stone', step: 1 })
-    new Button(this, view.cx - 70, y + 214, 'Open the shop', { width: 140, height: 36, onTap: () => {
+    new Button(this, view.cx - 70, y + 190, 'Open the shop', { width: 140, height: 36, onTap: () => {
       play('fanfare')
       keepData()
       void session.open(slot, name.value.trim() || 'Boss', shop.value.trim() || `${BRAND.short} Corner`, pace)

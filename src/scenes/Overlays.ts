@@ -8,10 +8,10 @@ import { keepSettings, session, settings, type Settings as Options } from '../ga
 import { tint } from '../render/palette'
 import { hasLook, Person } from '../render/person'
 import { Button } from '../ui/button'
-import { heading, label, pesos } from '../ui/kit'
-import { knobTexture, nicheTexture, panel, switchTexture, trackTexture } from '../ui/skin'
+import { band, heading, label, pesos } from '../ui/kit'
+import { bandTexture, knobTexture, nicheTexture, panel, switchTexture, trackTexture } from '../ui/skin'
 import { recipeLines } from '../ui/slip'
-import { StageScene } from './stage'
+import { fingerAt, StageScene } from './stage'
 import { drinkPicture } from './Supplier'
 
 /** A sheet of paper over the screen it was opened from. */
@@ -42,7 +42,7 @@ export class Pause extends Overlay {
 
   create({ from }: { from: string }) {
     const { x, y } = this.cover(from, 240, 230)
-    heading(this, x + 120, y + 4, 'Kettle is off')
+    heading(this, x + 120, y - 6, 'Kettle is off')
     const row = (i: number, text: string, ramp: 'mango' | 'wall' | 'teal', onTap: () => void) => new Button(this, x + 30, y + 34 + i * 38, text, { width: 180, height: 32, ramp, onTap })
     row(0, 'Back to work', 'mango', () => this.back())
     row(1, 'Recipe book', 'wall', () => this.scene.start('Book', { from }))
@@ -52,7 +52,7 @@ export class Pause extends Overlay {
       this.scene.stop(this.from)
       this.scene.start('Title')
     })
-    label(this, x + 120, y + 192, 'Served customers are saved. The drink on the bench is not.', { align: 0.5, width: 200, ramp: 'stone', step: 1 })
+    label(this, x + 120, y + 192, 'Served customers are saved. The drink on the bench is not.', { align: 0.5, width: 212, ramp: 'teal', step: 1 })
   }
 }
 
@@ -62,19 +62,21 @@ export class Settings extends Overlay {
   }
 
   create({ from }: { from: string }) {
-    const { x, y } = this.cover(from, 440, 300)
-    heading(this, x + 220, y + 4, 'Settings', 'teal')
+    const { x, y } = this.cover(from, 460, 290)
+    heading(this, x + 230, y - 6, 'Settings', 'teal')
+    band(this, x + 16, y + 24, 428, 'Sound')
+    band(this, x + 16, y + 132, 428, 'Comfort')
     const levels: [keyof Options, string][] = [['music', 'Music'], ['effects', 'Sounds'], ['voices', 'Voices']]
-    levels.forEach(([key, text], i) => this.slider(x + 22, y + 38 + i * 32, text, key as 'music'))
+    levels.forEach(([key, text], i) => this.slider(x + 24, y + 45 + i * 28, text, key as 'music'))
     const toggles: [keyof Options, string, string][] = [
-      ['calm', 'Calm effects', 'No flashes, fewer flying things'],
-      ['largeText', 'Large text', 'Bigger letters in conversations'],
-      ['leftHanded', 'Left-handed', 'Swaps the buttons on the bench'],
-      ['tapToPour', 'Tap to pour', 'One tap starts, one tap stops'],
+      ['calm', 'Calm effects', 'No flashes, less motion'],
+      ['largeText', 'Large text', 'For conversations'],
+      ['leftHanded', 'Left-handed', 'Swaps the buttons'],
+      ['tapToPour', 'Tap to pour', 'Tap to start and stop'],
     ]
     toggles.forEach(([key, text, help], i) => {
-      const bx = x + 22 + (i % 2) * 202
-      const by = y + 144 + Math.floor(i / 2) * 46
+      const bx = x + 24 + (i % 2) * 212
+      const by = y + 159 + Math.floor(i / 2) * 40
       const knob = this.add.image(bx, by + 2, switchTexture(this, Boolean(settings[key]))).setOrigin(0).setName(`switch:${text}`)
       knob.setInteractive(new Phaser.Geom.Rectangle(-4, -6, 200, 36), Phaser.Geom.Rectangle.Contains).on('pointerdown', () => {
         ;(settings[key] as boolean) = !settings[key]
@@ -82,49 +84,49 @@ export class Settings extends Overlay {
         void keepSettings()
         knob.setTexture(switchTexture(this, Boolean(settings[key])))
       })
-      label(this, bx + 44, by + 3, text, { ramp: 'red', step: 1 })
-      label(this, bx + 44, by + 15, help, { width: 154 })
+      label(this, bx + 44, by - 3, text, { font: 'big' })
+      label(this, bx + 44, by + 15, help, { width: 168, ramp: 'teal', step: 1 })
     })
     const slot = from === 'Title' ? null : session.current
     if (slot) {
-      label(this, x + 22, y + 246, 'Pace')
+      label(this, x + 24, y + 247, 'Pace', { font: 'big' })
       ;(['cozy', 'standard', ...(session.save.day >= 24 ? ['rush' as const] : [])] as const).forEach((pace, i) =>
-        new Button(this, x + 60 + i * 76, y + 238, { cozy: 'Cozy', standard: 'Standard', rush: 'Rush' }[pace], { width: 72, font: 'small', ramp: session.save.pace === pace ? 'mango' : 'wall', onTap: () => {
+        new Button(this, x + 66 + i * 76, y + 246, { cozy: 'Cozy', standard: 'Standard', rush: 'Rush' }[pace], { width: 72, font: 'small', ramp: session.save.pace === pace ? 'mango' : 'wall', onTap: () => {
           session.save = { ...session.save, pace }
           this.scene.restart({ from })
         } }),
       )
     } else {
-      new Button(this, x + 22, y + 238, 'See the welcome again', { font: 'small', ramp: 'wall', onTap: () => {
+      new Button(this, x + 24, y + 246, 'See the welcome again', { font: 'small', ramp: 'wall', onTap: () => {
         this.scene.stop(this.from)
         this.scene.start('Welcome', { page: 0 })
       } })
       if (session.latest !== null) {
-        const tour = new Button(this, x + 172, y + 238, 'Tour the shop again', { font: 'small', ramp: 'wall', width: 144, onTap: () => {
+        const tour = new Button(this, x + 188, y + 246, 'Teach me again', { font: 'small', ramp: 'wall', width: 150, onTap: () => {
           void session.replayTour()
           tour.setText('Ready when you open').setEnabled(false)
         } })
       }
     }
-    new Button(this, x + 440 - 98, y + 262 - 26, 'Done', { width: 76, height: 32, onTap: () => {
+    new Button(this, x + 460 - 94, y + 242, 'Done', { width: 76, height: 32, onTap: () => {
       void keepSettings()
       this.back()
     } })
   }
 
   private slider(x: number, y: number, text: string, key: 'music' | 'effects' | 'voices') {
-    label(this, x, y + 8, text)
-    const left = x + 60
-    const track = this.add.image(left, y + 6, trackTexture(this, 320, settings[key])).setOrigin(0)
+    label(this, x, y + 2, text, { font: 'big' })
+    const left = x + 72
+    const track = this.add.image(left, y + 6, trackTexture(this, 330, settings[key])).setOrigin(0)
     const knob = this.add.image(left, y + 12, knobTexture(this))
     const draw = () => {
-      track.setTexture(trackTexture(this, 320, settings[key]))
-      knob.setX(left + 10 + Math.round(settings[key] * 300))
+      track.setTexture(trackTexture(this, 330, settings[key]))
+      knob.setX(left + 10 + Math.round(settings[key] * 310))
     }
     draw()
     const zone = this.add.zone(left - 16, y - 4, 336, 30).setOrigin(0).setInteractive()
     const set = (p: Phaser.Input.Pointer) => {
-      const value = Phaser.Math.Clamp(Math.round((p.worldX - left - 10) / 30), 0, 10) / 10
+      const value = Phaser.Math.Clamp(Math.round((fingerAt(this, p).x - left - 10) / 31), 0, 10) / 10
       if (value === settings[key]) return
       settings[key] = value
       draw()
@@ -147,18 +149,28 @@ export class Book extends Overlay {
     const { x, y } = this.cover(from, 560, 316)
     const again = (change: object) => this.scene.restart({ from, pin, tab, page, chosen, ...change })
     // Stitches down the spine.
-    for (let i = 0; i < 24; i++) this.add.rectangle(x + 250, y + 16 + i * 12, 2, 7, tint('red', 2)).setOrigin(0)
+    for (let i = 0; i < 24; i++) this.add.rectangle(x + 250, y + 20 + i * 12, 2, 7, tint('mango', 3)).setOrigin(0)
     ;(['recipes', 'people'] as const).forEach((name, i) => {
       if (pin && i === 1) return
-      new Button(this, x + 16 + i * 92, y + 12, name === 'recipes' ? 'Recipes' : 'People', { width: 88, font: 'small', ramp: tab === name ? 'mango' : 'wall', onTap: () => again({ tab: name, page: 0, chosen: undefined }) })
+      new Button(this, x + 16 + i * 92, y + 15, name === 'recipes' ? 'Recipes' : 'People', { width: 88, font: 'small', ramp: tab === name ? 'mango' : 'wall', onTap: () => again({ tab: name, page: 0, chosen: undefined }) })
     })
     const items = tab === 'recipes' ? (pin ? session.save.board.map(drinkById) : session.save.recipes.map(drinkById)) : allCharacters().filter((c) => (session.save.beats[c.id] ?? 0) > 0 && hasLook(this, c.id))
     const pages = Math.max(1, Math.ceil(items.length / ROWS))
     const open = items.find((i) => i.id === chosen) ?? items[page * ROWS]
     items.slice(page * ROWS, (page + 1) * ROWS).forEach((item, i) => {
-      const button = new Button(this, x + 16, y + 44 + i * 26, '', { width: 222, height: 25, ramp: item === open ? 'mango' : 'wall', sound: 'page', onTap: () => again({ chosen: item.id }) })
-      const name = label(this, button.x + 10, button.y + 7, item.name)
-      name.setDepth(1)
+      // Lines on a menu: the name, a row of dots and the price.
+      const at = y + 48 + i * 25
+      const on = item === open
+      if (on) this.add.image(x + 12, at, bandTexture(this, 230, 23)).setOrigin(0)
+      const ink = on ? ({ ramp: 'wall', step: 5 } as const) : ({ ramp: 'ink', step: 1 } as const)
+      const name = label(this, x + 26, at + 8, item.name, ink)
+      const end = 'recipe' in item ? pesos(Math.min(...Object.values(item.prices))) : `${session.save.beats[item.id] ?? 0} visits`
+      const price = label(this, x + 230, at + 8, end, { align: 1, ...(on ? { ramp: 'mango', step: 4 } : { ramp: 'red', step: 1 }) })
+      for (let dot = name.x + Math.ceil(name.width) + 5; dot < price.x - 4; dot += 5) this.add.rectangle(dot, at + 14, 2, 1, tint(on ? 'teal' : 'mango', on ? 4 : 2)).setOrigin(0)
+      this.add.zone(x + 12, at - 1, 230, 25).setOrigin(0).setInteractive().on('pointerdown', () => {
+        play('page')
+        again({ chosen: item.id })
+      })
     })
     if (pages > 1) {
       new Button(this, x + 16, y + 283, 'Back', { font: 'small', width: 56, ramp: 'wall', onTap: () => again({ page: page - 1, chosen: undefined }) }).setEnabled(page > 0)
@@ -166,8 +178,8 @@ export class Book extends Overlay {
       label(this, x + 127, y + 292, `${page + 1} of ${pages}`, { align: 0.5 })
     }
     if (!open) label(this, x + 405, y + 120, tab === 'people' ? 'Nobody has a page yet. Open the shop and meet them.' : '', { align: 0.5, width: 200 })
-    else if ('recipe' in open) this.recipe(open, x + 268, y + 16)
-    else this.friend(open, x + 268, y + 16)
+    else if ('recipe' in open) this.recipe(open, x + 268, y + 22)
+    else this.friend(open, x + 268, y + 22)
     if (pin && open) new Button(this, x + 268, y + 274, 'Use this recipe', { width: 160, height: 30, onTap: () => {
       this.back()
       pin(open.id)
@@ -178,21 +190,21 @@ export class Book extends Overlay {
   private recipe(drink: Drink, x: number, y: number) {
     this.add.image(x, y, nicheTexture(this, 84, 128)).setOrigin(0)
     drinkPicture(this, x + 42, y + 119, drink, false)
-    label(this, x + 92, y + 8, drink.name, { width: 180, ramp: 'red', step: 1 })
-    label(this, x + 92, y + 36, drink.made, { width: 176 })
+    const name = label(this, x + 92, y + 2, drink.name, { font: 'big', width: 176, ramp: 'red', step: 1 })
+    label(this, x + 92, y + 10 + name.height, drink.made, { width: 176 })
     const prices = (Object.entries(drink.prices) as [Size, number][]).map(([s, p]) => `${s} ${pesos(p)}`).join('   ')
-    label(this, x + 92, y + 78, prices, { ramp: 'teal', step: 1 })
+    label(this, x + 92, y + 92, prices, { ramp: 'teal', step: 1 })
     const best = session.save.stats.best[drink.id]
-    label(this, x + 92, y + 94, best === undefined ? 'Not served yet' : `Your best: ${best}`)
-    let line = y + 138
+    label(this, x + 92, y + 108, best === undefined ? 'Not served yet' : `Your best: ${best}`)
+    band(this, x, y + 138, 276, 'How it is made')
+    let line = y + 162
     recipeLines(drink, null, null).forEach(({ text }, i) => {
-      label(this, x + 4, line, String(i + 1), { ramp: 'red', step: 1 })
-      const t = label(this, x + 18, line, text, { width: 250 })
-      line += t.height + 6
+      label(this, x + 4, line, String(i + 1), { font: 'big', ramp: 'red', step: 1 })
+      line += label(this, x + 20, line, text, { font: 'big', width: 250 }).height + 1
     })
     // Whose usual it is, for people who have already visited.
     const fans = allCharacters().filter((c) => c.usual === drink.id && (session.save.beats[c.id] ?? 0) > 0 && hasLook(this, c.id))
-    if (fans.length) label(this, x + 4, Math.max(line + 8, y + 218), `The usual for ${fans.map((c) => c.name).join(', ')}`, { width: 180, ramp: 'teal', step: 1 })
+    if (fans.length) label(this, x + 4, y + 252, `The usual for ${fans.map((c) => c.name).join(', ')}`, { width: 180, ramp: 'teal', step: 1 })
   }
 
   private friend(who: Character, x: number, y: number) {

@@ -11,8 +11,8 @@ Everything you see and hear is made by the scripts in [`tools`](tools). No sampl
 | Shop, street, people, tools, icon | `tools/art3d`, sculpted by script in [Blender](https://www.blender.org), then turned into pixels with NumPy |
 | Drinks | Painted live by the game, in `src/render` |
 | Effects, title lettering, small icons | `tools/art`, painted with Python and Pillow |
-| Small lettering | Drawn for this game in `tools/art/fonts.py` |
-| Large lettering | Based on [Jersey 10](https://github.com/scfried/soft-type-jersey) by The Soft Type Project Authors, [SIL Open Font License](art/fonts/Jersey10-LICENSE.txt), with an added peso sign |
+| Lettering | Drawn from [Baloo 2](https://github.com/EkType/Baloo2) by Ek Type, [SIL Open Font License](art/fonts/Baloo2-LICENSE.txt) |
+| Logo lettering | Based on [Jersey 10](https://github.com/scfried/soft-type-jersey) by The Soft Type Project Authors, [SIL Open Font License](art/fonts/Jersey10-LICENSE.txt) |
 | Music and sounds | `tools/audio`, played by a small synthesizer written with NumPy |
 
 ## Libraries

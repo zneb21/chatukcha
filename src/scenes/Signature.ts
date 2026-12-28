@@ -39,13 +39,13 @@ export class Signature extends StageScene {
     this.notes = []
     playMusic('music-festival')
     this.add.image(0, 0, 'bench-evening').setOrigin(0)
-    heading(this, view.cx, view.top + 24, 'Your festival drink')
-    const y = view.top + 52
-    panel(this, 236, y, 392, 250)
-    label(this, 252, y + 14, 'Name')
-    const name = textBox(this, 312, y + 6, 214, this.draft.name, 22)
+    const y = view.top + 46
+    panel(this, 236, y, 392, 252)
+    heading(this, 432, y - 6, 'Your festival drink')
+    label(this, 252, y + 28, 'Name')
+    const name = textBox(this, 312, y + 20, 206, this.draft.name, 22)
     name.addEventListener('input', () => (this.draft.name = name.value.trim() || 'No Name Yet'))
-    new Button(this, 526, y + 6, 'Surprise me', { font: 'small', height: 26, width: 92, ramp: 'wall', onTap: () => (name.value = this.draft.name = madeUp()) })
+    new Button(this, 526, y + 20, 'Surprise me', { font: 'small', height: 26, width: 92, ramp: 'wall', onTap: () => (name.value = this.draft.name = madeUp()) })
 
     const rows: [string, () => readonly (string | null)[], keyof Creation, (id: string) => string][] = [
       ['Base', () => CHOICES.base, 'base', (id) => BASE_NAMES[id as 'thai']],
@@ -63,9 +63,9 @@ export class Signature extends StageScene {
       this.pour()
     }
     rows.forEach(([title, list, key], i) => {
-      const at = y + 44 + i * 34
-      label(this, 252, at + 10, title, { ramp: 'teal', step: 1 })
-      this.notes.push(label(this, 480, at + 10, ''))
+      const at = y + 56 + i * 32
+      label(this, 252, at + 5, title, { font: 'big', ramp: 'teal', step: 1 })
+      this.notes.push(label(this, 480, at + 5, '', { font: 'big' }))
       const turn = (step: number) => {
         const options = list()
         const next = options[(options.indexOf(this.draft[key]) + step + options.length) % options.length] ?? null
@@ -78,7 +78,7 @@ export class Signature extends StageScene {
       new Button(this, 334, at, '<', { width: 34, height: 28, ramp: 'wall', sound: null, onTap: () => turn(-1) })
       new Button(this, 584, at, '>', { width: 34, height: 28, ramp: 'wall', sound: null, onTap: () => turn(1) })
     })
-    label(this, 252, y + 224, `Sells for ${pesos(CREATION_PRICE)} in the large cup`, { ramp: 'stone', step: 1 })
+    label(this, 252, y + 226, `Sells for ${pesos(CREATION_PRICE)} in the large cup`, { ramp: 'stone', step: 1 })
     this.fx = new Fx(this, this.add.container())
     this.cup = new CupView(this, 150, 372, 'L', { layers: [] })
     show()

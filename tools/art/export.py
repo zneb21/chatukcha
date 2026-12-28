@@ -122,7 +122,7 @@ def front_job(_):
     people = lambda name, act: figure.sitting_images(RENDERS / "folk", looks[name])[act]
     save("front-day", front.picture(RENDERS, False, people))
     save("front-night", front.picture(RENDERS, True, people))
-    return "logo", pack("title", {"logo": logo.logo().image(), **{f"tuktuk-{k}": front.ride(RENDERS, k, people("dodong", "sit-r")) for k in (0, 1)}}, 512)
+    return "logo", pack("title", {"logo": logo.logo().image(), **{f"tuktuk-{k}": front.ride(RENDERS, k, figure.driving_image(RENDERS / "folk", looks["dodong"])) for k in (0, 1)}}, 512)
 
 
 def person_job(look, whole):

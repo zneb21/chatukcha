@@ -3,9 +3,9 @@ import { session } from '../game/session'
 import { tint, type Ramp } from '../render/palette'
 import type { StageScene } from '../scenes/stage'
 import { Button } from './button'
-import { paperTexture, signTexture } from './skin'
+import { bandTexture, paperTexture, signTexture } from './skin'
 
-export function label(scene: Phaser.Scene, x: number, y: number, text: string, options: { font?: 'big' | 'small'; ramp?: Ramp; step?: number; width?: number; align?: 0 | 0.5 | 1 } = {}) {
+export function label(scene: Phaser.Scene, x: number, y: number, text: string, options: { font?: 'huge' | 'big' | 'small'; ramp?: Ramp; step?: number; width?: number; align?: 0 | 0.5 | 1 } = {}) {
   const { font = 'small', ramp = 'ink', step = 1, width, align = 0 } = options
   const t = scene.add.bitmapText(Math.round(x), Math.round(y), font, text).setTint(tint(ramp, step)).setOrigin(align, 0)
   if (width) t.setMaxWidth(width)
@@ -21,6 +21,12 @@ export function heading(scene: Phaser.Scene, x: number, y: number, text: string,
   const cloth = scene.add.image(0, 0, signTexture(scene, Math.ceil(words.width) + 48, ramp))
   words.setPosition(-Math.round(words.width / 2), -9)
   return scene.add.container(x, y, [cloth, words])
+}
+
+/** A short title on a dark strip, as on the printed menu. */
+export function band(scene: Phaser.Scene, x: number, y: number, width: number, text: string) {
+  scene.add.image(x, y, bandTexture(scene, width)).setOrigin(0)
+  return label(scene, x + 14, y + 5, text, { ramp: 'wall', step: 5 })
 }
 
 export const pesos = (amount: number) => `₱${Math.round(amount).toLocaleString('en-US')}`

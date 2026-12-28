@@ -6,11 +6,15 @@ import { buttonTexture, type ButtonState } from './skin'
 /** Smallest comfortable touch target, about 9 mm on both tablets. */
 export const TOUCH = 24
 
+const CAPITALS = { small: [0, 9], big: [2, 11], huge: [2, 15] } as const
+
 interface Options {
   width?: number
   height?: number
   ramp?: Ramp
-  font?: 'big' | 'small'
+  font?: 'huge' | 'big' | 'small'
+  /** A second, smaller line below the label. */
+  note?: string
   /** Picture from the props sheet, drawn before the label. */
   icon?: string
   /** Sound for a tap, or null for buttons that make their own. */
@@ -22,6 +26,7 @@ export class Button extends Phaser.GameObjects.Container {
   private face: Phaser.GameObjects.Image
   private label: Phaser.GameObjects.BitmapText
   private icon: Phaser.GameObjects.Image | null = null
+  private note: Phaser.GameObjects.BitmapText | null = null
   private state2: ButtonState = 'idle'
   private ramp: Ramp
 
@@ -46,6 +51,7 @@ export class Button extends Phaser.GameObjects.Container {
       this.icon = scene.add.image(0, 0, 'props', options.icon)
       this.add(this.icon)
     }
+    if (options.note) this.add((this.note = scene.add.bitmapText(0, 0, 'small', options.note).setTint(tint('ink', 1))))
     this.setName(`button:${text || options.icon}`)
     this.paint('idle')
     // The hit area reaches a little past the artwork, so a near miss still counts.
@@ -93,13 +99,15 @@ export class Button extends Phaser.GameObjects.Container {
   private paint(state: ButtonState) {
     this.state2 = state
     this.face.setTexture(buttonTexture(this.scene, this.width, this.height, this.ramp, state))
-    const big = (this.options.font ?? 'big') === 'big'
-    const sink = state === 'down' ? 2 : 0
+    // Rows from the top of the letters' box to the capitals, and their height.
+    const [above, high] = CAPITALS[this.options.font ?? 'big']
+    const sink = state === 'down' ? 3 : 0
     const gap = this.icon && this.label.text ? 4 : 0
     const wide = this.label.width + (this.icon ? 10 + gap : 0)
     const x = Math.round((this.width - wide) / 2)
-    this.icon?.setPosition(x + 5, Math.round(this.height / 2) - 1 + sink).setAlpha(state === 'off' ? 0.5 : 1)
-    this.label.setPosition(x + (this.icon ? 10 + gap : 0), Math.round((this.height - (big ? 12 : 8)) / 2) - (big ? 3 : 1) + sink)
+    this.icon?.setPosition(x + 5, Math.round(this.height / 2) - 2 + sink).setAlpha(state === 'off' ? 0.5 : 1)
+    this.label.setPosition(x + (this.icon ? 10 + gap : 0), Math.round((this.height - 4 - high - (this.note ? 15 : 0)) / 2) - above + 1 + sink)
+    this.note?.setPosition(Math.round((this.width - this.note.width) / 2), this.height - 21 + sink)
     const pale = state !== 'off' && ['teal', 'moss', 'berry', 'red', 'cocoa', 'blue', 'ube'].includes(this.ramp)
     this.label.setTint(pale ? tint('wall', 5) : state === 'off' ? tint('wall', 0) : tint('ink', 1))
   }

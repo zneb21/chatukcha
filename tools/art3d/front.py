@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 SHEET = (-352, 0, 704, 448)
 GROW = 1.4  # the tuk-tuk is modelled small, then enlarged before the render
-RIDE = (-86, -22, 172, 168)
+RIDE = (-86, -22, 172, 178)
 FACE, KERB, PAVE = 290, 150, 4  # the glass, the edge of the pavement and its height
 CORNER, ROUND = 14, 84
 SILL, HEAD, TOP = 16, 146, 206
@@ -59,7 +59,8 @@ def behind():
     for cx, cz, s in ((-262, 214, 1.1), (-96, 176, 0.8), (-10, 238, 1.0), (196, 222, 1.3), (330, 240, 0.9)):
         for dx, dz, r in ((-22, 0, 9), (-8, 5, 13), (9, 3, 11), (23, 0, 7)):
             disc("cloud", cx + dx * s, 419, cz + dz * s, r * s, 0.2)
-        box("cloud", cx - 30 * s, 418.8, cz - 9 * s, 60 * s, 0.2, 9 * s)
+        for dx, r in ((-26, 6), (-15, 8), (-3, 9), (9, 9), (20, 7), (28, 5)):
+            disc("cloudlow", cx + dx * s, 418.6, cz - 2 * s, r * s, 0.2)
     back = FACE + 74
     box("wallwarm", -80, back, 0, 560, 4, 186)
     box("greystone", -80, back - 2, 0, 560, 2, 52)
@@ -110,7 +111,7 @@ def street():
     """The road, the pavement and the houses across the corner."""
     from kit import box, bush, disc, lathe, mesh, quad, tube
 
-    box("stone", -460, -30, -3, 920, KERB + 30, 3, -1.6)
+    box("stone", -460, -90, -3, 920, KERB + 90, 3, -1.6)
     for i in range(10):
         quad("cream", [(-420 + i * 96, 62, 0.2), (-372 + i * 96, 62, 0.2), (-368 + i * 96, 70, 0.2), (-416 + i * 96, 70, 0.2)], -0.8)
     # The pavement runs up to the glass and on round the corner.
@@ -306,33 +307,34 @@ def tuktuk(turn):
         mesh(v, [tuple(range(n)), tuple(range(n, 2 * n))[::-1]] + [(i, i + n, (i + 1) % n + n, (i + 1) % n) for i in range(n)], mat, False, bias)
 
     wide = 21
-    hull("teal", [(-52, 13), (30, 13), (47, 16), (55, 22), (54, 31), (44, 37), (30, 39), (24, 32), (4, 32), (2, 41), (-48, 41), (-54, 34)], -wide, wide)
+    hull("teal", [(-52, 13), (30, 13), (47, 16), (55, 22), (54, 31), (44, 37), (35, 39), (29, 16), (2, 16), (0, 41), (-48, 41), (-54, 34)], -wide, wide)
     for a, b, m in ((29, 32.6, "cream"), (25, 28, "orange")):
         hull(m, [(-53.6, a), (1.6, a), (1.6, b), (-53.8, b)], -wide - 0.6, -wide + 0.4)
-    hull("orange", [(26, 27), (54.6, 25.4), (54.6, 28.4), (27, 30.6)], -wide - 0.6, -wide + 0.4)
+    hull("orange", [(33, 26.6), (54.6, 25.4), (54.6, 28.4), (34, 30)], -wide - 0.6, -wide + 0.4)
     # Seats: a padded red one for guests, a small one for the driver.
     hull("red", [(-44, 38), (-12, 38), (-10, 45), (-36, 47), (-40, 64), (-46, 64), (-48, 46)], -wide + 4, wide - 4)
-    hull("red", [(8, 24), (22, 24), (23, 34), (12, 35), (10, 48), (6, 48)], -9, 9, -0.3)
+    hull("red", [(1, 17), (15, 17), (16, 36), (6, 37), (4, 58), (0, 58)], -10, 10, -0.3)
     for x, lean in ((-50, 0), (-6, 0), (34, -8)):
         for y in (-wide + 2, wide - 2):
-            tube("tealdeep", [(x, y, 36), (x + lean, y, 99)], 1.5)
-    mesh([(38, -wide + 4, 40), (38, wide - 4, 40), (26, wide - 4, 94), (26, -wide + 4, 94)], [(0, 1, 2, 3)], "glass", False)
+            tube("tealdeep", [(x, y, 36), (x + lean, y, 106)], 1.5)
+    mesh([(38, -wide + 4, 40), (38, wide - 4, 40), (26, wide - 4, 101), (26, -wide + 4, 101)], [(0, 1, 2, 3)], "glass", False)
     # The roof, in stripes, with a fringe.
     r0, r1, n = -56, 36, 8
     for i in range(n):
         x0, x1 = r0 + (r1 - r0) * i / n, r0 + (r1 - r0) * (i + 1) / n
         arch = [(wide + 4) * (q / 5 - 1) for q in range(11)]
-        top = lambda y: 107 - 7 * (y / (wide + 4)) ** 2
+        top = lambda y: 114 - 7 * (y / (wide + 4)) ** 2
         v = [(x, y, top(y)) for x in (x0, x1) for y in arch]
         m = ("orange", "cream")[i % 2]
         mesh(v, [(q, 11 + q, 12 + q, q + 1) for q in range(10)], m, True)
-        mesh([(x0, -wide - 4, 100), (x1, -wide - 4, 100), (x1, -wide - 4.6, 95), ((x0 + x1) / 2, -wide - 4.6, 92.4), (x0, -wide - 4.6, 95)], [(4, 3, 2, 1, 0)][::1], m, False, -0.4)
-        mesh([(x0, -wide - 4.1, 100), (x1, -wide - 4.1, 100), (x1, -wide - 4.7, 95), ((x0 + x1) / 2, -wide - 4.7, 92.4), (x0, -wide - 4.7, 95)], [(0, 1, 2, 3, 4)], m, False, -0.4)
-    tube("cream", [(r0, y, 107 - 7 * (y / (wide + 4)) ** 2) for y in arch], 1.3)
-    tube("cream", [(r1, y, 107 - 7 * (y / (wide + 4)) ** 2) for y in arch], 1.3)
+        mesh([(x0, -wide - 4, 107), (x1, -wide - 4, 107), (x1, -wide - 4.6, 102), ((x0 + x1) / 2, -wide - 4.6, 99.4), (x0, -wide - 4.6, 102)], [(4, 3, 2, 1, 0)][::1], m, False, -0.4)
+        mesh([(x0, -wide - 4.1, 107), (x1, -wide - 4.1, 107), (x1, -wide - 4.7, 102), ((x0 + x1) / 2, -wide - 4.7, 99.4), (x0, -wide - 4.7, 102)], [(0, 1, 2, 3, 4)], m, False, -0.4)
+    tube("cream", [(r0, y, 114 - 7 * (y / (wide + 4)) ** 2) for y in arch], 1.3)
+    tube("cream", [(r1, y, 114 - 7 * (y / (wide + 4)) ** 2) for y in arch], 1.3)
     ball("glowwarm", 54, -7, 30, 4)
     ball("cream", 52.6, -7, 30, 4.6)
-    tube("black", [(36, 0, 40), (30, -9, 47), (28, -14, 47)], 1)
+    tube("iron", [(38, 0, 32), (32, 0, 57)], 1.3)
+    tube("black", [(33, 10, 57), (32, 0, 58), (29, -9, 57), (24, -13, 55)], 1.5)
     for x, y in ((-34, -wide - 1), (42, -9), (-34, wide - 5)):
         lathe_wheel(x, y, turn)
     # Two cups and a plant travel in the back.
@@ -359,7 +361,7 @@ def picture(folder, night, people):
     """The street by day or by night. `people` gives the picture of a guest by look and pose."""
     import numpy as np
     from PIL import Image
-    from pixels import paint
+    from pixels import noise, paint
 
     def room(q):
         inside = (q["p"][..., 1] < FACE + 80) & (q["who"] > 0)
@@ -367,16 +369,59 @@ def picture(folder, night, people):
         # The room is lit evenly from its lamps, and gets one clear step darker below them.
         q["level"][inside & ~flat] += np.where(q["p"][..., 2] > 60, 1.6, 0.9)[inside & ~flat] if night else 0.2
         yy, xx = np.indices(inside.shape)
+        if night:
+            # A few stars, in pairs of sizes.
+            sky = q["who"] == np.nonzero(q["names"] == "night")[0][0] + 1
+            q["level"][sky & (noise(xx, yy, seed=71) > 0.9985)] += 4.5
+            big = noise(xx, yy, seed=72) > 0.9996
+            for dy, dx in ((0, 0), (0, 1), (1, 0), (0, -1), (-1, 0)):
+                q["level"][sky & np.roll(big, (dy, dx), (0, 1))] += 6 if (dy, dx) == (0, 0) else 3
         shine = np.mod(xx + yy * 0.55, 108)
         q["level"][inside & ((shine < 13) | ((shine > 17) & (shine < 20)))] += 0.9
 
     time = "evening" if night else "morning"
-    swap = {"skyglow": "night", "cloud": "grape:1.6:glow", "homelight": "glowwarm"} if night else {"homelight": "blue"}
+    swap = {"skyglow": "night", "cloud": "navy:2.6:glow", "cloudlow": "navy:1.8:glow", "homelight": "glowwarm"} if night else {"homelight": "blue", "cloudlow": "blue:6.2:glow"}
     back = paint(np.load(folder / "front-behind.npz"), time, swap, lamps=LAMPS, post=room)
     for look, act, x, y, z in GUESTS:
         back.alpha_composite(people(look, act), (x + 352 - 34, round(448 - y * 0.5 - z * 0.866) - 68))
-    back.alpha_composite(paint(np.load(folder / "front.npz"), time, swap, lamps=LAMPS))
+
+    def road(q):
+        # The lamps light the pavement, not the road.
+        if night:
+            at = (q["who"] > 0) & (q["p"][..., 1] < KERB - 7) & (q["p"][..., 2] < 1)
+            q["level"][at] = np.where(q["level"][at] > 4.4, 5.2, 1.2)
+
+    back.alpha_composite(paint(np.load(folder / "front.npz"), time, swap, lamps=LAMPS, post=road))
+    letters(back, night)
     return back
+
+
+def letters(im, night):
+    """White letters that stand off the plaster and glow, as on the real shop front."""
+    import numpy as np
+    from PIL import Image
+    from pixels import RAMPS
+
+    sys.path.insert(0, str(Path(__file__).parents[1] / "art"))
+    import logo
+
+    small = np.pad(logo.word("CTC", 2), 4)
+    m = np.repeat(np.repeat(small, 2, 0), 2, 1)
+    px = np.array(im)
+    h, w = m.shape
+    x0, y0 = 598 - w // 2, 158 - h // 2
+    area = px[y0 : y0 + h, x0 : x0 + w]
+    grow = lambda a, r: np.any([np.roll(a, (dy, dx), (0, 1)) for dy in range(-r, r + 1) for dx in range(-r, r + 1) if dx * dx + dy * dy <= r * r + 1], 0)
+    if night:
+        area[grow(m, 6), :3] = RAMPS["sun"][6]
+        area[grow(m, 3), :3] = RAMPS["orange"][6]
+    else:
+        area[np.roll(m, (4, 3), (0, 1)), :3] = RAMPS["wall"][4]
+    area[np.roll(m, (2, 1), (0, 1)), :3] = RAMPS["orange"][3]
+    area[m, :3] = RAMPS["white"][8]
+    area[m & ~np.roll(m, -1, 0), :3] = RAMPS["wall"][6]
+    px[y0 : y0 + h, x0 : x0 + w] = area
+    im.paste(Image.fromarray(px))
 
 
 def ride(folder, k, driver):
@@ -389,15 +434,15 @@ def ride(folder, k, driver):
 
     def split(q):
         x, y, z = (q["p"][..., i] / GROW for i in range(3))
-        near["mask"] = (q["who"] > 0) & ((y < -12) | (z > 91) | (x > 26))
+        near["mask"] = (q["who"] > 0) & ((y < -13) | (z > 98) | (x > 33))
 
     whole = paint(np.load(folder / f"tuktuk-{k}.npz"), post=split)
     front = np.array(whole)
     front[~near["mask"]] = 0
     # The seat's middle, on the picture.
-    x, y, z = 14 * GROW, 0, 24 * GROW
-    # The car hides the legs.
-    whole.alpha_composite(driver.crop((0, 0, 68, 52)), (round(x - RIDE[0]) - 34, round(RIDE[1] + RIDE[3] - y * 0.5 - z * 0.866) - 68))
+    x, y, z = 9 * GROW, 0, 38 * GROW
+    # He sits in the open, so all of him shows down to his shoes.
+    whole.alpha_composite(driver, (round(x - RIDE[0]) - 34, round(RIDE[1] + RIDE[3] - y * 0.5 - z * 0.866) - 68))
     whole.alpha_composite(Image.fromarray(front))
     return whole
 

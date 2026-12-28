@@ -240,6 +240,11 @@ def person_images(folder, look):
     return images, hands
 
 
+def driving_image(folder, look):
+    """The one who drives the tuk-tuk, whole, with both hands on the handlebar."""
+    return head(np.load(folder / f"{look['name']}-drive-r.npz"), look, 52 * 0.65, pose.seat("r")[2], pose.SEATED, ("neutral",))["neutral"]
+
+
 def sitting_images(folder, look):
     """Whole small figures for the tables and the window bar."""
     load = lambda part: np.load(folder / f"{look['name']}-{part}.npz")

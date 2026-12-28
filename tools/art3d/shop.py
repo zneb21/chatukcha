@@ -15,7 +15,7 @@ LAMPS = [(-176, 200, 262), (0, 214, 256), (196, 200, 262)]
 SLOTS = {
     "mural": ["sunset", "tea", "shapes"], "neon": ["sunshine", "sip", "later"], "sign": ["mango", "teal", "pink"], "shelf": ["jars", "plants", "treasures"], "planter": ["moss", "fern", "flower"], "window": ["herbs", "cactus", "snake"],
     "tree": ["olive", "blossom", "maple"], "rug": ["sun", "teal", "pink"], "bench": ["cream", "rattan", "velvet"], "cat": ["orange", "grey", "cream"],
-    "tables": ["marble", "wood", "teal"], "chairs": ["orange", "bentwood", "green"], "stools": ["green", "mango", "wood"], "lamps": ["dome", "stripe", "woven"], "till": ["classic"], "cups": ["party", "teal", "mango"],
+    "tables": ["marble", "wood", "teal"], "chairs": ["orange", "bentwood", "green"], "stools": ["green", "mango", "wood"], "lamps": ["dome", "stripe", "woven"], "ware": ["shop"], "till": ["classic"], "cups": ["party", "teal", "mango"],
 }
 NEON = {"sunshine": ("HELLO,", "SUNSHINE", "sun", "sun"), "sip": ("SIP SIP", "HOORAY", "pink", "pink"), "later": ("TEA YOU", "LATER", "grass", "grass")}
 SHADOW = (46, 31, 47, 84)

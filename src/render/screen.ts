@@ -1,10 +1,17 @@
 import type Phaser from 'phaser'
-import { fitViewport, type Viewport } from '../core/viewport'
+import { clearOfClock, fitViewport, type Viewport } from '../core/viewport'
+import { detectTablet, isInstalled } from '../platform/device'
 import { shade } from './palette'
 
 export function measure(): Viewport {
   const dpr = window.devicePixelRatio || 1
-  return fitViewport(Math.round(window.innerWidth * dpr), Math.round(window.innerHeight * dpr), dpr)
+  const { style } = document.documentElement
+  const inset = parseFloat(getComputedStyle(document.getElementById('clock')!).height) || 0
+  const { innerWidth: width, innerHeight, screen } = window
+  const { top, height } = clearOfClock({ width, height: innerHeight, screen, inset, iosApp: isInstalled() && detectTablet(navigator) === 'ipad' })
+  style.setProperty('--top', `${top}px`)
+  style.setProperty('--full', `${top + height}px`)
+  return fitViewport(Math.round(width * dpr), Math.round(height * dpr), dpr)
 }
 
 /** Size of one art pixel in CSS pixels. */
@@ -28,10 +35,13 @@ function hangWall() {
 /** Sizes the canvas to the window, and again whenever the window changes. */
 export function followWindow(game: Phaser.Game) {
   hangWall()
-  let last = ''
+  const sizeOf = (view: Viewport) => `${view.scale}/${view.width}/${view.height}/${window.devicePixelRatio}`
+  const first = measure()
+  let last = sizeOf(first)
+  document.documentElement.style.setProperty('--pixel', `${zoomFor(first)}px`)
   const apply = () => {
     const view = measure()
-    const now = `${view.scale}/${view.width}/${view.height}/${window.devicePixelRatio}`
+    const now = sizeOf(view)
     if (now === last) return
     last = now
     document.documentElement.style.setProperty('--pixel', `${zoomFor(view)}px`)

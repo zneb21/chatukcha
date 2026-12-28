@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ART, fitViewport, SAFE } from './viewport'
+import { ART, clearOfClock, fitViewport, SAFE } from './viewport'
 
 describe('fitViewport', () => {
   it.each([
@@ -40,5 +40,20 @@ describe('fitViewport', () => {
 
   it('keeps a usable scale on tiny windows', () => {
     expect(fitViewport(300, 200).scale).toBe(1)
+  })
+})
+
+describe('clearOfClock', () => {
+  const ipad = { width: 1180, screen: { width: 820, height: 1180 } }
+
+  it.each([
+    ['an installed iPad that reports a short page', { ...ipad, height: 788, inset: 32, iosApp: true }, { top: 32, height: 788 }],
+    ['the same without a reported inset', { ...ipad, height: 788, inset: 0, iosApp: true }, { top: 32, height: 788 }],
+    ['an installed iPad that reports the full page', { ...ipad, height: 820, inset: 32, iosApp: true }, { top: 32, height: 788 }],
+    ['a Safari tab', { ...ipad, height: 746, inset: 0, iosApp: false }, { top: 0, height: 746 }],
+    ['an installed Honor Pad', { width: 1000, height: 560, screen: { width: 1000, height: 600 }, inset: 0, iosApp: false }, { top: 0, height: 560 }],
+    ['an iPhone held sideways', { width: 844, height: 390, screen: { width: 390, height: 844 }, inset: 0, iosApp: true }, { top: 0, height: 390 }],
+  ])('keeps %s clear', (_, glass, want) => {
+    expect(clearOfClock(glass)).toEqual(want)
   })
 })

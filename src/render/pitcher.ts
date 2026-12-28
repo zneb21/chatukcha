@@ -9,7 +9,7 @@ const TINT = [232, 244, 248] as const
 /** Inside of each see-through container: first and last row, left and right edges at both ends, and how round it looks from above. */
 const INSIDE = {
   pitcher: { w: tools.pitcher.w, h: tools.pitcher.h, foot: tools.pitcher.foot, y0: tools.pitcher.foot[1]! - 55, y1: tools.pitcher.foot[1]! - 1, left: [tools.pitcher.foot[0]! - 24, tools.pitcher.foot[0]! - 20], right: [tools.pitcher.foot[0]! + 24, tools.pitcher.foot[0]! + 20], rise: 0.48 },
-  blender: { w: 76, h: 124, y0: 19, y1: 87, left: [13, 18], right: [57, 52], foot: [38, 124], rise: 0 },
+  blender: { w: tools.blender.w, h: tools.blender.h, foot: tools.blender.foot, y0: tools.blender.foot[1]! - 91, y1: tools.blender.foot[1]! - 33, left: [tools.blender.foot[0]! - 24, tools.blender.foot[0]! - 17], right: [tools.blender.foot[0]! + 24, tools.blender.foot[0]! + 17], rise: 0.48 },
 } as const
 
 let count = 0

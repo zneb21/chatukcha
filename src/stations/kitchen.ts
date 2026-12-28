@@ -75,7 +75,7 @@ export interface Station extends Phaser.GameObjects.Container {
   gesture(step: Step): Gesture
 }
 
-type Art = { w: number; h: number; foot: number[]; tip?: number[]; plate?: number[] }
+type Art = { w: number; h: number; foot: number[]; tip?: number[]; plate?: number[]; rim?: number[] }
 /** Feet and pouring points of the modelled tools, written by tools/art/export.py. */
 export const ART = tools as Record<string, Art>
 
@@ -94,13 +94,9 @@ export function pourer(scene: Phaser.Scene, frame: string, tone: { ramp: Paramet
 }
 
 /** Where liquid leaves a container that is tilted to the left, measured from its middle. */
-export function spout(kind: 'kettle' | 'pitcher' | 'steel' | 'carton' | 'tin', angle: 0 | 30 | 60 | 90) {
-  const art = ART[`${kind}-${angle}`]
-  if (art?.tip) return { x: art.tip[0]! - art.w / 2, y: art.tip[1]! - art.h / 2 }
-  const tip = { kettle: [-33, -18], pitcher: [-33, -29], steel: [-34, -29], carton: [-16, -27], tin: [-12, -19] }[kind]
-  const a = (angle * Math.PI) / 180
-  const [x, y] = tip as [number, number]
-  return { x: x * Math.cos(a) + y * Math.sin(a), y: -x * Math.sin(a) + y * Math.cos(a) }
+export function spout(kind: 'kettle' | 'pitcher' | 'steel' | 'carton' | 'tin', angle: 30 | 60) {
+  const art = ART[`${kind}-${angle}`]!
+  return { x: art.tip![0]! - art.w / 2, y: art.tip![1]! - art.h / 2 }
 }
 
 /** An object on the bench that reacts to fingers. */
@@ -181,7 +177,7 @@ export function wallShelf({ scene }: Kitchen, parent: Phaser.GameObjects.Contain
   const y = LEDGE
   things.forEach((thing, i) => {
     const at = x + 36 + i * 54
-    if (thing !== 'cup') return parent.add(stand(scene.add.image(at, y + (ART[thing] ? 0 : 5), 'props', thing), thing))
+    if (thing !== 'cup') return parent.add(stand(scene.add.image(at, y, 'props', thing), thing))
     // Cups are stacked inside each other.
     for (let k = 0; k < 3; k++) {
       parent.add(new CupView(scene, at, y - k * 6, 'smallR', { layers: [] }))

@@ -6,22 +6,30 @@ import { Blend, BLEND, Pull, Shake, SHAKES, Whisk } from '../core/techniques'
 import { stream } from '../render/fx'
 import { FLAVOUR_TONES, mixTone, TEA_TONES } from '../render/look'
 import { shade, tint } from '../render/palette'
-import { Pixels } from '../render/pixels'
+import { hash } from '../render/pixels'
 import { Glass } from '../render/pitcher'
-import { upload } from '../render/texture'
-import { anyTapStops, BASE_NAMES, Grounds, LEDGE, mixName, pourer, reach, spout, stand, TOOL_NAMES, tray, UPPER, upperShelf, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
+import { Dial } from '../ui/dial'
+import { trayTexture } from '../ui/skin'
+import { anyTapStops, ART, BASE_NAMES, Grounds, LEDGE, mixName, pourer, reach, spout, stand, TOOL_NAMES, tray, UPPER, upperShelf, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
 
 const JUG = { x: 376, y: 384 }
 const SHORT: Partial<Record<Base, string>> = { thai: 'Thai', green: 'Jasmine', black: 'Black', tuki: 'Tuki' }
-const TIN = { x: 300, y: 326 }
+const TIN = { x: 302, y: 328 }
 const TOOLS: Record<Technique, { x: number; y: number; frame: string }> = {
-  pull: { x: 482, y: 396, frame: 'steel' },
-  shake: { x: 524, y: 318, frame: 'shaker' },
-  whisk: { x: 566, y: 398, frame: 'bowl' },
-  blend: { x: 600, y: 330, frame: 'blender' },
-  none: { x: 452, y: 306, frame: 'stirrer' },
+  none: { x: 456, y: 304, frame: 'stirrer' },
+  shake: { x: 530, y: 308, frame: 'shaker' },
+  blend: { x: 604, y: 308, frame: 'blender-idle' },
+  pull: { x: 484, y: 382, frame: 'steel' },
+  whisk: { x: 570, y: 384, frame: 'bowl' },
 }
-const STAGE = { x: 392, y: 396 }
+/** Where the hands work, and the panel that tells them what to aim for. */
+const STAGE = { x: 392, y: 384 }
+const PLAQUE = { x: 290, y: 206, width: 204, height: 47 }
+
+/** A round dot in whole pixels. */
+function pearl(g: Phaser.GameObjects.Graphics, x: number, y: number, colour: number, size: number) {
+  g.fillStyle(colour).fillRect(x + 3, y, size - 6, size).fillRect(x + 1, y + 1, size - 2, size - 2).fillRect(x, y + 3, size, size - 6)
+}
 
 /** Station 2: a base, its flavours, condensed milk, and then the shop's favourite part: the pull. */
 export class MixStation extends Phaser.GameObjects.Container implements Station {
@@ -58,7 +66,8 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
       if (rows > 1) upperShelf(kitchen, this.shelf, 236, 254)
       stock.flavours.forEach((flavour, i) => {
         const row = Math.floor(i / perRow)
-        const bottle = add(scene.add.image((rows > 1 ? 118 : 352 - ((stock.flavours.length - 1) * 33) / 2) + (i % perRow) * 33, rows === 1 || row > 0 ? LEDGE + 5 : UPPER + 8, 'props', `bottle-${flavour}`).setOrigin(0.5, 1))
+        const bottle = add(scene.add.image((rows > 1 ? 118 : 352 - ((stock.flavours.length - 1) * 33) / 2) + (i % perRow) * 33, rows === 1 || row > 0 ? LEDGE : UPPER + 2, 'props', `bottle-${flavour}`))
+        stand(bottle, `bottle-${flavour}`)
         reach(bottle, { tap: () => this.addFlavour(flavour, bottle) }, 2)
         this.bottles.set(flavour, bottle)
       })
@@ -69,14 +78,14 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
     // What goes in stands on the left, the work happens in the middle, and tools wait on the right.
     this.grounds = new Grounds(scene, this.shelf)
     const many = stock.bases.length > 3
-    tray(kitchen, this.shelf, 'stone', 62, many ? 290 : 306, 104 + Math.min(3, stock.bases.length) * 58, many ? 408 : 346)
+    tray(kitchen, this.shelf, 'stone', 62, many ? 280 : 306, 82 + Math.min(3, stock.bases.length) * 65, many ? 408 : 356)
     tray(kitchen, this.shelf, 'slate', 276, 302, 424, 410)
-    tray(kitchen, this.shelf, 'stone', 434, 296, 640, 410)
+    tray(kitchen, this.shelf, 'stone', 432, 278, 644, 408)
 
     // Tea, milk and lemonade.
     stock.bases.forEach((base, i) => {
-      const box = scene.add.container(100 + (i % 3) * 66, (stock.bases.length > 3 ? 314 : 330) + Math.floor(i / 3) * 80)
-      const note = scene.add.bitmapText(0, 11, 'small', '').setOrigin(0.5, 0).setTint(tint('ink', 1))
+      const box = scene.add.container(100 + (i % 3) * 66, (stock.bases.length > 3 ? 302 : 330) + Math.floor(i / 3) * 78)
+      const note = scene.add.bitmapText(0, 13, 'small', '').setOrigin(0.5, 0).setTint(tint('ink', 1))
       if (isTea(base)) {
         const glass = new Glass(scene, 0, 0, 'pitcher')
         box.add([glass, note])
@@ -96,17 +105,16 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
     this.grounds.under(this.jug, 44)
     this.flow = add(scene.add.graphics())
     this.sweet = add(scene.add.graphics())
-    this.tin = add(scene.add.image(TIN.x, TIN.y, 'props', 'tin').setOrigin(0.5, 1))
-    this.grounds.under(this.tin, 28, -1, { depth: 9, dy: -3 })
+    this.tin = add(stand(scene.add.image(TIN.x, TIN.y, 'props', 'tin'), 'tin'))
+    this.grounds.under(this.tin, 32)
     reach(this.tin, { down: () => this.startSweet(), up: () => this.stopSweet() }, 8)
     scene.input.on('pointerup', this.release, this)
     for (const technique of stock.techniques) {
       const { x, y, frame } = TOOLS[technique]
-      const tool = technique === 'none' ? scene.add.image(x, y, this.spoon()) : scene.add.image(x, y, 'props', frame)
-      add(tool.setOrigin(0.5, 1))
-      this.grounds.under(tool, { none: 12, pull: 44, shake: 26, whisk: 40, blend: 56 }[technique], technique === 'pull' ? -5 : technique === 'blend' ? -4 : 0, { depth: 10, dy: -4 })
+      const tool = add(stand(scene.add.image(x, y, 'props', frame), frame))
+      this.grounds.under(tool, { none: 24, pull: 42, shake: 30, whisk: 26, blend: 62 }[technique])
       reach(tool, { tap: () => this.start(technique) })
-      add(scene.add.bitmapText(x, y + 2, 'small', TOOL_NAMES[technique]).setOrigin(0.5, 0).setTint(tint('ink', 1)))
+      add(scene.add.bitmapText(x, y + { none: 9, pull: 14, shake: 11, whisk: 10, blend: 18 }[technique], 'small', TOOL_NAMES[technique]).setOrigin(0.5, 0).setTint(tint('ink', 1)))
       this.tools.set(technique, tool)
     }
     this.label = add(scene.add.bitmapText(350, 400, 'small', '').setOrigin(0.5, 0).setTint(tint('wall', 5)))
@@ -125,17 +133,6 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
 
   private offset() {
     return this.getWorldTransformMatrix().tx
-  }
-
-  private spoon() {
-    const p = new Pixels(30, 56)
-    for (let y = 2; y < 40; y++) for (let x = 13; x < 17; x++) p.set(x, y, shade('stone', x === 13 ? 4 : x === 16 ? 1 : 3))
-    for (let y = 36; y < 54; y++) {
-      const half = 7 * Math.sqrt(Math.max(0, 1 - ((y - 45) / 9) ** 2))
-      p.row(15 - half, 14 + half, y, shade('stone', 2))
-      p.row(15 - half + 1, 14, y, shade('stone', 3.4))
-    }
-    return upload(this.scene, 'spoon', p)
   }
 
   private no(target: Phaser.GameObjects.Components.Transform & Phaser.GameObjects.GameObject) {
@@ -227,7 +224,7 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
     this.pouring.stop()
     this.pouring = null
     this.flow.clear()
-    this.tin.setFrame('tin').setOrigin(0.5, 1).setPosition(TIN.x, TIN.y)
+    stand(this.tin.setFrame('tin'), 'tin').setPosition(TIN.x, TIN.y)
     this.kitchen.changed('sweeten')
   }
 
@@ -258,6 +255,7 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
     const x = 322
     const y0 = 346
     const h = 48
+    g.fillStyle(tint('stone', 4)).fillRect(x - 2, y0 - 1, 12, h + 2).fillRect(x - 1, y0 - 2, 10, h + 4)
     g.fillStyle(tint('ink', 1)).fillRect(x - 1, y0 - 1, 10, h + 2)
     g.fillStyle(tint('wall', 3)).fillRect(x, y0, 8, h)
     const level = Math.min(1.25, mix.sweet) / 1.25
@@ -292,7 +290,7 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
     if (!bench.mix.base || bench.mixed) return this.no(this.tools.get(technique)!)
     play('place')
     if (technique === 'none') {
-      const spoon = scene.add.image(JUG.x, JUG.y - 14, this.spoon()).setOrigin(0.5, 1)
+      const spoon = stand(scene.add.image(JUG.x - 4, JUG.y - 24, 'props', 'spoon'), 'spoon')
       this.shelf.addAt(spoon, this.shelf.getIndex(this.jug))
       let beats = 0
       scene.tweens.add({ targets: spoon, x: JUG.x + 9, duration: 90, yoyo: true, repeat: 4, onRepeat: () => playNote('whisk', beats++), onComplete: () => (spoon.destroy(), this.finish('none', 1)) })
@@ -300,7 +298,7 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
     }
     this.shelf.setVisible(false)
     this.show.setVisible(true).removeAll(true)
-    tray(this.kitchen, this.show, 'slate', STAGE.x - 110, 330, STAGE.x + 110, 408)
+    tray(this.kitchen, this.show, 'slate', STAGE.x - 110, 340, STAGE.x + 110, 414)
     this.game = { pull: () => this.pull(), shake: () => this.shake(), whisk: () => this.whisk(), blend: () => this.blend() }[technique]()
   }
 
@@ -334,11 +332,13 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
     return () => {
       g.clear()
       for (let i = 0; i < total; i++) {
-        const x = STAGE.x - (total * 12) / 2 + i * 12
+        const x = STAGE.x - total * 7 + i * 14 + 1
         const score = done()[i]
-        g.fillStyle(tint('ink', 1)).fillRect(x, 106, 10, 10)
-        g.fillStyle(score === undefined ? tint('wall', 2) : score > 0.85 ? tint('mango', 3) : score > 0.55 ? tint('cha', 3) : tint('stone', 2)).fillRect(x + 1, 107, 8, 8)
-        if (score !== undefined && score > 0.85) g.fillStyle(tint('mango', 4)).fillRect(x + 2, 108, 3, 3)
+        // A row of pearls on the mat: hollow until earned, gold when it was just right.
+        const [ramp, tone] = score === undefined ? (['stone', 0] as const) : score > 0.85 ? (['mango', 3] as const) : score > 0.55 ? (['cha', 3] as const) : (['stone', 2] as const)
+        pearl(g, x, 400, tint(score === undefined ? 'stone' : 'ink', score === undefined ? 3 : 0), 12)
+        pearl(g, x + 1, 401, tint(ramp, tone), 10)
+        if (score !== undefined) g.fillStyle(tint(ramp, tone + 1.4)).fillRect(x + 3, 403, 3, 2)
       }
     }
   }
@@ -348,11 +348,13 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
     const rule = new Pull(gear.wobble)
     const tone = mixTone({ ...bench.mix, technique: 'pull' })
     const back = scene.add.graphics()
-    const lower = scene.add.image(STAGE.x, STAGE.y, 'props', 'steel').setOrigin(0.5, 1)
+    const lower = stand(scene.add.image(STAGE.x, STAGE.y, 'props', 'steel'), 'steel')
+    const [rim, wide] = ART['steel']!.rim!
     const froth = scene.add.graphics()
     const ribbon = scene.add.graphics()
     const upper = scene.add.image(0, 0, 'props', 'steel-60')
     this.show.add([back, lower, froth, ribbon, upper])
+    new Grounds(scene, this.show).under(lower, 42)
     const dots = this.dots(PULLS, () => rule.pulls)
     const tip = spout('steel', 60)
     let grab: { y: number; height: number } | null = null
@@ -380,12 +382,15 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
         back.clear()
         if (height > 0.55 && !ending) for (let i = 0; i < 5; i++) back.fillStyle(tint('mango', 3)).fillRect(Math.round(STAGE.x - 70 + ((i * 47 + this.clock * 190) % 150)), Math.round(mouth.y + 20 + i * 22), 8 + i * 3, 1)
         ribbon.clear()
-        this.drawRibbon(ribbon, mouth.x, mouth.y, STAGE.x - 3, STAGE.y - 54, tone, sway, rule.wobble)
+        this.drawRibbon(ribbon, mouth.x, mouth.y, STAGE.x, STAGE.y - rim! + 4, tone, sway, rule.wobble)
         const foam = rule.pulls.reduce((a, b) => a + b, 0) / PULLS
         froth.clear()
-        for (let i = 0; i < 6 * foam; i++) {
-          const half = Math.round(22 - i * i * 0.5)
-          froth.fillStyle(tint('wall', i % 2 ? 5 : 4)).fillRect(STAGE.x - 8 - half, STAGE.y - 58 - i, half * 2, 1)
+        // The tea rises towards the rim, and every good pull leaves more foam on it.
+        const [across, y] = [wide! - 3, STAGE.y - rim! + 5 - Math.round(foam * 3)]
+        for (let j = -Math.floor(across / 2); j <= across / 2 - 3; j++) {
+          const half = Math.round(across * Math.sqrt(1 - ((j * 2) / across) ** 2))
+          const white = foam * 1.25 > Math.abs(j * 2) / across + (hash(j, 3, 5) - 0.5) * 0.3 + 0.1
+          froth.fillStyle(white ? tint('wall', j % 3 ? 5 : 4) : tint(tone.ramp, tone.tone + (j < -4 ? 0 : 0.8))).fillRect(STAGE.x - half, y + j, half * 2, 1)
         }
         dots()
         if (event?.kind === 'pulled') {
@@ -426,7 +431,7 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
   private shake() {
     const { scene, gear, fx } = this.kitchen
     const rule = new Shake(gear.shakeEase)
-    const shaker = scene.add.image(STAGE.x, 290, 'props', 'shaker')
+    const shaker = scene.add.image(STAGE.x, 290, 'props', 'shaker-held')
     this.show.add(shaker)
     const dots = this.dots(SHAKES, () => rule.beats)
     let at = 0
@@ -439,7 +444,7 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
         const old = at
         at += (wanted - at) * Math.min(1, seconds * 24)
         const speed = (at - old) / Math.max(0.001, seconds)
-        shaker.setPosition(Math.round(STAGE.x + at * 62), Math.round(290 - Math.abs(at) * 14)).setFrame(speed > 1.6 ? 'shaker+25' : speed < -1.6 ? 'shaker-25' : 'shaker')
+        shaker.setPosition(Math.round(STAGE.x + at * 62), Math.round(290 - Math.abs(at) * 14)).setFrame(speed > 1.6 ? 'shaker-left' : speed < -1.6 ? 'shaker-right' : 'shaker-held')
         dots()
         const beat = f && !ending ? rule.move(at, seconds) : null
         if (beat === null) return
@@ -458,11 +463,13 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
     const { scene, bench, gear, fx } = this.kitchen
     const rule = new Whisk(gear.shakeEase)
     const tone = mixTone(bench.mix)
-    const bowl = scene.add.image(STAGE.x, STAGE.y, 'props', 'bowl').setOrigin(0.5, 1)
+    const bowl = stand(scene.add.image(STAGE.x, STAGE.y, 'props', 'basin'), 'basin')
+    const [rim, wide] = ART['basin']!.rim!
     const foam = scene.add.graphics()
-    const whisk = scene.add.image(STAGE.x, 330, 'props', 'whisk').setOrigin(0.5, 0.9)
+    const whisk = stand(scene.add.image(STAGE.x, STAGE.y - rim! + 6, 'props', 'whisk'), 'whisk')
     this.show.add([bowl, foam, whisk])
-    const centre = { x: STAGE.x, y: 361 }
+    new Grounds(scene, this.show).under(bowl, 54)
+    const centre = { x: STAGE.x, y: STAGE.y - rim! }
     const scores: number[] = []
     const dots = this.dots(7, () => scores)
     let ending = false
@@ -474,16 +481,24 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
         dots()
         const p = rule.progress
         foam.clear()
-        for (let i = 0; i < p * 46; i++) {
-          const a = i * 2.4 + this.clock * 0.6
-          const r = 3 + (i % 9) * 3
-          foam.fillStyle(tint(tone.ramp, tone.tone + 1.4 + (i % 2))).fillRect(Math.round(centre.x + Math.cos(a) * r), Math.round(centre.y + Math.sin(a) * r * 0.24), 3, 1)
+        // The near wall of the bowl hides the lowest rows of the drink.
+        const across = wide! - 4
+        const edge = (j: number) => Math.round(across * Math.min(Math.sqrt(1 - ((j * 2) / across) ** 2), 1.08 * Math.sqrt(Math.max(0, 1 - Math.max(0, (j / across + 0.29) * 1.85) ** 2))))
+        for (let j = -Math.floor(across / 2); j < across * 0.24; j++) {
+          const half = edge(j)
+          foam.fillStyle(tint(tone.ramp, tone.tone + p * 0.8 + (j < -across * 0.38 ? -0.7 : 0))).fillRect(centre.x - half, centre.y + j, half * 2, 1)
+        }
+        for (let i = 0; i < 8 + p * 90; i++) {
+          const a = i * 2.4 + this.clock * (0.4 + (f ? 0.8 : 0))
+          const r = (0.12 + ((i * 7) % 23) / 26) * across
+          const y = Math.round(centre.y + Math.sin(a) * r * 0.46)
+          if (Math.abs(Math.cos(a) * r) + 3 < edge(y - centre.y)) foam.fillStyle(tint(tone.ramp, tone.tone + 1.4 + (i % 2) + p)).fillRect(Math.round(centre.x + Math.cos(a) * r), y, 2 + (i % 3), 1 + (i % 2))
         }
         if (ending) return
         if (!f) return rule.lift()
         const angle = Math.atan2((f.y - centre.y) * 1.6, f.x - centre.x)
         rule.move(angle, seconds)
-        whisk.setPosition(Math.round(centre.x + Math.cos(angle) * 20), Math.round(centre.y + 4 + Math.sin(angle) * 5))
+        whisk.setPosition(Math.round(centre.x + Math.cos(angle) * 28), Math.round(centre.y + Math.sin(angle) * 9))
         if (Math.floor(rule.turned * 2) > beat) {
           beat = Math.floor(rule.turned * 2)
           playNote('whisk', beat % 5)
@@ -505,12 +520,17 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
     this.smooth = false
     const tone = mixTone(bench.mix)
     const glass = new Glass(scene, STAGE.x, STAGE.y, 'blender')
-    const dial = scene.add.graphics()
-    this.show.add([glass, dial])
+    const last = 1.25
+    const panel = scene.add.image(PLAQUE.x, PLAQUE.y, trayTexture(scene, PLAQUE.width, PLAQUE.height, 'slate')).setOrigin(0)
+    // From chunks, through smooth, to melted.
+    const dial = new Dial(scene, PLAQUE.x + 10, PLAQUE.y + 13, PLAQUE.width - 20, last, BLEND, 'blend-dial', (v) => (v < BLEND.from ? shade(v < BLEND.from / 2 ? 'blue' : 'teal', 3) : v <= BLEND.to ? shade('moss', 3) : shade('berry', 2)))
+    const words = scene.add.bitmapText(STAGE.x, PLAQUE.y + 35, 'small', '').setOrigin(0.5, 0).setTint(tint('wall', 5))
+    this.show.add([glass, panel, dial, words])
+    new Grounds(scene, this.show).under(glass, 62)
     let motor: ReturnType<typeof hum> | null = null
     let ending = false
     return {
-      gesture: { kind: 'hold' as const, x: STAGE.x, y: 330 },
+      gesture: { kind: 'hold' as const, x: STAGE.x, y: STAGE.y - 50 },
       tick: (seconds: number) => {
         const held = Boolean(this.finger()) && !ending
         if (held) {
@@ -527,13 +547,8 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
         }
         glass.fill(0.6 + (held ? 0.05 : 0), tone.ramp, tone.tone, held ? Math.sin(this.clock * 30) * 5 : 0, rule.time * 0.8)
         this.smooth = rule.time > (BLEND.from + BLEND.to) / 2
-        const x = 300
-        const w = 184
-        dial.clear().fillStyle(tint('ink', 1)).fillRect(x - 1, 239, w + 2, 12)
-        dial.fillStyle(tint('wall', 3)).fillRect(x, 240, w, 10)
-        const part = (v: number) => Math.round((v / 1.25) * w)
-        dial.fillStyle(tint('mango', 3)).fillRect(x + part(BLEND.from), 238, part(BLEND.to) - part(BLEND.from), 14)
-        dial.fillStyle(tint('teal', 2)).fillRect(x, 243, part(Math.min(1.25, rule.time)), 4)
+        dial.show(Math.min(last, rule.time), this.clock)
+        words.setText(held ? 'Let go inside the gold marks' : 'Hold to blend')
         if (rule.done && !ending) {
           ending = true
           motor?.stop()

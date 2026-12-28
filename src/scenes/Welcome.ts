@@ -7,7 +7,7 @@ import { install, pwa } from '../platform/pwa'
 import { Fx } from '../render/fx'
 import { tint } from '../render/palette'
 import { Room } from '../render/room'
-import { spout } from '../stations/kitchen'
+import { spout, stand } from '../stations/kitchen'
 import { Button } from '../ui/button'
 import { heading, label } from '../ui/kit'
 import { panel } from '../ui/skin'
@@ -65,7 +65,7 @@ export class Welcome extends StageScene {
       this.picture.add(this.add.image(0, 0, 'bench-morning').setOrigin(0))
       const g = this.add.graphics()
       const upper = this.add.image(0, 0, 'props', 'steel-60')
-      this.picture.add([this.add.image(view.cx, 330, 'props', 'steel').setOrigin(0.5, 1), g, upper])
+      this.picture.add([stand(this.add.image(view.cx, 322, 'props', 'steel'), 'steel'), g, upper])
       this.tea = { g, upper }
     } else {
       this.room = new Room(this, 'morning', { till: 'classic' })

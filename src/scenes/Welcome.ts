@@ -3,7 +3,7 @@ import { play, playMusic, playNote } from '../audio/audio'
 import { BRAND } from '../brand'
 import { street } from '../game/assets'
 import { session } from '../game/session'
-import { detectTablet, isInstalled } from '../platform/device'
+import { detectTablet, isInstalled, isPhone } from '../platform/device'
 import { install, pwa } from '../platform/pwa'
 import { Fx } from '../render/fx'
 import { tint } from '../render/palette'
@@ -116,7 +116,7 @@ export class Welcome extends StageScene {
     this.picture.add(this.add.image(0, 0, street()).setOrigin(0))
     const y = view.top + 60
     panel(this, view.cx, y, 400, 226, 0.5)
-    heading(this, view.cx, y + 4, 'Keep the shop on your tablet', 'teal')
+    heading(this, view.cx, y + 4, isPhone() ? 'Keep the shop on your phone' : 'Keep the shop on your tablet', 'teal')
     label(this, view.cx, y + 34, 'As an app it is full screen, plays without internet, and keeps your save safe.', { align: 0.5, width: 340 })
     INSTALL[tablet].forEach((step, i) => {
       label(this, view.cx - 168, y + 70 + i * 26, String(i + 1), { font: 'big', ramp: 'red', step: 1 })

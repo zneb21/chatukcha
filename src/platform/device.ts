@@ -15,6 +15,22 @@ export const isInstalled = () =>
   ['standalone', 'fullscreen'].some((mode) => matchMedia(`(display-mode: ${mode})`).matches) ||
   (navigator as { standalone?: boolean }).standalone === true
 
+/** iPhones and iPads get a full screen from their icon instead. */
+export const canFillScreen = () => !isInstalled() && document.fullscreenEnabled && !document.fullscreenElement && detectTablet(navigator) !== 'ipad'
+
+/** Hides the browser's bars. Only works right after a tap. */
+export async function fillScreen() {
+  try {
+    await document.documentElement.requestFullscreen({ navigationUI: 'hide' })
+    await (screen.orientation as ScreenOrientation & { lock?: (way: string) => Promise<void> }).lock?.('landscape')
+  } catch {
+    // Some browsers refuse either one. The game fits the window anyway.
+  }
+}
+
+/** A phone is too narrow for a tablet's letters. */
+export const isPhone = () => Math.min(screen.width, screen.height) < 500
+
 let lock: WakeLockSentinel | null = null
 let wanted = false
 

@@ -49,7 +49,9 @@ export class Button extends Phaser.GameObjects.Container {
     this.setName(`button:${text || options.icon}`)
     this.paint('idle')
     // The hit area reaches a little past the artwork, so a near miss still counts.
-    this.face.setInteractive(new Phaser.Geom.Rectangle(-3, -3, width + 6, height + 6), Phaser.Geom.Rectangle.Contains)
+    // Along the bottom it reaches the edge of the screen, where thumbs land.
+    const below = this.y > 380 ? 448 - this.y : height + 3
+    this.face.setInteractive(new Phaser.Geom.Rectangle(-3, -3, width + 6, below + 3), Phaser.Geom.Rectangle.Contains)
     this.face.on('pointerdown', () => {
       if (this.state2 === 'off') return
       this.paint('down')

@@ -3,6 +3,7 @@ import { playMusic } from '../audio/audio'
 import { BRAND } from '../brand'
 import { street } from '../game/assets'
 import { session, settings } from '../game/session'
+import { canFillScreen, fillScreen } from '../platform/device'
 import { applyUpdate, pwa } from '../platform/pwa'
 import { Fx } from '../render/fx'
 import { tint } from '../render/palette'
@@ -61,6 +62,7 @@ export class Title extends StageScene {
       this.scene.pause()
     })
     add('About', 'wall', () => this.goTo('Credits'))
+    if (canFillScreen()) add('Full screen', 'teal', () => void fillScreen())
     if (pwa.updateReady) add('Update', 'red', () => void applyUpdate())
     label(this, view.right - 14, view.top + 12, BRAND.notice, { align: 1, ...(this.night ? { ramp: 'pink', step: 4 } : { ramp: 'ink', step: 1 }) })
   }

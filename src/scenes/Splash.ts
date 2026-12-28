@@ -1,6 +1,7 @@
 import Phaser from 'phaser'
 import { loadShop } from '../game/assets'
 import { session } from '../game/session'
+import { canFillScreen, detectTablet, fillScreen } from '../platform/device'
 import { CupView } from '../render/cupView'
 import { shade, tint } from '../render/palette'
 import { hash, Pixels } from '../render/pixels'
@@ -104,6 +105,8 @@ export class Splash extends Phaser.Scene {
     this.time.addEvent({ delay: 550, loop: true, callback: () => this.hint.setVisible(!this.hint.visible || this.opened) })
     this.input.once('pointerup', () => {
       this.opened = true
+      // Android's browser bars take a fifth of the height, so the first tap hides them.
+      if (detectTablet(navigator) === 'android' && canFillScreen()) void fillScreen()
       this.scene.start(session.welcomed ? 'Title' : 'Welcome')
     })
   }

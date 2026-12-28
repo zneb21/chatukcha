@@ -1,4 +1,5 @@
 import Phaser from 'phaser'
+import { fingerAt } from '../scenes/stage'
 import { hum, play, playNote } from '../audio/audio'
 import { PULLS, type Step } from '../core/bench'
 import { isTea, type Base, type Flavour, type Technique } from '../core/drinks'
@@ -334,7 +335,8 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
   /** Where the finger is on this sheet, or null when nothing touches the screen. */
   private finger() {
     const p = this.kitchen.scene.input.activePointer
-    return p.isDown ? { x: p.worldX - this.offset(), y: p.worldY } : null
+    const { x, y } = fingerAt(this.kitchen.scene, p)
+    return p.isDown ? { x: x - this.offset(), y } : null
   }
 
   private dots(total: number, done: () => readonly number[]) {

@@ -15,6 +15,9 @@ export interface View {
   cx: number
 }
 
+/** Where a finger is, in sheet coordinates. Phaser keeps one `worldX` for all scenes, so whichever scene looked last decides what it says. */
+export const fingerAt = (scene: Phaser.Scene, { x, y }: Phaser.Input.Pointer) => ({ x: x + scene.cameras.main.scrollX, y: y + scene.cameras.main.scrollY })
+
 /** A scene that works in sheet coordinates on every screen size. */
 export class StageScene extends Phaser.Scene {
   view!: View

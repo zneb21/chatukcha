@@ -1,4 +1,5 @@
 import Phaser from 'phaser'
+import { fingerAt } from '../scenes/stage'
 import type { Bench, Step } from '../core/bench'
 import type { Base, Bottom, Drink, Flavour, Foam, Liquid, Size, Swirl, Tea, Technique, Top } from '../core/drinks'
 import type { Mix } from '../core/scoring'
@@ -164,7 +165,10 @@ export function carry(kitchen: Kitchen, target: Phaser.GameObjects.Image, body: 
     const parent = body.parentContainer
     const home = { x: body.x, y: body.y }
     const depth = parent.getIndex(body)
-    const finger = () => ({ x: pointer.worldX - parent.getWorldTransformMatrix().tx, y: pointer.worldY })
+    const finger = () => {
+      const { x, y } = fingerAt(scene, pointer)
+      return { x: x - parent.getWorldTransformMatrix().tx, y }
+    }
     const from = finger()
     let held: Thing | null = null
     let rested = 0

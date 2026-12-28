@@ -11,7 +11,7 @@ import { Button } from '../ui/button'
 import { band, heading, label, pesos } from '../ui/kit'
 import { bandTexture, knobTexture, nicheTexture, panel, switchTexture, trackTexture } from '../ui/skin'
 import { recipeLines } from '../ui/slip'
-import { StageScene } from './stage'
+import { fingerAt, StageScene } from './stage'
 import { drinkPicture } from './Supplier'
 
 /** A sheet of paper over the screen it was opened from. */
@@ -126,7 +126,7 @@ export class Settings extends Overlay {
     draw()
     const zone = this.add.zone(left - 16, y - 4, 336, 30).setOrigin(0).setInteractive()
     const set = (p: Phaser.Input.Pointer) => {
-      const value = Phaser.Math.Clamp(Math.round((p.worldX - left - 10) / 31), 0, 10) / 10
+      const value = Phaser.Math.Clamp(Math.round((fingerAt(this, p).x - left - 10) / 31), 0, 10) / 10
       if (value === settings[key]) return
       settings[key] = value
       draw()

@@ -1,4 +1,5 @@
 import Phaser from 'phaser'
+import { fingerAt } from '../scenes/stage'
 import { hum, play, playNote } from '../audio/audio'
 import { IDEAL_STEEP, SCOOPS, WATER_LINE, type Step } from '../core/bench'
 import type { Tea } from '../core/drinks'
@@ -104,7 +105,9 @@ export class BrewStation extends Phaser.GameObjects.Container implements Station
     fx.spray(jar.x + this.offset(), jar.y - 60, TEA_TONES[tea].plain.ramp, 1, 6, { spread: 24, up: 50, size: 1 })
     let dragging = true
     const follow = (p: Phaser.Input.Pointer) => {
-      if (dragging && p.id === pointer.id && p.getDistance() > 6) scoop.setPosition(Math.round(p.worldX - this.offset()), Math.round(p.worldY - 8))
+      if (!dragging || p.id !== pointer.id || p.getDistance() <= 6) return
+      const { x, y } = fingerAt(scene, p)
+      scoop.setPosition(Math.round(x - this.offset()), Math.round(y - 8))
     }
     const drop = (p: Phaser.Input.Pointer) => {
       if (p.id !== pointer.id) return

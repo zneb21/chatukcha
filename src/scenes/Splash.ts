@@ -35,6 +35,7 @@ export class Splash extends StageScene {
   private open: Phaser.GameObjects.Container | null = null
   private wobble = 0
   private due = 0
+  private last = 0
   private shown = 0
   private target = 0
   private failed = false
@@ -70,6 +71,7 @@ export class Splash extends StageScene {
     this.open = null
     this.shown = 0
     this.wobble = 0
+    this.last = performance.now()
     this.rays = this.add.graphics()
     this.bits = BITS.map(([kind, x, y]) => this.add.image(view.cx + x, view.top + y * view.height, bitTexture(this, kind)))
     // The table: a pale top with the shop's orange edge.
@@ -135,7 +137,11 @@ export class Splash extends StageScene {
     }
   }
 
-  update(time: number, delta: number) {
+  update(time: number) {
+    // Real time: Phaser shortens its own on slow devices, and they are the ones that have waited longest.
+    const now = performance.now()
+    const delta = Math.min(400, now - this.last)
+    this.last = now
     this.scenery(time)
     if (this.opened) return
     this.wobble = Math.max(0, this.wobble - delta / 700)

@@ -1,4 +1,5 @@
 import Phaser from 'phaser'
+import { fingerAt } from '../scenes/stage'
 import { hum, play, playNote } from '../audio/audio'
 import type { Step } from '../core/bench'
 import type { Bottom, Foam, Liquid, Size, Swirl, Top } from '../core/drinks'
@@ -52,6 +53,7 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
   private dirty = false
   private wasHot = false
   private busy = false
+  private quiet: Phaser.Time.TimerEvent | null = null
 
   constructor(private kitchen: Kitchen) {
     const { scene, stock } = kitchen
@@ -186,6 +188,8 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
 
   private say(text: string) {
     this.tubNote.setText(text)
+    this.quiet?.remove()
+    this.quiet = this.scene.time.delayedCall(2200, () => this.tubNote.setText(''))
   }
 
   private showPage(page: number) {
@@ -316,7 +320,8 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
   private useTool(seconds: number) {
     const { bench, fx, scene } = this.kitchen
     const p = scene.input.activePointer
-    const at = { x: p.worldX - this.offset(), y: p.worldY }
+    const { x, y } = fingerAt(this.kitchen.scene, p)
+    const at = { x: x - this.offset(), y }
     const near = p.isDown && Math.abs(at.x - CUP.x) < 62 && at.y > this.rim - 60 && at.y < CUP.y + 16
     if (this.tool?.kind === 'swirl') {
       const { swirl, image } = this.tool

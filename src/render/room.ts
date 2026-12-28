@@ -1,6 +1,7 @@
 import Phaser from 'phaser'
 import { DECOR_ORDER } from '../content/decor'
 import { tint } from './palette'
+import { Street } from './street'
 
 export type Time = 'morning' | 'noon' | 'evening' | 'rain'
 const FRONT = new Set(['till', 'cups'])
@@ -13,6 +14,7 @@ export class Room extends Phaser.GameObjects.Container {
   private back: Phaser.GameObjects.Container
   private front: Phaser.GameObjects.Container
   private air: Phaser.GameObjects.Graphics
+  private street!: Street
   private crowns: { image: Phaser.GameObjects.Image; phase: number }[] = []
   private motes = Array.from({ length: 16 }, (_, i) => ({ x: 120 + ((i * 97) % 420), y: 110 + ((i * 53) % 210), s: 0.4 + ((i * 7) % 5) / 6 }))
   private clock = 0
@@ -39,6 +41,8 @@ export class Room extends Phaser.GameObjects.Container {
     if (!front) {
       this.crowns = []
       box.add(scene.add.image(0, 0, `room-${this.time}`).setOrigin(0))
+      this.street = new Street(scene, this.time)
+      box.add(this.street)
     } else box.add(scene.add.image(0, 0, atlas, 'counter').setOrigin(0))
     for (const slot of DECOR_ORDER) {
       const style = this.placed[slot]
@@ -88,6 +92,7 @@ export class Room extends Phaser.GameObjects.Container {
   update(delta: number) {
     this.clock += delta / 1000
     for (const { image } of this.crowns) image.x = Math.sin(this.clock * 0.9) > 0.35 ? 1 : 0
+    this.street.tick(delta / 1000)
     const g = this.air.clear()
     if (this.time === 'rain') return
     const color = this.time === 'evening' ? tint('mango', 4) : tint('wall', 5)

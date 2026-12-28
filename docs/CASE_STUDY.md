@@ -16,7 +16,9 @@ Three things pull against each other in a project like this.
 
 The game picks the largest whole-number zoom that fits, then decides how much of the room to show. All pictures are painted on one 704 by 448 sheet, anchored to the bottom, with extra ceiling and wall that only some screens see. The iPad gets 590 by 410 art pixels, the Honor Pad 667 by 400.
 
-The cost is that nothing important may sit near an edge. The gain is that no pixel is ever the wrong size, and a browser test checks it.
+The cost is that nothing important may sit near an edge. The gain is that no pixel is the wrong size on either tablet, and a browser test checks it.
+
+Phones came later and needed an exception. On a phone in a browser tab, the next whole number down would shrink the game by a third. There the zoom may be a fraction, because the pixels are too small to look uneven. Wide screens show a wall of round holes beside the shop, taken from its orange columns.
 
 ### Keep the rules away from the screen
 
@@ -53,7 +55,7 @@ Every object is a small 3D model that a Python script builds in Blender, and one
 ## Where it stands
 
 - 39 drinks, 40 story days, then an open-ended shop with weekly goals.
-- 65 unit tests, and 7 browser tests run at two tablet sizes in two engines.
+- 70 unit tests, and 8 browser tests run at two tablet sizes and one phone size in two engines.
 - About 8 MB, playable offline after the first visit.
 - Median frame work of about 4 ms on a desktop processor slowed to a quarter.
 

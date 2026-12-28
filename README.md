@@ -12,7 +12,7 @@
 <p align="center">
   <strong><a href="https://zneb21.github.io/chatukcha/">Play it in your browser</a></strong>
   <br>
-  Made for tablets. Works offline. No account, no ads.
+  Made for tablets, and plays on phones and computers too. Works offline. No account, no ads.
 </p>
 
 <h2><img src="docs/media/sign-play.png" height="44" alt="How it plays"></h2>
@@ -38,7 +38,7 @@ There are 39 drinks, 40 days, a festival at the end, and an empty room that slow
 
 <h2><img src="docs/media/sign-inside.png" height="44" alt="Under the counter"></h2>
 
-**Every pixel stays a pixel.** Tablets have odd screen sizes, and stretching pixel art to fit them makes some pixels fatter than others. This game does the opposite. It picks a whole-number zoom for the screen, then shows a little more or less of the room. An iPad sees more ceiling, a wide Android tablet sees more wall, and a test checks that every art pixel covers a whole number of real ones.
+**Every pixel stays a pixel.** Tablets have odd screen sizes, and stretching pixel art to fit them makes some pixels fatter than others. This game does the opposite. It picks a whole-number zoom for the screen, then shows a little more or less of the room. An iPad sees more ceiling, a wide Android tablet sees more wall, and a test checks that every art pixel covers a whole number of real ones on both tablets. Small screens and windows are the exception: when a whole number would leave the game tiny, it uses a finer zoom.
 
 **The rules never touch the graphics.** Recipes, scoring, tips, patience and saves are plain TypeScript that knows nothing about Phaser. That is why a test can play the entire story in a moment, and why the numbers below are real.
 
@@ -75,8 +75,8 @@ Built with [Phaser 4](https://phaser.io), TypeScript, Vite and Capacitor. The lo
 
 | What | How |
 |---|---|
-| 65 unit tests | Scoring, recipes, tips, saves, stories, and 40 simulated days |
-| 7 browser tests, at 2 tablet sizes | A robot welcomes itself in, opens a shop, makes drinks with real gestures, reloads and finds its save. Run in Chromium and in WebKit, the engine behind Safari |
+| 70 unit tests | Scoring, recipes, tips, saves, stories, and 40 simulated days |
+| 8 browser tests, at 2 tablet sizes and 1 phone size | A robot welcomes itself in, opens a shop, makes drinks with real gestures, reloads and finds its save. Run in Chromium and in WebKit, the engine behind Safari |
 | Damaged saves | A test breaks a save on purpose and expects the spare copy to take over |
 | Speed | On a desktop processor slowed to a quarter, half of all frames are ready within 4 ms and 95 in 100 within 8 ms. Smooth play at 60 frames a second allows 16.7 ms |
 | Size | About 8 MB for the whole game, offline copy included |
@@ -85,7 +85,7 @@ Every push runs all of it before the site updates.
 
 <h2><img src="docs/media/sign-install.png" height="44" alt="Put it on a tablet"></h2>
 
-**iPad**
+**iPad or iPhone**
 1. Open [the game](https://zneb21.github.io/chatukcha/) in Safari.
 2. Tap Share, then **Add to Home Screen**. Keep **Open as Web App** on.
 3. Open it from the new icon.

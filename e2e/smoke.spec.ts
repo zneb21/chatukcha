@@ -33,7 +33,17 @@ test('a new owner is welcomed once, opens a shop and serves someone, and the sho
   expect(errors).toEqual([])
 })
 
-test('every art pixel covers a whole number of screen pixels', async ({ page }) => {
+test('the picture fills the height of the screen and none of it is cut off', async ({ page }) => {
+  await openGame(page)
+  await scene(page, 'welcome')
+  const { width, height } = page.viewportSize()!
+  const box = (await page.locator('canvas').boundingBox())!
+  expect(Math.abs(box.height - height)).toBeLessThanOrEqual(3)
+  expect(box.width).toBeLessThanOrEqual(width + 3)
+})
+
+test('every art pixel covers a whole number of screen pixels on a tablet', async ({ page }, { project }) => {
+  test.skip(project.name === 'phone', 'phones use a finer zoom, so the game is not tiny')
   await openGame(page)
   await scene(page, 'welcome')
   const ratio = await page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => (canvas.getBoundingClientRect().width * devicePixelRatio) / canvas.width)

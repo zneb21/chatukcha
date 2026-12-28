@@ -1,6 +1,7 @@
 import { newSave, type Pace, type Save } from '../core/progress'
 import { recall } from '../core/creation'
 import { asShop } from '../platform/backup'
+import { isPhone } from '../platform/device'
 import { load, save as store } from '../platform/storage'
 import { setMusicVolume, volume } from '../audio/audio'
 import type { Order } from '../core/orders'
@@ -52,6 +53,8 @@ class Session {
 
   async start() {
     const [saved, welcomed] = await Promise.all([load<Partial<Settings>>('settings'), load<boolean>('welcomed')])
+    // Phones start with the larger letters. The player's own choice always wins.
+    settings.largeText = isPhone()
     Object.assign(settings, saved)
     this.welcomed = welcomed ?? false
     // A shop that cannot be read is replaced by its spare copy from the start of that day.

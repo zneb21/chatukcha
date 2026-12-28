@@ -773,6 +773,24 @@ CAST = [
 ]
 
 
+CROWD = [
+    dict(skin=4, style="fringe", hair=("cocoa", 1), top=("hoodie", "teal", 3), blush=True),
+    dict(skin=2, build="slim", style="wavy-long", hair=("ink", 1), top=("blouse", "pink", 3), lashes=True, extras=["hoops"]),
+    dict(skin=3, style="short", hair=("ink", 1), top=("tee", "stone", 4), print="stripes", glasses=("square", "ink", 1)),
+    dict(skin=1, build="slim", style="topbun", hair=("ink", 1), top=("cardigan", "mango", 2), shirt=("white", 2), lashes=True),
+    dict(skin=4, build="broad", style="swept", hair=("cocoa", 1), top=("polo", "teal", 2), beard="moustache"),
+    dict(skin=2, hat=("beanie", "mango", 2), style="short", hair=("ink", 1), top=("jacket", "blue", 1), shirt=("wall", 4)),
+    dict(skin=5, build="slim", style="bob", hair=("cocoa", 2), top=("tee", "berry", 2), print="flowers", glasses=("round", "ink", 1), blush=True),
+    dict(skin=3, style="wavy", hair=("cocoa", 0), top=("plaid", "moss", 2), trim=("wall", 4), shirt=("ink", 2)),
+    dict(skin=4, hat=("hijab", "pink", 2), style="none", hair=("cocoa", 1), top=("blouse", "ube", 3), lashes=True),
+    dict(skin=2, build="broad", style="balding", hair=("ink", 1), top=("blouse", "white", 2), glasses=("round", "mango", 1), age=True),
+    dict(skin=3, build="kid", style="ponytail", hair=("cocoa", 1), top=("tee", "lemon", 2), print="sun", blush=True, extras=["backpack"]),
+    dict(skin=3, build="slim", style="curly", hair=("ink", 2), top=("jacket", "mango", 2), shirt=("ube", 2), lashes=True, extras=["headphones-neck"]),
+]
+for i, look in enumerate(CROWD):
+    look["name"] = f"crowd-{i + 1}"
+
+
 def friends():
     """Friends are added only from a private folder until each of them has said yes."""
     file = ROOT / "friends/looks.py"
@@ -787,7 +805,7 @@ def friends():
 if __name__ == "__main__":
     from PIL import Image
 
-    people = CAST + friends()
+    people = CAST + CROWD + friends()
     cols = 8
     rows = math.ceil(len(people) / cols)
     sheet = Image.new("RGBA", (cols * W, rows * H), "#cbb8a4")

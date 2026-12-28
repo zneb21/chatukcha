@@ -104,11 +104,18 @@ def props_job(_):
     return "props, effects", size, pack("effects", {k: c.image() for k, c in effects.effects().items()})
 
 
+def front_job(_):
+    import front
+
+    save("front", front.storefront().image())
+    return "logo", pack("title", {"logo": front.logo().image(), **{f"tuktuk-{k}": front.tuktuk(k).image() for k in (0, 1)}}, 512)
+
+
 def people_job(_):
     import people
 
     done = []
-    for name, cast in (("people", people.CAST), ("friends", people.friends())):
+    for name, cast in (("people", people.CAST + people.CROWD), ("friends", people.friends())):
         if not cast:
             continue
         images, hands = {}, {}
@@ -125,7 +132,7 @@ def people_job(_):
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    jobs = [(room_job, t) for t in ("morning", "noon", "evening", "rain")] + [(bench_job, t) for t in ("morning", "evening")] + [(props_job, 0), (people_job, 0)]
+    jobs = [(room_job, t) for t in ("morning", "noon", "evening", "rain")] + [(bench_job, t) for t in ("morning", "evening")] + [(props_job, 0), (people_job, 0), (front_job, 0)]
     wanted = sys.argv[1:]
     with ProcessPoolExecutor() as pool:
         for f in [pool.submit(fn, arg) for fn, arg in jobs if not wanted or fn.__name__.split("_")[0] in wanted]:

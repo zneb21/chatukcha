@@ -284,6 +284,54 @@ def carton(c, kind):
     c.fill(c.rect(10, 24, 22, 25), "wall", 5)
 
 
+SYRUPS = {
+    "pink": ("pink", 2), "cocoa": ("cocoa", 2), "okinawa": ("wood", 2), "banana": ("lemon", 2), "matcha": ("matcha", 2), "rabbit": ("wall", 4), "hazelnut": ("cocoa", 3), "pistachio": ("moss", 3),
+    "yuzu": ("mango", 3), "blueberry": ("blue", 1), "lychee": ("pink", 3), "peach": ("cha", 3), "strawberry": ("red", 2), "mulberry": ("berry", 1), "sakura": ("pink", 3),
+}
+
+
+def bottle(c, kind):
+    """Syrup bottle with a pump. The label shows a small picture, so nobody has to read it."""
+    ramp, step = SYRUPS[kind]
+    body = c.blob([(3, 46), (3, 24), (8, 17), (18, 17), (23, 24), (23, 46)]) | c.rect(3, 26, 23, 47, 1)
+    cylinder(c, body, ramp, step)
+    c.fill(c.rect(9, 12, 17, 18), "ink", 1)
+    c.fill(c.rect(11, 5, 15, 12), "stone", 3)
+    c.fill(c.stroke([(3, 6), (15, 4)], 3), "ink", 1)
+    label = c.rect(5, 28, 21, 43)
+    c.fill(label, "wall", 5)
+    c.shade(label & (c.xx > 17), -1)
+    x, y = 13, 36
+    if kind in ("cocoa", "hazelnut", "pistachio"):
+        for dx, dy in ((-3, -1), (3, 1), (0, 4)):
+            c.fill(c.oval(x + dx, y + dy - 1, 2.6, 2), ramp, step)
+            c.shade(c.rect(x + dx, y + dy - 1, x + dx, y + dy - 1), -1.5)
+    elif kind == "banana":
+        c.fill(c.stroke([(8, 32), (10, 38), (18, 38)], 4, True, 2), "lemon", 1.4)
+    elif kind == "matcha":
+        for a in (-2.4, -1.5, -0.7):
+            c.leaf(x, 41, a, 8, "moss", 2)
+    elif kind == "rabbit":
+        c.fill(c.oval(x, 38, 4, 3.4) | c.rect(10, 30, 11, 36) | c.rect(15, 30, 16, 36), "stone", 3)
+        c.fill(c.rect(11, 38, 11, 38) | c.rect(15, 38, 15, 38), "ink", 1)
+    elif kind == "okinawa":
+        c.fill(c.poly([(8, 40), (8, 34), (13, 31), (18, 34), (18, 40)]), "wood", 1)
+        c.fill(c.stroke([(8, 34), (13, 37), (18, 34)], 1), "wood", 4)
+    elif kind in ("pink", "sakura"):
+        for q in range(5):
+            a = q * math.tau / 5 - 1.57
+            c.fill(c.oval(x + math.cos(a) * 3, y + math.sin(a) * 3, 2, 2), "pink", 2 if kind == "sakura" else 1)
+        c.fill(c.rect(x, y, x, y), "mango", 3)
+    elif kind in ("yuzu", "peach"):
+        c.fill(c.oval(x, y, 5, 5), ramp, step)
+        c.shade(c.oval(x - 1, y - 1, 2, 2), 1)
+        c.leaf(x, 31, -0.5, 5, "moss", 2)
+    else:
+        for dx, dy in ((-3, 0), (3, 0), (0, 4), (0, -3)):
+            c.fill(c.oval(x + dx, y + dy, 2.4, 2.4), ramp, step)
+            c.shade(c.rect(x + dx - 1, y + dy - 1, x + dx - 1, y + dy - 1), 1.6)
+
+
 # kind: (ramp, step, shape). Shapes say how the contents are drawn.
 TUBS = {
     "pearls": ("cocoa", 0.8, "balls"), "small": ("white", 1.6, "beads"), "jelly": ("cocoa", 2, "cubes"), "grass": ("ink", 1.2, "cubes"), "pudding": ("mango", 3, "cubes"),
@@ -546,6 +594,8 @@ def props():
         add(f"carton-{k}", lambda c, k=k: carton(c, k), 42, 66)
     for k in TUBS:
         add(f"tub-{k}", lambda c, k=k: tub(c, k), 46, 38)
+    for k in SYRUPS:
+        add(f"bottle-{k}", lambda c, k=k: bottle(c, k), 27, 49)
     add("ice", ice, 68, 58)
     add("torch", torch, 46, 64)
     add("sealer", lambda c: sealer(c, False), 106, 118)

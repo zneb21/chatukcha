@@ -3,7 +3,7 @@ import math
 
 import numpy as np
 
-from paint import Canvas, grow, move, shrink, smooth, value_noise
+from paint import INDEX, Canvas, grow, move, shrink, smooth, value_noise
 
 W, H = 704, 448
 BENCH = 240  # back edge of the worktop
@@ -453,8 +453,9 @@ def pitcher(c):
     """Glass serving pitcher; the drink inside is drawn by the game."""
     glass = c.poly([(8, 6), (50, 6), (47, 58), (11, 58)])
     c.fill(glass & ~shrink(glass), "white", 1)
-    c.fill(c.poly([(8, 5), (1, 2), (9, 15)]), "white", 1)
-    c.fill(c.stroke([(13, 12), (15, 50)], 2), "white", 3)
+    c.fill(c.poly([(8, 5), (1, 2), (9, 15)]), "white", 2)
+    c.fill(glass & (c.yy < 8), "white", 3)
+    c.fill(c.stroke([(11, 12), (13, 52)], 2), "white", 3)
     grip = c.stroke([(49, 14), (63, 16), (61, 42), (47, 46)], 4, True)
     c.fill(grip, "white", 1)
     c.round_off(grip, 1.6, 1, 1)
@@ -561,13 +562,21 @@ def tilted(canvas, degrees, pivot):
 
 
 def outlined(fn, w, h, seed=1):
-    """Draws a prop with a one-pixel dark contour. Returns the canvas; the prop sits one pixel in from the edge."""
+    """Draws a prop with a contour in the darkest shade of whatever it borders, lighter where the light comes from."""
     c = Canvas(w + 2, h + 2, seed)
     inner = Canvas(w, h, seed)
     fn(inner)
     c.ramp[1:-1, 1:-1], c.step[1:-1, 1:-1] = inner.ramp, inner.step
     on = c.ramp >= 0
-    c.fill(grow(on) & ~on, "ink", 1)
+    edge = grow(on) & ~on
+    ramp, step = c.ramp.copy(), c.step.copy()
+    for dy, dx, tone in ((1, 1, 0.9), (1, 0, 0.9), (0, 1, 0.9), (-1, 1, 0), (1, -1, 0), (-1, -1, 0), (0, -1, 0), (-1, 0, 0)):
+        near = edge & np.roll(on, (-dy, -dx), (0, 1))
+        c.ramp[near] = np.roll(ramp, (-dy, -dx), (0, 1))[near]
+        c.step[near] = np.minimum(tone, np.roll(step, (-dy, -dx), (0, 1))[near])
+    # Glass has no dark shade of its own, so it borrows one. Otherwise it fades into the pale bench.
+    clear = edge & (c.ramp == INDEX["white"])
+    c.fill(clear, "stone", 1)
     return c
 
 

@@ -37,7 +37,7 @@ RAMPS = {
 # name: ramp, step in full sun, texture
 LOOKS = {
     "spot": ("sun", 8.0, "glow"), "stonefloor": ("slate", 5.0, "slabs"), "greystone": ("slate", 3.0, "concrete"), "ceiling": ("wall", 6.0, "stucco"), "ceiling2": ("wall", 5.2, "stucco"), "wallwarm": ("wall", 5.4, "stucco"), "led": ("sun", 8.0, "glow"), "underglow": ("sun", 7.0, "glow"),
-    "nichelight": ("sun", 6.2, "glow"), "orange": ("orange", 5.0, None), "hole": ("orange", 1.9, None), "slab": ("wood", 6.5, "grain"), "barstone": ("wall", 6.4, "terrazzo"), "leather": ("leather", 6.0, None), "moss": ("grass", 3.2, None),
+    "nichelight": ("sun", 6.2, "glow"), "orange": ("orange", 5.0, None), "hole": ("orange", 1.9, None), "slab": ("wood", 6.5, "grain"), "benchtop": ("wall", 6.2, None), "barstone": ("wall", 6.4, "terrazzo"), "leather": ("leather", 6.0, None), "moss": ("grass", 3.2, None),
     "mossball": ("grass", 3.6, None), "bigleaf": ("grass", 4.8, None), "stoolgreen": ("grass", 3.4, None), "sage": ("leather", 5.2, None), "cushiongrey": ("slate", 4.6, None), "marble": ("pink", 6.0, "veins"),
     "floor": ("wood", 6.3, "planks"), "top": ("wood", 6.6, "grain"), "wood": ("wood", 6.0, "grain"), "slat": ("wood", 6.4, "slats"), "darkwood": ("dark", 6.2, "grain"),
     "bent": ("dark", 5.2, None), "pale": ("wood", 7.3, "grain"), "wall": ("wall", 6.2, "plaster"), "panel": ("teal", 4.4, "boards"), "teal": ("teal", 6.0, None), "tealdeep": ("teal", 4.2, None),
@@ -248,7 +248,7 @@ def paint(d, time="morning", swap=None, lamps=(), seed=0, edge=True, post=None):
         halo = np.select([near < 4 * reach, near < 9 * reach, near < 16 * reach], [2.0, 1.2, 0.5], 0) * plaster
         ramp[halo > 0] = keys.index("sun")
     # Pale surfaces hold a lot of bounced light, so their shade stays warm. The ceiling never sees the sun.
-    pale = np.isin(who, np.nonzero(np.isin(names, ["wall", "wallwarm", "leather", "cream", "white", "barstone", "sage", "marble"]))[0] + 1)
+    pale = np.isin(who, np.nonzero(np.isin(names, ["wall", "wallwarm", "leather", "cream", "white", "barstone", "benchtop", "sage", "marble"]))[0] + 1)
     lit = np.where(pale, np.maximum(lit, -1.3), lit)
     lit = np.where(np.isin(who, np.nonzero(np.isin(names, ["ceiling", "ceiling2"]))[0] + 1), 0.0 if time != "evening" else -0.7, lit)
     # Sunlight falls in clear steps. Shade is not only darker: the ramps turn towards purple as they go down.

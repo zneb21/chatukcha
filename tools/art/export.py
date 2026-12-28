@@ -17,6 +17,7 @@ from pixels import RAMPS
 RENDERS = ROOT / "notes/3d"
 OUT = ROOT / "public/assets"
 SHADOW = (46, 31, 47, 84)
+GLASS = (232, 244, 248, 84)
 KNOWN = {r << 16 | g << 8 | b for r, g, b in ALL} | {int(r) << 16 | int(g) << 8 | int(b) for ramp in RAMPS.values() for r, g, b in ramp}
 
 
@@ -26,7 +27,7 @@ def check(name, im):
     codes = set(np.unique(solid[:, 0] << 16 | solid[:, 1] << 8 | solid[:, 2]).tolist())
     assert codes <= KNOWN, f"{name}: colours off the palette"
     soft = a[(a[..., 3] > 0) & (a[..., 3] < 255)]
-    assert len(soft) == 0 or (soft == SHADOW).all(), f"{name}: half-transparent pixels"
+    assert len(soft) == 0 or ((soft == SHADOW).all(1) | (soft == GLASS).all(1)).all(), f"{name}: half-transparent pixels"
 
 
 def slim(im):
@@ -92,17 +93,31 @@ def room_job(time):
 
 
 def bench_job(time):
-    import props
+    import bench
 
-    save(f"bench-{time}", props.bench(time).image())
+    save(f"bench-{time}", bench.picture(RENDERS, time))
     return f"bench-{time}", (704, 448)
+
+
+def tinted(im):
+    """Fills the body of a clear pitcher with a breath of blue. The game does this itself while a pitcher stands."""
+    from scipy.ndimage import label
+
+    a = np.array(im)
+    holes, _ = label(a[..., 3] == 0)
+    sizes = np.bincount(holes.ravel())
+    sizes[[0, holes[0, 0]]] = 0
+    a[holes == sizes.argmax()] = GLASS
+    return Image.fromarray(a)
 
 
 def props_job(_):
     import effects
     import props
 
-    size = pack("props", {k: c.image() for k, c in props.props().items()})
+    images = {k: c.image() for k, c in props.props().items()}
+    images |= {k: tinted(im) for k, im in images.items() if k.startswith("pitcher-")}
+    size = pack("props", images)
     return "props, effects", size, pack("effects", {k: c.image() for k, c in effects.effects().items()})
 
 

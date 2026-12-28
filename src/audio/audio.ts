@@ -3,7 +3,7 @@ import type Phaser from 'phaser'
 let game: Phaser.Game | null = null
 let music: { key: string; source: AudioBufferSourceNode; gain: GainNode } | null = null
 
-export const volume = { music: 0.5, effects: 0.8 }
+export const volume = { music: 0.5, effects: 0.8, voices: 0.7 }
 
 /** Music files carry this much overlap at both ends, so they can loop without a gap. */
 const OVERLAP = 0.1
@@ -31,6 +31,25 @@ export function play(key: string, options: { pitch?: number | undefined; volume?
   if (!game || volume.effects === 0 || !game.cache.audio.exists(key)) return
   const rate = options.pitch ?? 0.95 + Math.random() * 0.1
   game.sound.play(key, { volume: volume.effects * (options.volume ?? 1), rate })
+}
+
+/** One syllable of a customer's voice. */
+export function speak(step: number) {
+  const { effects } = volume
+  volume.effects = volume.voices
+  playNote('voice', step, 0.6)
+  volume.effects = effects
+}
+
+/** Starts a sound that lasts, such as pouring. Call `stop` when the hand lets go. */
+export function hum(key: string, level = 1): { rate(value: number): void; stop(): void } {
+  if (!game || volume.effects === 0 || !game.cache.audio.exists(key)) return { rate: () => {}, stop: () => {} }
+  const sound = game.sound.add(key) as Phaser.Sound.WebAudioSound
+  sound.play({ loop: true, volume: volume.effects * level })
+  return {
+    rate: (value: number) => void sound.setRate(value),
+    stop: () => sound.destroy(),
+  }
 }
 
 /** The music's five-note scale, as distances from its home note. */

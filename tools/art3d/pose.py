@@ -1,10 +1,11 @@
-"""How customers carry themselves. Looks marked `easy` have the relaxed sculpt. Used by the sculptor (folk.py) and by the painter (figure.py), so faces land on heads."""
+"""How customers carry themselves. Used by the sculptor (folk.py) and by the painter (figure.py), so faces land on heads."""
 import math
 
 import numpy as np
 
 HEAD = 115
 SEATED = 0.44
+NOD = 11
 
 
 def move(x=0, y=0, z=0):
@@ -34,11 +35,11 @@ def counter(yaw):
     return lean, turn, head
 
 
-def seat(facing):
-    """On a chair: back a little rounded, face up so that hair does not hide it."""
+def seat(facing, nod=0):
+    """On a chair: back a little rounded, face up so that hair does not hide it. `nod` tips the head down."""
     way = {"r": 52, "l": -52, "b": 142}[facing]
     lean = spin("x", 7)
     neck = np.array(put(lean, (0, 3, 78))) - np.array((0, 3, 78))
     look = -way * 0.35 if facing != "b" else -20
-    head = spin("z", way) @ move(*neck) @ spin("z", look, (0, 2, 0)) @ spin("x", -15, (0, 2, HEAD - 20))
+    head = spin("z", way) @ move(*neck) @ spin("z", look, (0, 2, 0)) @ spin("x", nod - 15, (0, 2, HEAD - 20))
     return lean, spin("z", way), head

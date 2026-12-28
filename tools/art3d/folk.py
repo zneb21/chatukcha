@@ -18,12 +18,9 @@ from kit import arc, ball, capture, disc, lathe, mesh, reset, tube
 SUNS = {"morning": (0.6, 0.55, -0.62)}
 RX, RY, RZ = 33, 31, 36
 HEAD = 115
-BUST = (-88, -2, 176, 216)
 PITCH = math.radians(9)
-SMALL = 0.37
 # Resting arms lie on the counter, in front of its edge, so their pictures reach further down.
 LEANING = (-88, -26, 176, 240)
-relaxed = False
 fitted = False
 RAMPS = {"ink": ("black", 2.6), "stone": ("steel", 3), "moss": ("grass", 1.8), "mango": ("orange", 3), "cha": ("tea", 2.8), "pink": ("pink", 3), "berry": ("berry", 2), "ube": ("grape", 2.4), "cocoa": ("brown", 2), "blue": ("blue", 2), "navy": ("navy", 2), "red": ("red", 2.4), 
          "lemon": ("lemon", 3), "wall": ("wall", 2.6), "white": ("white", 4.6), "teal": ("teal", 2.6), "wood": ("wood", 1.8)}
@@ -190,7 +187,7 @@ MODERN = ("tousled", "curtains", "crop", "capfringe")
 
 def modern_hair(look, m, st, b, j):
     """Cuts built from broad locks, each with its own outline."""
-    short = m.replace("strand", "stubble")
+    short = hair_mat(look).replace("strand", "stubble")
     near = -1 if yaw_of(look) > 0 else 1
     if st not in ("curtains", "tousled"):
         # Tapered sides and back.
@@ -269,14 +266,13 @@ def hair(look, rnd):
     st, m, hat = look["style"], hair_mat(look), look.get("hat", ("",))[0]
     if st == "none" or hat == "hijab":
         return
-    if look.get("easy"):
-        # Flat blocks of colour per lock, without fine strands.
-        m = m.replace("strand", "")
+    # Flat blocks of colour per lock, without fine strands.
+    m = m.replace("strand", "")
     b = lambda: rnd.choice([-0.55, -0.2, 0.1, 0.45])
     j = lambda a: rnd.uniform(-a, a)
     if st != "balding":
         # Close-lying base, set back so the forehead stays free.
-        ob = ball(m if st != "buzz" else m.replace("strand", "stubble"), 0, 5.5, HEAD + (4 if st != "buzz" else 3), 1, bias=-0.8 if st != "buzz" else 0)
+        ob = ball(m if st != "buzz" else hair_mat(look).replace("strand", "stubble"), 0, 5.5, HEAD + (4 if st != "buzz" else 3), 1, bias=-0.8 if st != "buzz" else 0)
         ob.data.transform(__import__("mathutils").Matrix.Diagonal((1, 1, 1, 1)))
         for q in ob.data.vertices:
             q.co = ((q.co.x) * RX * 1.035, 5.5 + (q.co.y - 5.5) * RY * 1.02, HEAD + 4 + (q.co.z - HEAD - (4 if st != "buzz" else 3)) * RZ * 1.0)
@@ -310,7 +306,10 @@ def hair(look, rnd):
     if long_:
         for i in range(26):
             p = 74 + i * 212 / 25
-            lock(m, fall(p * 0.9 + 18, 20, p, 92 + j(4), 0.07, long_ + j(7), 0.22 if st != "long" else 0.1, 2.6 if st == "wavy-long" else 0), 11 if look.get("easy") else 8.4, b(), 0.55, 0.25 if st == "bob" or look.get("easy") else 0)
+            # Hair behind the neck belongs to the body's layer, or it would hang in front of the chin.
+            if st in ("long", "wavy-long") and look.get("shot", "all") != "all" and (118 < p < 242) != (look["shot"] == "behind"):
+                continue
+            lock(m, fall(p * 0.9 + 18, 20, p, 92 + j(4), 0.07, long_ + j(7), 0.22 if st != "long" else 0.1, 2.6 if st == "wavy-long" else 0), 11, b(), 0.55, 0.25)
     else:
         low = {"fringe": 100, "mop": 108, "wavy": 112, "slick": 98, "neat": 98}.get(st, 102)
         for i in range(24):
@@ -348,6 +347,8 @@ def hair(look, rnd):
             for i in range(6):
                 lock(m, fall(-40 + i * 16, 18, -52 + i * 21, 64 + j(4), 0.1), 6.6, b())
         return
+    if look.get("shot") == "behind":
+        return
     # Then what falls over the forehead: (start angle, end angle, how low, width).
     part = {"long": -20, "wavy-long": 22, "bob": 14, "neat": -26, "swept": -34, "short": 6, "mop": 0, "wavy": 12, "fringe": 0}[st]
     rows = {"long": 9, "wavy-long": 9, "bob": 9, "neat": 11, "swept": 11, "short": 11, "mop": 13, "wavy": 11, "fringe": 12}[st]
@@ -371,15 +372,12 @@ def hair(look, rnd):
             elif st == "wavy":
                 lock(m, fall(part + (p - part) * 0.2, 6, part + (p - part) * 1.12 + j(5), 58 + abs(p - part) * 0.34 + j(5), 0.2 + layer * 0.06), 7.4, b())
             else:
-                if look.get("easy"):
-                    # Uneven tips that lean a little to one side.
-                    lock(m, fall(p * 0.3 - 8, 4, p + 7, 64 + abs(p) * 0.2 + (i * 5 % 4) * 3.4, 0.1 + layer * 0.05), 7.6, (0.7, -0.5, 0.2)[(i + layer) % 3], 0.6)
-                else:
-                    lock(m, fall(p * 0.3, 4, p, 69 + abs(p) * 0.18, 0.1 + layer * 0.03), 6.8, b(), 0.5, 0.45)
+                # Uneven tips that lean a little to one side.
+                lock(m, fall(p * 0.3 - 8, 4, p + 7, 64 + abs(p) * 0.2 + (i * 5 % 4) * 3.4, 0.1 + layer * 0.05), 7.6, (0.7, -0.5, 0.2)[(i + layer) % 3], 0.6)
     if st in ("long", "wavy-long", "bob"):
         for s in (-1, 1):
             for i in range(4):
-                lock(m, fall(part, 14, s * (70 + i * 8), 84, 0.1, long_ * 0.92 + j(6), 0.16, 2.2 if st == "wavy-long" else 0), (9.6 if look.get("easy") else 6.4) - i * 0.4, b(), 0.55, 0.25 if st == "bob" or look.get("easy") else 0)
+                lock(m, fall(part, 14, s * (70 + i * 8), 84, 0.1, long_ * 0.92 + j(6), 0.16, 2.2 if st == "wavy-long" else 0), 9.6 - i * 0.4, b(), 0.55, 0.25)
 
 
 # Hats, glasses, jewellery -------------------------------------------------------------------------------------
@@ -397,8 +395,9 @@ def hat(look):
             rows.append((HEAD + 1 + 43 * math.cos(t), max(1.5, 41 * math.sin(t) ** 0.9), max(1.5, 39 * math.sin(t) ** 0.9), 6))
         loft(m, rows[:10], -50, 230, 2.5)
         loft(m, rows[9:])
-        ring = [scalp(p, t, 1.12) for p, t in ((0, 38), (28, 44), (48, 62), (56, 86), (46, 112), (24, 132), (0, 140), (-24, 132), (-46, 112), (-56, 86), (-48, 62), (-28, 44))]
-        tube(m, ring, 5.4, True)
+        ring = [scalp(p, t, 1.12) for p, t in ((0, 53), (26, 56), (47, 68), (57, 88), (48, 112), (25, 130), (0, 137), (-25, 130), (-48, 112), (-57, 88), (-47, 68), (-26, 56))]
+        tube(mat((ramp, step), "cloth", 0.5), ring, 3.2, True)
+        sheet(m, [[scalp(p, 10 + (45 + abs(p) / 4) * t / 9, 1.13) for t in range(10)] for p in range(-60, 61, 10)], 2.4)
         loft(m, [(HEAD + 6, 38, 36, 5), (HEAD + 20, 36, 34, 5), (HEAD + 32, 28, 27, 5), (HEAD + 40, 14, 14, 5), (HEAD + 42, 2, 2, 5)])
         for i, (z, r) in enumerate(((HEAD - 34, 27), (HEAD - 42, 33), (HEAD - 51, 37))):
             tube(m, [(r * math.cos(a), 1 + r * 0.72 * math.sin(a), z + 4 * math.sin(a * 2 + i)) for a in [q * math.tau / 24 for q in range(24)]], 6.4, True)
@@ -486,7 +485,7 @@ def head_extras(look):
                 tube(mat(("mango", 4)), arc(ear[0] + s, ear[1] - 3, ear[2] - 4, 4.6, 5.4, 0, 360, 16), 1.0, True)
             elif x == "earphones":
                 ball(mat(("white", 3)), ear[0] - s, ear[1] - 5, ear[2] + 6, 2.4)
-                tube(mat(("white", 2)), [(ear[0] - s, -3, ear[2] + 4), (s * 31, -10, HEAD - 38), (s * 11, -24, HEAD - 54), (0, -26, HEAD - 63 if look.get("easy") else HEAD - 84)], 0.7)
+                tube(mat(("white", 2)), [(ear[0] - s, -3, ear[2] + 4), (s * 31, -10, HEAD - 38), (s * 11, -24, HEAD - 54), (0, -26, HEAD - 63)], 0.7)
             elif x == "headset":
                 lathe(mat(("pink", 2)), s * 36, 3, HEAD - 12, [(2, 0), (6, 3), (7, 8), (6, 14), (2, 17)])
         if x == "headset":
@@ -506,15 +505,13 @@ def head_extras(look):
 # Clothes ------------------------------------------------------------------------------------------------------
 def torso_rows(w, grow=0.0):
     g = grow
-    if relaxed:
-        if fitted:
-            # Narrow sloping shoulders, a waist, then hips.
-            shape = [(-6, 0.9, 20), (10, 0.82, 19), (24, 0.72, 18), (34, 0.74, 18.6), (46, 0.85, 20.5), (57, 0.9, 20.5), (66, 0.84, 17.5), (72, 0.68, 14), (77, 0.42, 11), (80, 0.29, 10)]
-            return [(z, w * k + g, d + g, 3) for z, k, d in shape]
+    if fitted:
+        # Narrow sloping shoulders, a waist, then hips.
+        shape = [(-6, 0.9, 20), (10, 0.82, 19), (24, 0.72, 18), (34, 0.74, 18.6), (46, 0.85, 20.5), (57, 0.9, 20.5), (66, 0.84, 17.5), (72, 0.68, 14), (77, 0.42, 11), (80, 0.29, 10)]
+    else:
         # Broad, rounded shoulders over a narrower waist.
         shape = [(-6, 0.84, 20), (10, 0.82, 20), (28, 0.85, 21), (44, 0.95, 22.5), (56, 1.0, 22), (66, 0.96, 19), (72, 0.8, 15.5), (77, 0.46, 12), (80, 0.29, 10)]
-        return [(z, w * k + g, d + g, 3) for z, k, d in shape]
-    return [(-6, w * 0.92 + g, 21 + g, 3), (18, w * 0.93 + g, 21 + g, 3), (40, w * 0.98 + g, 22 + g, 3), (58, w + g, 22 + g, 3), (68, w * 0.92 + g, 19 + g, 3), (74, w * 0.66 + g, 14 + g, 3), (78, w * 0.4 + g, 11 + g, 3), (80, 9 + g, 9 + g, 3)]
+    return [(z, w * k + g, d + g, 3) for z, k, d in shape]
 
 
 def front(w, x, z, off=1.0):
@@ -566,7 +563,7 @@ def body(look):
         shirt = mat(look.get("shirt", ("white", 2)), "cloth")
         loft(shirt, torso_rows(w, -1.5))
         gap = {"cardigan": 17, "blazer": 15, "overshirt": 24}.get(kind, 13)
-        loft(m, torso_rows(w, 0.4)[: 8 if relaxed else 7], 270 + gap, 630 - gap, 2.4)
+        loft(m, torso_rows(w, 0.4)[:8], 270 + gap, 630 - gap, 2.4)
         if "tie" in look:
             t = mat(look["tie"], "", 0.8)
             patch(t, w, [(-3, 72), (3, 72), (5, 34), (0, 24), (-5, 34)], 1)
@@ -598,13 +595,10 @@ def body(look):
     loft(m, torso_rows(w))
     if kind in ("polo", "blouse", "silk", "plaid"):
         patch(skin, w, [(-6, 80), (6, 80), (0, 66)], 1)
-        if relaxed:
-            # One collar that stands round the neck and folds open at the front.
-            loft(lighter, [(71, 21, 16, 2), (77, 16, 13.5, 2), (83, 12.6, 12, 3)], 270 + 24, 630 - 24, 2.6)
-            for s in (-1, 1):
-                patch(lighter, w, [(s * 7, 80), (s * 15, 75), (s * 18, 65), (s * 9, 60), (s * 3, 67)], 3.4)
-        for s in () if relaxed else (-1, 1):
-            patch(trim, w, [(s * 4, 83), (s * 15, 78), (s * 17, 68), (s * 7, 63), (s * 2, 68)], 2.6)
+        # One collar that stands round the neck and folds open at the front.
+        loft(lighter, [(71, 21, 16, 2), (77, 16, 13.5, 2), (83, 12.6, 12, 3)], 270 + 24, 630 - 24, 2.6)
+        for s in (-1, 1):
+            patch(lighter, w, [(s * 7, 80), (s * 15, 75), (s * 18, 65), (s * 9, 60), (s * 3, 67)], 3.4)
         tube(mat((ramp, step), "", -1.0), [front(w, 0, 64 - i * 8, 0.6) for i in range(8)], 0.7)
         for z in (60, 53) if kind == "polo" else (58, 45, 32, 19):
             ball(mat(("wall", 5)), *front(w, 2.6, z, 1.2), 1.5)
@@ -688,7 +682,7 @@ def body_extras(look):
         elif x == "backpack":
             loft(mat(("teal", 2), "cloth"), [(-6, w + 4, 16, 24), (50, w + 3, 16, 24), (74, w - 4, 12, 24), (82, w - 16, 6, 24)])
             for s in (-1, 1):
-                tube(mat(("teal", 3)), [front(w, s * (w * 0.55), 72, 1), front(w, s * w * 0.62, 50, 2), front(w, s * w * 0.7, 20, 2)], 2.6)
+                tube(mat(("teal", 3)), [(s * w * 0.5, 4, 81)] + [front(w, s * w * (0.52 + i * 0.03), 74 - i * 10, 2) for i in range(6)] + [(s * w * 0.86, -6, 14), (s * w * 0.95, 6, 8)], 2.6)
         elif x == "delivery":
             kit.box(mat(("moss", 2)), -w - 8, 22, 6, 2 * w + 16, 30, 84)
         elif x == "scarf":
@@ -705,7 +699,7 @@ def body_extras(look):
                 q = front(w, 15 * math.cos(a), 74 + 11 * math.sin(a), 2.4)
                 ball(mat(("white", 3)), *q, 2.1)
         elif x == "bag":
-            tube(mat(("cha", 2)), [front(w, 18 - i * 6.4, 74 - i * 10, 2.6) for i in range(8)], 1.8)
+            tube(mat(("cha", 2)), [front(w, i * 6.2 - 19, 74 - i * 10, 2.6) for i in range(8)], 2.4)
         elif x == "badge":
             patch(mat(("wall", 5)), w, [(14, 56), (27, 56), (27, 49), (14, 49)], 5)
             patch(mat(("ink", 1)), w, [(16, 53.4), (25, 53.4), (25, 51.8), (16, 51.8)], 6)
@@ -784,32 +778,6 @@ def hand(look, x, y, z, side):
         limb(m, [(x + side * 3, y - 3, z + 4.6 - i * 3), (x + side * 8, y - 5.6, z + 4.4 - i * 3), (x + side * 11, y - 3, z + 4 - i * 3)], 1.9, 1.6)
 
 
-def arm(look, side, elbow, wrist, hold=False):
-    kind = look["top"][0]
-    w, m = build_of(look), cloth_of(look)
-    shoulder = (side * (w - 7), 3, 61)
-    skin = f"skin{max(1, min(5, look['skin']))}:5.2:"
-    slim = 0.86 if look.get("build") in ("slim", "kid") else 1
-    ball(m, *shoulder, 10.6 * slim)
-    if kind in BARE:
-        half = tuple(shoulder[i] + (elbow[i] - shoulder[i]) * 0.62 for i in range(3))
-        limb(skin, [shoulder, elbow, wrist], 8 * slim, 5.4 * slim)
-        limb(m, [shoulder, half], 11 * slim, 11.6 * slim)
-        limb(mat(look["top"][1:], "", 0.9), [tuple(shoulder[i] + (elbow[i] - shoulder[i]) * 0.56 for i in range(3)), half], 11.9 * slim, 12 * slim)
-    else:
-        limb(m, [shoulder, elbow, wrist], 11.4 * slim, 8.4 * slim)
-        end = tuple(wrist[i] + (elbow[i] - wrist[i]) * 0.14 for i in range(3))
-        limb(mat(look.get("trim", look["top"][1:]), "cloth-rib", 0.5), [end, wrist], 9 * slim, 8.8 * slim)
-    for x, c in (("bracelet", ("mango", 4)), ("beads", ("cocoa", 2))):
-        if x in look.get("extras", []) and side < 0:
-            q = tuple(wrist[i] + (elbow[i] - wrist[i]) * 0.1 for i in range(3))
-            ball(mat(c), *q, 9.6 * slim, 0.5)
-    if hold:
-        hand(look, *wrist, -side)
-    else:
-        hand(look, *wrist, -side)
-
-
 def soft(points, rounds=3):
     """Rounds the corner of a bent arm or leg."""
     for _ in range(rounds):
@@ -825,7 +793,7 @@ def along(points, t0, t1):
     return points[round(n * t0) : round(n * t1) + 1]
 
 
-def open_hand(look, wrist, way, flat):
+def open_hand(look, wrist, way, flat, spread=0.0):
     """A relaxed hand. `way` is where it points and `flat` the direction its fingers lie side by side."""
     from mathutils import Vector
 
@@ -835,12 +803,13 @@ def open_hand(look, wrist, way, flat):
     limb(m, [tuple(p - d * 5), tuple(p), tuple(p + d * 4)], 5.2, 6)
     for i in range(4):
         root = p + d * 5 + f * (i - 1.5) * 3.2
-        tip = 9.5 - abs(i - 1.4) * 1.5
-        limb(m, [tuple(root), tuple(root + d * tip * 0.6 + Vector((0, 0, 0.6))), tuple(root + d * tip - Vector((0, 0, 1.6)))], 2.1, 1.7)
+        tip = 9.5 - abs(i - 1.4) * 1.5 + spread * 9
+        out = (d + f * (i - 1.5) * spread).normalized()
+        limb(m, [tuple(root), tuple(root + out * tip * 0.6 + Vector((0, 0, 0.6))), tuple(root + out * tip - Vector((0, 0, 1.6 * (not spread))))], 2.1, 1.9)
     limb(m, [tuple(p - f * 4), tuple(p - f * 7.4 + d * 4), tuple(p - f * 6.6 + d * 8)], 2.2, 1.8)
 
 
-def easy_arm(look, side, lean, elbow, wrist, fingers=None):
+def arm(look, side, lean, elbow, wrist, fingers=None):
     """An arm that hangs from the shoulder and bends softly. Without `fingers` the hand is closed round something."""
     kind, w, m = look["top"][0], build_of(look), cloth_of(look)
     skin = f"skin{max(1, min(5, look['skin']))}:5.2:"
@@ -864,11 +833,17 @@ def easy_arm(look, side, lean, elbow, wrist, fingers=None):
         hand(look, *wrist, -side)
 
 
-def easy_legs(look):
+def phone(x, y, z):
+    kit.box(mat(("ink", 1)), x - 2, y - 12, z - 3, 15, 3, 27)
+    kit.box(mat(("blue", 4)), x, y - 9.4, z - 0.6, 11, 1, 22)
+    ball(mat(("stone", 3)), x + 9, y - 12, z + 19, 1.7)
+
+
+def legs(look):
     """Seated with the knees apart and one foot a little ahead."""
     if look["top"][0] == "knit":
         return ruffle_skirt(look)
-    m = "blue:3.8:cloth-denim" if look["top"][1] != "blue" else "wall:4.6:cloth"
+    m = mat(look["legs"], "cloth") if "legs" in look else "blue:3.8:cloth-denim" if look["top"][1] != "blue" else "wall:4.6:cloth"
     shoe = "white:6:" if look["top"][1] != "white" else "red:4.4:"
     for s in (-1, 1):
         step = -4 if s > 0 else 3
@@ -907,10 +882,10 @@ def shift(names, m):
         bpy.data.objects[name].data.transform(Matrix(m.tolist()))
 
 
-def sculpt_relaxed(look, out):
-    """The same shots as below, for people who lean, rest and slouch."""
-    global relaxed, fitted
-    relaxed, fitted = True, bool(look.get("fitted"))
+def sculpt(look, out):
+    """Every shot of one person: the layers used at the counter, then the whole figure on a chair."""
+    global fitted
+    fitted = bool(look.get("fitted"))
     name = look["name"]
     worn = {**look, "extras": [x for x in look.get("extras", []) if x != "laptop" and not x.startswith("guitar")]}
     held = [x for x in look.get("extras", []) if x.startswith("guitar")]
@@ -934,13 +909,19 @@ def sculpt_relaxed(look, out):
         "strum": ((-56, -20, 34), (-26, -53, 27), ((0.8, 0, -0.6), (0.6, 0, 0.8))),
         "hip": ((-63, 6, 33), (-35, -14, 13), ((0.75, -0.55, -0.35), (0.3, 0.1, 0.9))),
         "folded": ((-52, -16, 12), (8, -44, 4), ((1, 0.1, 0), (0, -0.3, 1))),
+        "strap": ((-54, -10, 26), (-20, -30, 53), None),
+        "phone": ((-54, -14, 24), (-18, -40, 44), None),
+        "wave": ((-60, -10, 34), (-59, -20, 72), ((-0.12, -0.15, 1), (1, 0, 0.1), 0.34)),
     }.get(look.get("pose"))
     if habit:
         arms["arm-rest"] = (-1, *habit)
     if look.get("pose") == "strum":
         # The other hand is on the neck.
         arms["arm-lean"] = (1, (61, -14, 27), (39, -45, 56), ((-0.45, 0, 0.9), (0.85, 0, 0.5)))
-    for shot in ("body", "head", *arms):
+    # Walking: both arms swing, seen above the counter only.
+    swing = {"walk-1": (-20, 14), "walk-2": (-4, -4), "walk-3": (14, -20)}
+    # Everyday guests only ever sit.
+    for shot in () if name.startswith("crowd") else ("body", "head", *arms, *swing):
         fresh()
         if shot == "body":
             body(worn)
@@ -953,12 +934,22 @@ def sculpt_relaxed(look, out):
                 done = objects()
                 sleek(look, "back")
                 shift(objects() - done, tipped)
+            elif look["style"] in ("long", "wavy-long"):
+                done = objects()
+                hair({**look, "shot": "behind"}, random.Random(name))
+                shift(objects() - done, tipped)
         elif shot == "head":
             head({**look, "shot": "head"}, random.Random(name))
             shift(objects(), tipped)
+        elif shot in swing:
+            for side, y in zip((-1, 1), swing[shot]):
+                arm(look, side, lean, (side * 47, 4 + y * 0.3, 26), (side * 43, y, -6), ((0, -0.2, -1), (0.2, 1, 0)))
+            shift(objects(), turned)
         else:
             side, *bend = arms[shot]
-            easy_arm(look, side, lean, *bend)
+            arm(look, side, lean, *bend)
+            if shot == "arm-rest" and look.get("pose") == "phone":
+                phone(*bend[1])
             shift(objects(), turned)
             if look["style"] == "sleek" and side == (-1 if yaw_of(look) > 0 else 1):
                 done = objects()
@@ -966,31 +957,34 @@ def sculpt_relaxed(look, out):
                 shift(objects() - done, tipped)
         capture(out / f"{name}-{shot}", LEANING, SUNS, PITCH, 3)
     for facing in "rlb":
-        lean, turned, tipped = pose.seat(facing)
-        for act in ("sit", "sip") if facing != "b" else ("sit",):
+        for act in ("sit", "lift", "sip", "nod", "show") if facing != "b" else ("sit", "nod"):
+            lean, turned, tipped = pose.seat(facing, pose.NOD if act == "nod" else 0)
             fresh()
             head(look, random.Random(name))
             shift(objects(), tipped)
             done = objects()
             body(worn)
             prints(worn)
-            body_extras(worn)
+            body_extras({**worn, "extras": [x for x in worn["extras"] if x not in ("backpack", "delivery")]})
             shift(objects() - done, lean)
-            easy_legs(look)
+            legs(look)
             near = -1 if facing == "r" else 1
-            # The far hand lies on the knee. The near one keeps the drink.
-            easy_arm(look, -near, lean, (-near * 47, -4, 30), (-near * 21, -22, 22), ((near * 0.25, -1, -0.12), (1, 0, 0)))
-            low, up = ((near * 52, -14, 30), (near * 15, -41, 32)), ((near * 54, -28, 48), (near * 9, -48, 82))
-            easy_arm(look, near, lean, *(low if act == "sit" else up))
+            # The far hand lies on the knee, or opens while they talk. The near one keeps the drink.
+            if act == "show":
+                arm(look, -near, lean, (-near * 50, -16, 30), (-near * 40, -40, 50), ((-near * 0.5, -0.7, 0.55), (0.8, 0, 0.5)))
+            else:
+                arm(look, -near, lean, (-near * 47, -4, 30), (-near * 21, -22, 22), ((near * 0.25, -1, -0.12), (1, 0, 0)))
+            reach = {"lift": ((near * 53, -21, 38), (near * 12, -46, 56)), "sip": ((near * 54, -28, 48), (near * 9, -48, 82))}
+            arm(look, near, lean, *reach.get(act, ((near * 52, -14, 30), (near * 15, -41, 32))))
             if facing != "b":
-                x, y, z = (near * 5, -52, 80) if act == "sip" else (near * 7, -50, 30)
-                lathe("tea:5:", x, y, z, [(6, 0), (8, 18)])
+                x, y, z = {"sip": (near * 5, -52, 80), "lift": (near * 6, -52, 55)}.get(act, (near * 7, -50, 30))
+                lathe(look.get("drink", "tea:5:"), x, y, z, [(6, 0), (8, 18)])
                 lathe("white:7:", x, y, z + 18, [(8.4, 0), (8.4, 3)])
             shift(objects() - done, turned)
             for o in objects():
                 bpy.data.objects[o].data.transform(__import__("mathutils").Matrix.Scale(pose.SEATED, 4))
             capture(out / f"{name}-{act}-{facing}", (-34, -40, 68, 108), SUNS, kit.PITCH, 4)
-    relaxed = fitted = False
+    fitted = False
 
 
 def covered(look, side):
@@ -1038,44 +1032,12 @@ def head(look, rnd):
     head_extras(look)
 
 
-def legs(look):
-    """Seated: thighs forward, shins down."""
-    m = {"ink": "blue:3.6:cloth-denim", "blue": "wall:4.6:cloth", "stone": "blue:3.0:cloth-denim"}.get(look["top"][1], ("blue:4.0:cloth-denim", "brown:3.6:cloth", "slate:3.2:cloth", "blue:2.8:cloth-denim")[look["skin"] % 4])
-    shoe = "white:6:" if look["top"][1] != "white" else "red:4.4:"
-    for s in (-1, 1):
-        x = s * 13
-        limb(m, [(x, 4, 2), (x * 1.05, -34, 4), (x, -37, -32), (x, -34, -62)], 14, 9.4)
-        limb("white:4.6:", [(x, -34, -60), (x, -34, -68)], 7, 7)
-        mesh_shoe(shoe, x, -39, -80)
-
-
 def mesh_shoe(m, x, y, z):
     ob = ball(m, x, y, z + 8, 11, 0.75)
     for q in ob.data.vertices:
         q.co.y = y + (q.co.y - y) * 1.45
         q.co.z = max(q.co.z, z + 1)
     kit.box("white:7:", x - 10, y - 14, z, 20, 28, 3)
-
-
-TILT = -15
-
-
-def tilt(names):
-    """Seated people look up a little, or we would only see their hair."""
-    from mathutils import Matrix
-
-    t = Matrix.Translation((0, 2, HEAD - 20)) @ Matrix.Rotation(math.radians(TILT), 4, "X") @ Matrix.Translation((0, -2, 20 - HEAD))
-    for name in names:
-        bpy.data.objects[name].data.transform(t)
-
-
-def turn(names, degrees, about=(0, 2), scale=1.0, shift=(0, 0, 0)):
-    from mathutils import Matrix
-
-    r = Matrix.Translation((about[0], about[1], 0)) @ Matrix.Rotation(math.radians(degrees), 4, "Z") @ Matrix.Translation((-about[0], -about[1], 0))
-    t = Matrix.Translation(shift) @ Matrix.Scale(scale, 4) @ r
-    for name in names:
-        bpy.data.objects[name].data.transform(t)
 
 
 def objects():
@@ -1097,56 +1059,8 @@ def main():
     only = __import__("os").environ.get("ONLY", "").split()
     out.mkdir(parents=True, exist_ok=True)
     reset()
-    for look in [l for i, l in enumerate(everyone()) if i % parts == part and (not only or l["name"] in only)]:
-        name = look["name"]
-        if look.get("easy"):
-            sculpt_relaxed(look, out)
-            continue
-        yaw = yaw_of(look)
-        shots = [("body", None), ("head", None), ("arm-rest", None), ("arm-hold", None), ("arm-sip", None)]
-        for shot, _ in shots:
-            clear(objects())
-            kit.MATERIALS.clear()
-            rnd = random.Random(name)
-            if shot == "body":
-                body(look)
-                prints(look)
-                body_extras(look)
-                w = build_of(look)
-                arm(look, 1, (w + 9, 0, 28), (w + 1, -14, -4))
-                turn(objects(), yaw * 0.5)
-            elif shot == "head":
-                head(look, rnd)
-                turn(objects(), yaw)
-            else:
-                w = build_of(look)
-                elbow, wrist = {"arm-rest": ((-w - 9, 0, 28), (-w - 1, -14, -4)), "arm-hold": ((-w - 10, -4, 30), (-17, -36, 42)), "arm-sip": ((-w - 15, -14, 44), (-13, -42, 82))}[shot]
-                arm(look, -1, elbow, wrist, True)
-                turn(objects(), yaw * 0.5)
-            capture(out / f"{name}-{shot}", BUST, SUNS, PITCH, 3)
-        for facing, spin in (("r", 52), ("l", -52), ("b", 142)):
-            for act in ("sit", "sip") if facing != "b" else ("sit",):
-                clear(objects())
-                kit.MATERIALS.clear()
-                head(look, random.Random(name))
-                tilt(objects())
-                turn(objects(), -spin * 0.35 if facing != "b" else -20)
-                top = objects()
-                body(look)
-                prints(look)
-                body_extras({**look, "extras": [x for x in look.get("extras", []) if x not in ("laptop",) and not x.startswith("guitar")]})
-                legs(look)
-                w = build_of(look)
-                near = -1 if facing == "r" else 1
-                arm(look, -near, (-near * (w + 7), -8, 30), (-near * 18, -40, 24))
-                arm(look, near, *(((near * (w + 7), -8, 30), (near * 18, -40, 24)) if act == "sit" else ((near * (w + 8), -22, 46), (near * 9, -45, 84))))
-                if facing != "b":
-                    side = near if act == "sip" else -near
-                    x, y, z = (near * 5, -50, 84) if act == "sip" else (side * 9, -52, 24)
-                    lathe(("tea:5:", "grass:5:", "pink:6:")[len(name) % 3], x, y, z, [(6, 0), (8, 18)])
-                    lathe("white:7:", x, y, z + 18, [(8.4, 0), (8.4, 3)])
-                turn(objects(), spin, (0, 0), SMALL)
-                capture(out / f"{name}-{act}-{facing}", (-34, -36, 68, 104), SUNS, kit.PITCH, 4)
+    for look in [l for l in everyone() if not only or l["name"] in only][part::parts]:
+        sculpt(look, out)
 
 
 if __name__ == "__main__":

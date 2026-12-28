@@ -10,6 +10,7 @@ interface State {
   to?: Point
   size?: number
   button?: Point | undefined
+  taps?: boolean
 }
 
 /** Reads what a person would look at: the open screen, any answer buttons, and where the guide points. Positions are in CSS pixels. */
@@ -27,7 +28,7 @@ function read(page: Page): Promise<State> {
     const hint = shop.hint()
     if (!hint) return { scene, button }
     const g = hint.gesture
-    return { scene, button, step: `${hint.step.do}:${hint.step.target ?? ''}`, kind: g.kind, at: 'x' in g ? css(g.x, g.y) : undefined, to: g.to && css(g.to.x, g.to.y), size: (g.size ?? 0) * k }
+    return { scene, button, step: `${hint.step.do}:${hint.step.target ?? ''}`, kind: g.kind, at: 'x' in g ? css(g.x, g.y) : undefined, to: g.to && css(g.to.x, g.to.y), size: (g.size ?? 0) * k, taps: shop.station.brew.kitchen.tapToPour }
   })
 }
 
@@ -73,6 +74,8 @@ export async function playShop(page: Page, until: (state: State) => boolean, lim
         await page.waitForFunction(() => (window as any).game.scene.getScene('Shop').blending?.() ?? true, undefined, { polling: 'raf' })
       } else await page.waitForFunction((step) => { const h = (window as any).game.scene.getScene('Shop').hint(); return !h || `${h.step.do}:${h.step.target ?? ''}` !== step }, s.step, { polling: 'raf', timeout: 60_000 })
       await mouse.up()
+      // With tap to pour, letting go changes nothing and a second tap stops.
+      if (s.taps && !s.step!.startsWith('technique')) await mouse.click(x, y)
       await pause(120)
     } else {
       const reach = s.size ?? 40

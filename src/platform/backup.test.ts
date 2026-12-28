@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { newSave } from '../core/progress'
-import { readShop } from './backup'
+import { asShop, readShop } from './backup'
 
 const save = newSave('Boss', 'Corner', 'cozy')
 const file = (change: object) => JSON.stringify({ kind: 'cha-tuk-chak-save', save, today: null, ...change })
@@ -11,4 +11,9 @@ test('a saved shop comes back the same', () => {
 
 test('anything that is not a shop is refused', () => {
   for (const text of ['', 'hello', '{}', 'null', file({ kind: 'something else' }), file({ save: { ...save, recipes: [] } }), file({ save: { ...save, version: 9 } }), file({ save: undefined })]) expect(readShop(text)).toBeNull()
+})
+
+test('a damaged shop is not opened', () => {
+  for (const value of [undefined, null, {}, { save: { ...save, stats: undefined } }]) expect(asShop(value)).toBeNull()
+  expect(asShop({ save, today: null })).toEqual({ save, today: null })
 })

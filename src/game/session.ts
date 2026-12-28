@@ -1,5 +1,6 @@
 import { newSave, type Pace, type Save } from '../core/progress'
 import { recall } from '../core/creation'
+import { asShop } from '../platform/backup'
 import { load, save as store } from '../platform/storage'
 import { setMusicVolume, volume } from '../audio/audio'
 import type { Order } from '../core/orders'
@@ -46,16 +47,15 @@ class Session {
   private at = 0
   slots: (Slot | null)[] = []
   welcomed = false
+  /** The day each shop's spare copy was made on. */
+  private spare: (number | undefined)[] = []
 
   async start() {
-    const [saved, welcomed, ...slots] = await Promise.all([
-      load<Partial<Settings>>('settings'),
-      load<boolean>('welcomed'),
-      ...Array.from({ length: SLOTS }, (_, i) => load<Slot>(`shop-${i}`)),
-    ])
+    const [saved, welcomed] = await Promise.all([load<Partial<Settings>>('settings'), load<boolean>('welcomed')])
     Object.assign(settings, saved)
     this.welcomed = welcomed ?? false
-    this.slots = slots.map((s) => s ?? null)
+    // A shop that cannot be read is replaced by its spare copy from the start of that day.
+    this.slots = await Promise.all(Array.from({ length: SLOTS }, async (_, i) => asShop(await load(`shop-${i}`)) ?? asShop(await load(`spare-${i}`))))
     applyVolumes()
   }
 
@@ -94,19 +94,42 @@ class Session {
   }
 
   /** Writes the current shop to the tablet. */
-  keep() {
+  async keep() {
     this.save = { ...this.save, savedAt: Date.now() }
-    return store(`shop-${this.slot}`, this.current)
+    const { slot, current } = this
+    const stored = await store(`shop-${slot}`, current)
+    // Once a day, after a good save, the spare copy catches up.
+    if (stored && this.spare[slot] !== current.save.day) {
+      this.spare[slot] = current.save.day
+      await store(`spare-${slot}`, current)
+    }
+    return stored
+  }
+
+  /** Writes the shop as it is when the tablet switches to another app. */
+  async keepNow() {
+    if (this.slots[this.slot]) await store(`shop-${this.slot}`, this.current)
   }
 
   async remove(slot: number) {
     this.slots[slot] = null
-    await store(`shop-${slot}`, null)
+    this.spare[slot] = undefined
+    await Promise.all([store(`shop-${slot}`, null), store(`spare-${slot}`, null)])
   }
 
   async restore(slot: number, value: Slot) {
     this.slots[slot] = value
-    await store(`shop-${slot}`, value)
+    this.spare[slot] = value.save.day
+    await Promise.all([store(`shop-${slot}`, value), store(`spare-${slot}`, value)])
+  }
+
+  /** Shows the shop tour again the next time the last shop opens. */
+  async replayTour() {
+    const { latest } = this
+    const slot = latest === null ? null : this.slots[latest]
+    if (!slot) return
+    slot.save = { ...slot.save, lessons: slot.save.lessons.filter((l) => l !== 'tour') }
+    await store(`shop-${latest}`, slot)
   }
 
   welcome() {

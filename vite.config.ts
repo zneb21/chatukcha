@@ -27,7 +27,7 @@ export default defineConfig({
       },
       workbox: {
         clientsClaim: true,
-        globPatterns: ['**/*.{js,css,html,png,xml,json,m4a}'],
+        globPatterns: ['**/*.{js,css,html,png,xml,json,m4a,woff}'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
       },
     }),

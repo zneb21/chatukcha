@@ -97,6 +97,12 @@ export class Settings extends Overlay {
         this.scene.stop(this.from)
         this.scene.start('Welcome', { page: 0 })
       } })
+      if (session.latest !== null) {
+        const tour = new Button(this, x + 172, y + 238, 'Tour the shop again', { font: 'small', ramp: 'wall', width: 144, onTap: () => {
+          void session.replayTour()
+          tour.setText('Ready when you open').setEnabled(false)
+        } })
+      }
     }
     new Button(this, x + 440 - 98, y + 262 - 26, 'Done', { width: 76, height: 32, onTap: () => {
       void keepSettings()
@@ -180,6 +186,9 @@ export class Book extends Overlay {
       const t = label(this, x + 18, line, text, { width: 250 })
       line += t.height + 6
     })
+    // Whose usual it is, for people who have already visited.
+    const fans = allCharacters().filter((c) => c.usual === drink.id && (session.save.beats[c.id] ?? 0) > 0 && hasLook(this, c.id))
+    if (fans.length) label(this, x + 4, Math.max(line + 8, y + 218), `The usual for ${fans.map((c) => c.name).join(', ')}`, { width: 180, ramp: 'teal', step: 1 })
   }
 
   private friend(who: Character, x: number, y: number) {
@@ -190,7 +199,13 @@ export class Book extends Overlay {
     label(this, x + 134, y + 34, `Usual: ${drinkById(who.usual).name}`, { width: 140, ramp: 'teal', step: 1 })
     const seen = session.save.beats[who.id] ?? 0
     label(this, x + 134, y + 70, `Visits remembered: ${seen}${seen >= who.story.length ? '. You know the whole story.' : ''}`, { width: 140 })
-    const last = who.story[Math.min(seen, who.story.length) - 1]
-    if (last) label(this, x + 4, y + 192, `"${last.after.at(-1)}"`, { width: 264 })
+    // The latest things they said, oldest first, for as long as there is room.
+    const said = who.story.slice(0, seen).flatMap((beat) => beat.after.at(-1) ?? []).slice(-3)
+    let line = y + 186
+    for (const words of said) {
+      const t = label(this, x + 4, line, `"${words}"`, { width: 264 })
+      line += t.height + 5
+      if (line > y + 250) t.setVisible(false)
+    }
   }
 }

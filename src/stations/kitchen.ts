@@ -93,6 +93,13 @@ export function reach(target: Phaser.GameObjects.Image, on: { tap?: () => void; 
   return target
 }
 
+/** With tap to pour, the next tap anywhere stops. The container has moved over the cup by then, so its old place is no help. */
+export function anyTapStops({ scene, tapToPour }: Kitchen, pouring: () => unknown, stop: () => void) {
+  if (!tapToPour) return
+  const started = pouring()
+  scene.input.once('pointerup', () => scene.input.once('pointerdown', () => pouring() === started && stop()))
+}
+
 export const BASE_NAMES: Record<Base, string> = { thai: 'Thai tea', green: 'Jasmine green', black: 'Black tea', tuki: 'Tuki tea', milk: 'Milk', lemonade: 'Lemonade' }
 export const FLAVOUR_NAMES: Record<Flavour, string> = {
   pink: 'Sala pink', cocoa: 'Cocoa', okinawa: 'Okinawa', banana: 'Banana', matcha: 'Matcha', rabbit: 'White Rabbit', hazelnut: 'Hazelnut', pistachio: 'Pistachio',

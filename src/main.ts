@@ -34,6 +34,9 @@ const game = new Phaser.Game({
   scene: [Splash, Welcome, Title, Names, Shops, Morning, Shop, Recap, Supplier, Decorate, Signature, Ending, Credits, Pause, Settings, Book, Curtain],
 })
 startAudio(game)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) void session.keepNow()
+})
 followWindow(game)
 // Automatic play-tests ask for this. It changes nothing in the game.
 if (new URLSearchParams(location.search).has('test')) Object.assign(window, { game, session })

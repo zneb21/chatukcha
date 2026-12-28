@@ -26,6 +26,8 @@ export class Splash extends Phaser.Scene {
   }
 
   preload() {
+    // The text boxes use this one, so it should be ready before the first is shown.
+    void document.fonts.load('20px "Shop Hand"').catch(() => {})
     this.load.bitmapFont('big', 'assets/big.png', 'assets/big.xml')
     this.load.bitmapFont('small', 'assets/small.png', 'assets/small.xml')
     this.load.atlas('title', 'assets/title.png', 'assets/title.json')

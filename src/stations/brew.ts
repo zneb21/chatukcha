@@ -42,25 +42,25 @@ export class BrewStation extends Phaser.GameObjects.Container implements Station
     const { scene } = kitchen
     super(scene, 0, 0)
     const add = <T extends Phaser.GameObjects.GameObject>(o: T) => (this.add(o), o)
-    wallShelf(kitchen, this, ['tin', 'bowl', 'carton-milk'], 432)
+    wallShelf(kitchen, this, ['carton-milk', 'bowl', 'tin'], 400)
     this.grounds = new Grounds(scene, this)
-    tray(kitchen, this, 'wood', 68, 312, 140 + (kitchen.stock.teas.length - 1) * 58, 354)
+    tray(kitchen, this, 'stone', 68, 312, 140 + (kitchen.stock.teas.length - 1) * 58, 354)
     tray(kitchen, this, 'slate', 330, 318, 476, 356)
-    tray(kitchen, this, 'wood', 490, 322, 578, 358)
+    tray(kitchen, this, 'stone', 490, 322, 578, 358)
     kitchen.stock.teas.forEach((tea, i) => {
       const jar = add(scene.add.image(104 + i * 58, 338, 'props', `jar-${tea}`).setOrigin(0.5, 1))
-      this.grounds.under(jar, 46)
+      this.grounds.under(jar, 46, 0, { depth: 11, dy: -4 })
       reach(jar, { down: (p) => this.takeScoop(tea, jar, p) })
-      add(scene.add.bitmapText(jar.x, 343, 'small', BASE_NAMES[tea].split(' ')[0]!).setOrigin(0.5, 0).setTint(tint('wall', 5)))
+      add(scene.add.bitmapText(jar.x, 343, 'small', BASE_NAMES[tea].split(' ')[0]!).setOrigin(0.5, 0).setTint(tint('ink', 1)))
       this.jars.set(tea, jar)
     })
     add(scene.add.image(350, BASE, 'props', 'stand').setOrigin(0, 1))
-    this.glass = add(new Glass(scene, 384, BASE - 2, 'pitcher'))
+    this.glass = add(new Glass(scene, 380, BASE - 12, 'pitcher'))
     this.filter = add(scene.add.image(356, 220, 'props', 'filter').setOrigin(0))
     reach(this.filter, { tap: () => this.lift() }, 14)
     this.flow = add(scene.add.graphics())
     this.kettle = add(scene.add.image(KETTLE.x, KETTLE.y, 'props', 'kettle').setOrigin(0.5, 1))
-    this.grounds.under(this.kettle, 46)
+    this.grounds.under(this.kettle, 46, 0, { depth: 11, dy: -4 })
     reach(this.kettle, { down: () => this.startPour(), up: () => this.stopPour() }, 8)
     scene.input.on('pointerup', this.release, this)
     this.plaque = add(scene.add.image(PLAQUE.x, PLAQUE.y, trayTexture(scene, PLAQUE.width, PLAQUE.height, 'slate')).setOrigin(0))
@@ -219,7 +219,7 @@ export class BrewStation extends Phaser.GameObjects.Container implements Station
         this.pouring.rate(0.85 + brew.water * 0.5)
         this.flow.clear()
         stream(this.flow, RING.x, RING.y - 26, RING.y - 2, 'blue', 4, 5, this.clock)
-        stream(this.flow, RING.x, 284, 344 - brew.water * 40, TEA_TONES[brew.tea!].plain.ramp, TEA_TONES[brew.tea!].plain.tone + 1.4, 3, this.clock + 1)
+        stream(this.flow, RING.x, 280, this.glass.y - this.glass.fillHeight(brew.water * 0.92), TEA_TONES[brew.tea!].plain.ramp, TEA_TONES[brew.tea!].plain.tone + 1.4, 3, this.clock + 1)
         if ((this.puff -= seconds) < 0) {
           this.puff = 0.2
           fx.show('splash', RING.x + this.offset(), RING.y - 10, { fps: 20 })
@@ -265,8 +265,8 @@ export class BrewStation extends Phaser.GameObjects.Container implements Station
 
   private drawLine() {
     if (!this.pouring) this.flow.clear()
-    const y = Math.round(BASE - 8 - WATER_LINE * 0.92 * 47)
-    for (let x = 366; x < 398; x += 4) this.flow.fillStyle(tint('red', 1.6)).fillRect(x, y, 2, 1)
+    const y = this.glass.y - this.glass.fillHeight(WATER_LINE * 0.92)
+    for (let x = -20; x < 21; x += 4) this.flow.fillStyle(tint('red', 1.6)).fillRect(this.glass.x + x, y + Math.round(11 * Math.sqrt(1 - (x / 21) ** 2)), 2, 1)
   }
 
   gesture(step: Step): Gesture {

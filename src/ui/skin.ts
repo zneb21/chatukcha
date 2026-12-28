@@ -1,6 +1,6 @@
 import type Phaser from 'phaser'
 import { shade, type Ramp, type RGB } from '../render/palette'
-import { Pixels } from '../render/pixels'
+import { hash, Pixels } from '../render/pixels'
 import { upload } from '../render/texture'
 
 /** How far a round corner cuts in, for each row counted from the edge. */
@@ -244,28 +244,36 @@ export function shelfTexture(scene: Phaser.Scene, width: number): string {
   })
 }
 
-/** Where things stand on the bench: a wooden tray for what you take, a dark slate mat for what you are working on. */
-export function trayTexture(scene: Phaser.Scene, width: number, height: number, kind: 'wood' | 'slate'): string {
+/** Where things stand on the bench: a stone tray for what you take, a dark mat for what you are working on. */
+export function trayTexture(scene: Phaser.Scene, width: number, height: number, kind: 'stone' | 'slate'): string {
   return cached(scene, `tray-${kind}-${width}x${height}`, width + 5, height + 6, (p) => {
     const [w, h] = [width - 1, height - 1]
     dropShade(p, 4, 5, w + 5, h + 6, 6)
-    const slate = kind === 'slate'
-    const tone = (step: number) => (slate ? shade('ink', step) : shade('wood', step))
-    slab(p, 0, 0, w, h + 3, 6, tone(slate ? 0 : 2))
-    slab(p, 0, 0, w, h, 6, tone(slate ? 3 : 6))
-    slab(p, 2, 2, w - 2, h - 2, 5, tone(slate ? 1 : 3))
-    slab(p, 3, 4, w - 3, h - 3, 4, (x, y) => (slate ? shade('ink', 2) : shade('wood', Math.sin(x * 0.03 + y * 1.7 + Math.sin(x * 0.011) * 3) > 0.86 ? 4 : 5)))
+    // Side edge, rim, groove and face. The stone is the shop's own grey, the mat its deep green.
+    const [side, rim, groove, face] = kind === 'slate' ? [shade('ink', 1), shade('teal', 2), shade('ink', 1), shade('teal', 0)] : [shade('stone', 1), shade('wall', 5), shade('stone', 2), shade('stone', 4)]
+    slab(p, 0, 0, w, h + 3, 6, side)
+    slab(p, 0, 0, w, h, 6, rim)
+    slab(p, 2, 2, w - 2, h - 2, 5, groove)
+    slab(p, 3, 4, w - 3, h - 3, 4, (x, y) => {
+      if (kind === 'slate') return Math.floor(x / 4 + y / 4) % 2 === 0 && x % 4 === 1 && y % 4 === 1 ? shade('teal', 1) : face
+      return hash(x >> 1, y, 41) > 0.985 ? shade('wall', 5) : hash(x >> 1, y, 42) > 0.988 ? shade('stone', 3) : face
+    })
   })
 }
 
-/** The flat, cool shadow of something standing on the bench. It leans away from the window. */
-export function groundTexture(scene: Phaser.Scene, width: number): string {
-  return cached(scene, `ground-${width}`, width + 12, 16, (p) => {
-    for (let k = 0; k <= 10; k++)
-      for (let y = -5; y <= 5; y++) {
-        const half = (width / 2) * Math.sqrt(1 - (y / 5.5) ** 2)
-        for (let x = Math.round(width / 2 - half); x < width / 2 + half; x++) p.set(x + k, y + 5 + Math.round(k * 0.4), GROUND, 110)
-      }
+const GROUND: RGB = [46, 31, 47]
+
+/** The shadow of something on the counter: dark and tight where it touches, then soft, leaning away from the window. */
+export function groundTexture(scene: Phaser.Scene, width: number, depth: number, box: boolean): string {
+  const lean = Math.min(13, Math.round(8 + width * 0.1))
+  return cached(scene, `ground-${width}x${depth}-${box}`, width + lean + 4, depth + Math.round(lean * 0.45) + 4, (p) => {
+    const stamp = (dx: number, dy: number, grow: number, alpha: number) => {
+      const [a, b] = [width / 2 + grow, depth / 2 + grow]
+      for (let y = Math.ceil(-b); y <= b; y++)
+        for (let x = Math.ceil(-a); x <= a; x++)
+          if (box ? Math.abs(x) + Math.abs(y) < a + b - 4 : (x / a) ** 2 + (y / b) ** 2 <= 1) p.set(width / 2 + 1 + x + dx, depth / 2 + 1 + y + dy, GROUND, alpha)
+    }
+    for (let k = lean; k > 0; k--) stamp(k, k * 0.45, 0, 74)
+    stamp(0, 0, 1, 150)
   })
 }
-const GROUND: RGB = [61, 58, 75]

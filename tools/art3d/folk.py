@@ -24,7 +24,8 @@ SMALL = 0.37
 # Resting arms lie on the counter, in front of its edge, so their pictures reach further down.
 LEANING = (-88, -26, 176, 240)
 relaxed = False
-RAMPS = {"ink": ("black", 2.6), "stone": ("steel", 3), "moss": ("grass", 1.8), "mango": ("orange", 3), "cha": ("tea", 2.8), "pink": ("pink", 3), "berry": ("berry", 2), "ube": ("grape", 2.4), "cocoa": ("brown", 2), "blue": ("blue", 2), "red": ("red", 2.4),
+fitted = False
+RAMPS = {"ink": ("black", 2.6), "stone": ("steel", 3), "moss": ("grass", 1.8), "mango": ("orange", 3), "cha": ("tea", 2.8), "pink": ("pink", 3), "berry": ("berry", 2), "ube": ("grape", 2.4), "cocoa": ("brown", 2), "blue": ("blue", 2), "navy": ("navy", 2), "red": ("red", 2.4), 
          "lemon": ("lemon", 3), "wall": ("wall", 2.6), "white": ("white", 4.6), "teal": ("teal", 2.6), "wood": ("wood", 1.8)}
 
 
@@ -117,6 +118,71 @@ def sweep(phi0, theta0, phi1, theta1, peak, steps=11):
         t = i / steps
         path.append(scalp(phi0 + (phi1 - phi0) * t, theta0 + (theta1 - theta0) * t, 1.04 + peak * math.sin(math.pi * min(1, t * 0.9 + 0.06)) ** 0.8))
     return path
+
+
+def sheet(m, paths, thick=2.4, bias=0.0):
+    """Hair that hangs as one smooth surface. Each path is one line of it, from the parting to the tip."""
+    k, n = len(paths[0]), len(paths)
+    ob = mesh([q for path in paths for q in path], [(i * k + j, i * k + j + 1, (i + 1) * k + j + 1, (i + 1) * k + j) for i in range(n - 1) for j in range(k - 1)], m, True, bias)
+    mod = ob.modifiers.new("t", "SOLIDIFY")
+    mod.thickness, mod.offset = thick, 0
+    return ob
+
+
+def sleek(look, pieces):
+    """Very long, straight hair with an off-centre parting: over one shoulder in front, tucked behind the other.
+
+    At the counter the body and each arm are layers of their own, so every layer gets the pieces that lie against it.
+    """
+    m = hair_mat(look).replace("strand", "silk")
+    near = -1 if yaw_of(look) > 0 else 1
+    part = -near * 13
+
+    def comb(phi0, theta0, phi1, theta1, lift, hang=None, late=1.3, steps=16):
+        path = []
+        for i in range(steps + 1):
+            t = i / steps
+            path.append(scalp(phi0 + (phi1 - phi0) * t**late, theta0 + (theta1 - theta0) * t**0.8, 1.06 + lift * math.sin(math.pi * min(1, t * 1.05)) + 0.03 * t))
+        if hang:
+            x, y, z = path[-1]
+            x1, y1, z1, sway = hang
+            for i in range(1, 17):
+                t = i / 16
+                e = t * t * (3 - 2 * t)
+                path.append((x + (x1 - x) * e + sway * math.sin(t * math.pi * 1.7), y + (y1 - y) * min(1, e * 1.6), z + (z1 - z) * t))
+        return path
+
+    many = lambda n: [i / (n - 1) for i in range(n)]
+    low = 12 if pieces != "head" else 82
+
+    def side(u):
+        """One smooth surface from the brow round to the back of the head. Its front part falls over the shoulder."""
+        behind = max(0, (u - 0.42) / 0.58)
+        x = near * (13 + u * 34 - behind * 26)
+        y = -27 + u * 14 + behind * 34
+        tip = 30 + 190 * (u - 0.16) ** 2 if u < 0.42 else 43 - behind * 29 if pieces != "head" else 43 + behind * 39
+        return comb(part + near * (1 + u * 60), 20 - u * 16, near * (58 + u * 124), 80 + u * 16, 0.15 - u * 0.04, (x, y, tip, near * (2.4 - u * 2)), 1.6 - u * 0.5)
+
+    # From the parting back over the far ear, and on round to meet the other side.
+    tuck = lambda u: comb(part - near * (1 + u * 60), 20 - u * 16, -near * (92 + u * 90), 70 + u * 26, 0.15 - u * 0.04, None, 2.0 - u * 0.9)
+    back = lambda u: comb(70 + u * 220, 8, 74 + u * 212, 96, 0.04, ((RX + 1) * math.sin(math.radians(74 + u * 212)) * 0.94, 24 - 8 * abs(2 * u - 1), low + 8 * abs(2 * u - 1) ** 2, 0))
+    if pieces in ("head", "all"):
+        sheet(m, [tuck(u) for u in many(24)], 3)
+        # Soft bangs that part, curve over the brow and curl away at the tips.
+        for s, start, end, low_, w, up in ((near, 6, 56, 86, 5.2, 0.1), (near, 3, 44, 82, 4.8, 0.7), (near, 0, 27, 71, 4.4, 0.2), (-near, 4, 50, 76, 5.4, 0.1), (-near, 1, 36, 67, 4.8, 0.6)):
+            path = [scalp(part + s * (start + (end - start) * t**1.5), 20 + (low_ - 20) * t**0.85, 1.13 + 0.1 * math.sin(math.pi * min(1, 0.12 + t * 0.8))) for t in many(14)]
+            path += [(path[-1][0] + s * i * 1.3, path[-1][1] - 0.3 * i, path[-1][2] - 1.2 * i + 0.22 * i * i) for i in (1, 2, 3)]
+            lock(m, path, w, up, 0.4)
+    if pieces in ("head", "all", "near"):
+        # The layer in front of the face only gets the part that falls in front.
+        sheet(m, [side(u * (0.42 if pieces == "near" else 1)) for u in many(34)], 3)
+    if pieces in ("head", "all", "back"):
+        sheet(m, [[scalp(88 + u * 184, 2 + i * 9, 1.04) for i in range(11)] for u in many(26)], 2, -0.4)
+        sheet(m, [back(u) for u in many(26)], 3)
+    if pieces in ("head", "all"):
+        # One short piece curves in beside the far cheek.
+        x, y, z = scalp(-near * 74, 70, 1.12)
+        lock(m, [(x + near * (3.2 * math.sin(t * 2.6)), y - 3 * t, z + 4 - 34 * t) for t in many(12)], 4.2, 0.3, 0.5)
 
 
 MODERN = ("tousled", "curtains", "crop", "capfringe")
@@ -216,6 +282,8 @@ def hair(look, rnd):
             q.co = ((q.co.x) * RX * 1.035, 5.5 + (q.co.y - 5.5) * RY * 1.02, HEAD + 4 + (q.co.z - HEAD - (4 if st != "buzz" else 3)) * RZ * 1.0)
     if st == "buzz":
         return
+    if st == "sleek":
+        return sleek(look, look.get("shot", "all"))
     if st in MODERN:
         modern_hair(look, m, st, b, j)
         return
@@ -242,7 +310,7 @@ def hair(look, rnd):
     if long_:
         for i in range(26):
             p = 74 + i * 212 / 25
-            lock(m, fall(p * 0.9 + 18, 20, p, 92 + j(4), 0.07, long_ + j(7), 0.22 if st != "long" else 0.1, 2.6 if st == "wavy-long" else 0), 8.4, b(), 0.55, 0.25 if st == "bob" else 0)
+            lock(m, fall(p * 0.9 + 18, 20, p, 92 + j(4), 0.07, long_ + j(7), 0.22 if st != "long" else 0.1, 2.6 if st == "wavy-long" else 0), 11 if look.get("easy") else 8.4, b(), 0.55, 0.25 if st == "bob" or look.get("easy") else 0)
     else:
         low = {"fringe": 100, "mop": 108, "wavy": 112, "slick": 98, "neat": 98}.get(st, 102)
         for i in range(24):
@@ -303,11 +371,15 @@ def hair(look, rnd):
             elif st == "wavy":
                 lock(m, fall(part + (p - part) * 0.2, 6, part + (p - part) * 1.12 + j(5), 58 + abs(p - part) * 0.34 + j(5), 0.2 + layer * 0.06), 7.4, b())
             else:
-                lock(m, fall(p * 0.3, 4, p, 69 + abs(p) * 0.18, 0.1 + layer * 0.03), 6.8, b(), 0.5, 0.45)
+                if look.get("easy"):
+                    # Uneven tips that lean a little to one side.
+                    lock(m, fall(p * 0.3 - 8, 4, p + 7, 64 + abs(p) * 0.2 + (i * 5 % 4) * 3.4, 0.1 + layer * 0.05), 7.6, (0.7, -0.5, 0.2)[(i + layer) % 3], 0.6)
+                else:
+                    lock(m, fall(p * 0.3, 4, p, 69 + abs(p) * 0.18, 0.1 + layer * 0.03), 6.8, b(), 0.5, 0.45)
     if st in ("long", "wavy-long", "bob"):
         for s in (-1, 1):
             for i in range(4):
-                lock(m, fall(part, 14, s * (70 + i * 8), 84, 0.1, long_ * 0.92 + j(6), 0.16, 2.2 if st == "wavy-long" else 0), 6.4 - i * 0.4, b(), 0.55, 0.25 if st == "bob" else 0)
+                lock(m, fall(part, 14, s * (70 + i * 8), 84, 0.1, long_ * 0.92 + j(6), 0.16, 2.2 if st == "wavy-long" else 0), (9.6 if look.get("easy") else 6.4) - i * 0.4, b(), 0.55, 0.25 if st == "bob" or look.get("easy") else 0)
 
 
 # Hats, glasses, jewellery -------------------------------------------------------------------------------------
@@ -356,7 +428,11 @@ def hat(look):
                                  [(17 + i, 18 + i, 52 + i, 51 + i) for i in range(16)] + [(i + 1, i, 34 + i, 35 + i) for i in range(16)] + [(i, i + 1, 18 + i, 17 + i) for i in range(16)], mat((ramp, step), "", 0.5), False)
     if kind == "backcap":
         bill(1, 0)
-        tube(mat((ramp, step), "", -1.4), arc(0, -28, HEAD + 12, 11, 8, 20, 160, 10), 1.4)
+        on = lambda a, z: ((37.6 - max(0, z - 16) * 0.42) * math.sin(math.radians(a)), 4 - (37.6 - max(0, z - 16) * 0.42) * 0.965 * math.cos(math.radians(a)), HEAD + z)
+        gap = [on(21 * math.cos(math.radians(a)), 14 + 13 * math.sin(math.radians(a))) for a in range(0, 181, 12)]
+        mesh([on(0, 17)] + gap, [(0, i + 1, i + 2) for i in range(len(gap) - 1)] + [(0, len(gap), 1)], mat(look["hair"]), False)
+        tube(mat((ramp, step), "", -1.6), gap, 1.3)
+        tube(mat((ramp, step), "", -0.4), [on(a, 11.5) for a in range(-25, 26, 5)], 2.6)
     else:
         bill(-1, 0)
         if kind == "stitched":
@@ -402,13 +478,15 @@ def head_extras(look):
     for x in look.get("extras", []):
         for s in (-1, 1):
             ear = (s * (RX + 2), 3, HEAD - 14)
+            if x == "studs" and covered(look, s):
+                continue
             if x == "studs":
                 ball(mat(("white", 3)), ear[0], ear[1] - 3, ear[2], 1.8)
             elif x == "hoops":
                 tube(mat(("mango", 4)), arc(ear[0] + s, ear[1] - 3, ear[2] - 4, 4.6, 5.4, 0, 360, 16), 1.0, True)
             elif x == "earphones":
                 ball(mat(("white", 3)), ear[0] - s, ear[1] - 5, ear[2] + 6, 2.4)
-                tube(mat(("white", 2)), [(ear[0] - s, -3, ear[2] + 4), (s * 31, -10, HEAD - 38), (s * 12, -24, HEAD - 62), (0, -26, HEAD - 84)], 0.7)
+                tube(mat(("white", 2)), [(ear[0] - s, -3, ear[2] + 4), (s * 31, -10, HEAD - 38), (s * 11, -24, HEAD - 54), (0, -26, HEAD - 63 if look.get("easy") else HEAD - 84)], 0.7)
             elif x == "headset":
                 lathe(mat(("pink", 2)), s * 36, 3, HEAD - 12, [(2, 0), (6, 3), (7, 8), (6, 14), (2, 17)])
         if x == "headset":
@@ -429,6 +507,10 @@ def head_extras(look):
 def torso_rows(w, grow=0.0):
     g = grow
     if relaxed:
+        if fitted:
+            # Narrow sloping shoulders, a waist, then hips.
+            shape = [(-6, 0.9, 20), (10, 0.82, 19), (24, 0.72, 18), (34, 0.74, 18.6), (46, 0.85, 20.5), (57, 0.9, 20.5), (66, 0.84, 17.5), (72, 0.68, 14), (77, 0.42, 11), (80, 0.29, 10)]
+            return [(z, w * k + g, d + g, 3) for z, k, d in shape]
         # Broad, rounded shoulders over a narrower waist.
         shape = [(-6, 0.84, 20), (10, 0.82, 20), (28, 0.85, 21), (44, 0.95, 22.5), (56, 1.0, 22), (66, 0.96, 19), (72, 0.8, 15.5), (77, 0.46, 12), (80, 0.29, 10)]
         return [(z, w * k + g, d + g, 3) for z, k, d in shape]
@@ -461,13 +543,13 @@ def build_of(look):
     return {"slim": 33, "broad": 43, "kid": 30}.get(look.get("build"), 37)
 
 
-OPEN = ("jacket", "blazer", "cardigan", "puffer")
+OPEN = ("jacket", "blazer", "cardigan", "puffer", "overshirt")
 BARE = ("tee", "polo", "apron", "blouse")
 
 
 def cloth_of(look):
     kind = look["top"][0]
-    texture = {"plaid": "cloth-plaid", "puffer": "cloth-puff", "cardigan": "cloth-knit", "hoodie": "cloth", "silk": "cloth-silk"}.get(kind, "cloth")
+    texture = {"plaid": "cloth-plaid", "overshirt": "cloth-plaid", "puffer": "cloth-puff", "cardigan": "cloth-knit", "hoodie": "cloth", "silk": "cloth-silk"}.get(kind, "cloth")
     if look.get("print") in ("stripes", "flowers", "bamboo", "dots", "check"):
         texture = "cloth-" + look["print"]
     return mat(look["top"][1:], texture)
@@ -483,7 +565,7 @@ def body(look):
     if kind in OPEN:
         shirt = mat(look.get("shirt", ("white", 2)), "cloth")
         loft(shirt, torso_rows(w, -1.5))
-        gap = {"cardigan": 17, "blazer": 15}.get(kind, 13)
+        gap = {"cardigan": 17, "blazer": 15, "overshirt": 24}.get(kind, 13)
         loft(m, torso_rows(w, 0.4)[: 8 if relaxed else 7], 270 + gap, 630 - gap, 2.4)
         if "tie" in look:
             t = mat(look["tie"], "", 0.8)
@@ -497,6 +579,9 @@ def body(look):
         for s in (-1, 1):
             if kind == "blazer":
                 patch(lighter, w, [(s * 9, 78), (s * 18, 74), (s * 22, 58), (s * 17, 55), (s * 19, 51), (s * 9, 26), (s * 7, 50)], 4)
+            elif kind == "overshirt":
+                patch(lighter, w, [(s * 11, 81), (s * 19, 76), (s * 23, 64), (s * 14, 60)], 4.4)
+                tube(mat((ramp, step), "", -1.0), [front(w, s * (14.5 + i * 0.3), 62 - i * 9, 2.6) for i in range(8)], 1.1)
             elif kind == "cardigan":
                 tube(lighter, [front(w, s * (9 + i * 0.6), 74 - i * 9, 3) for i in range(9)], 2.4)
             else:
@@ -506,6 +591,9 @@ def body(look):
             tube(mat(look["hood"], "cloth"), arc(0, 6, 76, 23, 0.1, 150, 390, 22, 17), 6.5)
         for s in (-1, 1):
             tube(mat((ramp, step), "", -1.6), [front(w, s * (w * 0.5 + i * 2.2), 26 - i * 1.4, 3.2) for i in range(5)], 0.7)
+        return
+    if kind == "knit":
+        knitted(look, w)
         return
     loft(m, torso_rows(w))
     if kind in ("polo", "blouse", "silk", "plaid"):
@@ -538,6 +626,23 @@ def body(look):
             tube(bib, [front(w, s * 15, 57, 2), front(w, s * 14, 68, 2.4), (s * 12, 0, 80)], 1.8)
 
 
+def knitted(look, w):
+    """A fitted cable-knit cardigan, buttoned up, over the top of a pale skirt."""
+    ramp, step = look["top"][1:]
+    wool = lambda texture="", up=0.0: mat((ramp, step), texture, up)
+    rows = torso_rows(w)
+    loft(mat(look["skirt"], "cloth"), [(z, a + 1 + max(0, 12 - z) * 0.25, b + 1, y) for z, a, b, y in rows if z < 20])
+    loft(wool("cloth-cable"), [(z, a + 0.6, b + 0.6, y) for z, a, b, y in rows if z >= 10])
+    # Ribbed bands at the hem and the neck.
+    hem = rows[1]
+    loft(wool("cloth-rib", 0.5), [(8, hem[1] + 1.6, hem[2] + 1.6, 3), (10, hem[1] + 2.2, hem[2] + 2.2, 3), (17, hem[1] + 1, hem[2] + 1.8, 3)])
+    tube(wool("cloth-rib", 0.8), arc(0, 2, 77.5, 11.2, 0.1, 160, 380, 18, 12.2), 2.1)
+    for x in (-3, 3):
+        tube(wool("", -1.0), [front(w, x, 72 - i * 7, 1.2) for i in range(9)], 0.45)
+    for i in range(6):
+        ball(mat(("white", 3)), *front(w, 0, 69 - i * 10.4, 2), 1.5)
+
+
 def prints(look):
     kind, w = look.get("print"), build_of(look)
     if kind == "star":
@@ -564,13 +669,22 @@ def body_extras(look):
                 disc(mat(("stone", 1)), p[0], p[1], p[2], 8, 5)
                 disc(mat(("blue", 3)), p[0], p[1] - 1, p[2], 4.6, 1)
         elif x.startswith("guitar"):
-            c = mat(("blue", 2) if x == "guitar-blue" else ("mango", 2))
-            tube(mat(("cocoa", 1)), [front(w, 22 - i * 7, 70 - i * 11, 3) for i in range(7)], 2.6)
-            tube(mat(("cocoa", 2)), [(26, 24, 30), (64, 24, 140)], 3)
-            mesh([(60 + a, 22 + d, 138 + b) for d in (0, 4) for a, b in ((0, 0), (9, -3), (17, 20), (6, 24))], [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], c)
-            for i in range(3):
-                for s in (0, 1):
-                    ball(mat(("white", 2)), 61 + i * 2 + s * 14, 22, 144 + i * 6, 1.8)
+            c = mat(("blue", 1) if x == "guitar-blue" else ("mango", 2))
+            for d, tone in ((0, 0), (3.4, 1.2)):
+                tube(mat(("cocoa", 1), "", tone), [front(w, 24 - i * 6.4 - d, 72 - i * 9.4, 2.6 + d * 0.3) for i in range(9)], 2.4)
+            # The body hangs behind the hip, the neck rises over the other shoulder.
+            horn = [(-46 + 26 * math.cos(t) * (1 + 0.22 * math.cos(2 * t + 0.6)), 24 + 24 * math.sin(t) * (1 + 0.2 * math.cos(2 * t + 0.6))) for t in [q * math.tau / 32 for q in range(32)]]
+            v = [(x_, y_, z_) for y_ in (20, 27) for x_, z_ in horn]
+            mesh(v, [tuple(range(32)), tuple(range(32, 64))[::-1]] + [(i, i + 32, (i + 1) % 32 + 32, (i + 1) % 32) for i in range(32)], c, False)
+            foot, top = (26, 22, 34), (56, 22, 122)
+            step_ = lambda t, side=0.0, off=0.0: (foot[0] + (top[0] - foot[0]) * t + side * 0.946, 22 - off, foot[2] + (top[2] - foot[2]) * t - side * 0.322)
+            mesh([step_(t, q, d) for d in (0, 5) for t, q in ((0, -4), (0, 4), (1, 3.4), (1, -3.4))], [(4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], mat(("wood", 2)), False)
+            for i in range(9):
+                tube(mat(("wall", 4)), [step_(0.4 + i * 0.066, -3.4, 5.6), step_(0.4 + i * 0.066, 3.4, 5.6)], 0.55)
+            shape = ((0.99, -4), (0.99, 4), (1.08, 9), (1.3, 7), (1.32, -2), (1.1, -6))
+            mesh([step_(t, q, d) for d in (0, 5) for t, q in shape], [(6, 7, 8, 9, 10, 11)] + [(i, (i + 1) % 6, (i + 1) % 6 + 6, i + 6) for i in range(6)], c, False)
+            for i in range(4):
+                ball(mat(("white", 3)), *step_(1.07 + i * 0.065, 10.4 - i * 0.5, 3), 1.9)
         elif x == "backpack":
             loft(mat(("teal", 2), "cloth"), [(-6, w + 4, 16, 24), (50, w + 3, 16, 24), (74, w - 4, 12, 24), (82, w - 16, 6, 24)])
             for s in (-1, 1):
@@ -604,6 +718,37 @@ def body_extras(look):
             for s in (-1, 1):
                 disc(mat(("ink", 0)), 35 + s * 3.6, y - 7, 13.4, 1.2, 1)
             disc(mat(("ink", 0)), 35, y - 7, 9.6, 1.4, 1)
+
+
+def acoustic(look):
+    """An acoustic guitar held across the front, its neck pointing up and to the side."""
+    tilt_ = math.radians(37)
+    cx, cz, y = -19, 19, -31
+    at = lambda a, b, d=0: (cx + a * math.cos(tilt_) - b * math.sin(tilt_), y - d, cz + a * math.sin(tilt_) + b * math.cos(tilt_))
+    ring = []
+    for i in range(48):
+        t = i * math.tau / 48
+        a = 31 * math.cos(t)
+        # Two round bouts with a waist between them.
+        ring.append((a, math.copysign(1, math.sin(t)) * abs(math.sin(t)) ** 0.8 * (24 - 4 * (a / 31) - 5.5 * math.exp(-(((a - 7) / 8) ** 2)))))
+    n = len(ring)
+    v = [at(a, b, 5) for a, b in ring] + [at(a, b, -6) for a, b in ring]
+    mesh(v, [tuple(range(n)), tuple(range(n, 2 * n))[::-1]], mat(("mango", 2)), False)
+    mesh(v, [(i, i + n, (i + 1) % n + n, (i + 1) % n) for i in range(n)], mat(("cha", 1)), True)
+    tube(mat(("wall", 4)), [at(a * 0.97, b * 0.97, 5.4) for a, b in ring], 0.8, True)
+    hole = lambda k, d: [at(8 + k * math.cos(q * math.tau / 24), k * math.sin(q * math.tau / 24), d) for q in range(24)]
+    mesh(hole(7.6, 5.6), [tuple(range(24))], mat(("cocoa", 0)), False)
+    tube(mat(("wood", 4)), hole(8.6, 5.8), 0.9, True)
+    mesh([at(a, b, d) for d in (5.5, 7.5) for a, b in ((-18, -7), (-13, -7), (-13, 7), (-18, 7))], [(4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], mat(("cocoa", 1)), False)
+    mesh([at(a, b, d) for d in (2, 8) for a, b in ((16, -3), (78, -2.6), (78, 2.6), (16, 3))], [(4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], mat(("cocoa", 1)), False)
+    for i in range(6):
+        tube(mat(("wall", 3)), [at(32 + i * 8, -2.6, 8.4), at(32 + i * 8, 2.6, 8.4)], 0.45)
+    for b in (-1.5, 0, 1.5):
+        tube(mat(("wall", 5)), [at(-15, b * 1.6, 8.6), at(78, b, 8.8)], 0.35)
+    mesh([at(a, b, d) for d in (1, 7) for a, b in ((77, -4.4), (96, -5.4), (96, 5.4), (77, 4.4))], [(4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], mat(("wood", 2)), False)
+    for i in range(3):
+        for s in (-1, 1):
+            ball(mat(("stone", 4)), *at(81 + i * 5.4, s * 7.2, 4), 1.7)
 
 
 def limb(m, points, r0, r1):
@@ -700,17 +845,19 @@ def easy_arm(look, side, lean, elbow, wrist, fingers=None):
     kind, w, m = look["top"][0], build_of(look), cloth_of(look)
     skin = f"skin{max(1, min(5, look['skin']))}:5.2:"
     slim = 0.88 if look.get("build") in ("slim", "kid") else 1.12 if look.get("build") == "broad" else 1
-    shoulder = pose.put(lean, (side * (w - 5), 3, 57))
+    shoulder = pose.put(lean, (side * (w - (8 if fitted else 5)), 3, 57))
     path = soft([shoulder, elbow, wrist])
-    ball(m, *shoulder, 11.6 * slim)
+    ball(m, *shoulder, (10.4 if fitted else 11.6) * slim)
     if kind in BARE:
         limb(skin, path, 8.6 * slim, 5.6 * slim)
         # Short sleeves stand away from the arm and end in a turned hem.
         limb(m, along(path, 0, 0.36), 11.4 * slim, 12.2 * slim)
         limb(mat(look["top"][1:], "", 1.1), along(path, 0.33, 0.37), 12.5 * slim, 12.6 * slim)
     else:
-        limb(m, path, 12.2 * slim, 8.6 * slim)
+        limb(m, path, (10.6 if fitted else 12.2) * slim, (7.8 if fitted else 8.6) * slim)
         limb(mat(look.get("trim", look["top"][1:]), "cloth-rib", 0.5), along(path, 0.88, 1), 9.2 * slim, 9 * slim)
+    if side < 0 and kind in BARE and "silver" in look.get("extras", []):
+        limb(mat(("stone", 4)), along(path, 0.9, 0.95), 7 * slim, 7 * slim)
     if fingers:
         open_hand(look, wrist, *fingers)
     else:
@@ -719,6 +866,8 @@ def easy_arm(look, side, lean, elbow, wrist, fingers=None):
 
 def easy_legs(look):
     """Seated with the knees apart and one foot a little ahead."""
+    if look["top"][0] == "knit":
+        return ruffle_skirt(look)
     m = "blue:3.8:cloth-denim" if look["top"][1] != "blue" else "wall:4.6:cloth"
     shoe = "white:6:" if look["top"][1] != "white" else "red:4.4:"
     for s in (-1, 1):
@@ -726,6 +875,29 @@ def easy_legs(look):
         limb(m, soft([(s * 11, 6, 4), (s * 17, -34, 7), (s * 15, -32 + step, -50)], 2), 14.5, 9)
         limb("white:4.6:", [(s * 15, -32 + step, -47), (s * 15, -32 + step, -56)], 6.6, 6.6)
         mesh_shoe(shoe, s * 15, -38 + step, -67)
+
+
+def tier(m, y0, z0, y1, z1, wide0, wide1, deep, bias=0.0):
+    """One band of a seated skirt, gathered at the top and wavy at the hem."""
+    v, k, rows = [], 48, 6
+    for i in range(rows):
+        t = i / (rows - 1)
+        for e in range(k):
+            q = e * math.tau / k
+            wave = 1 + 0.07 * t * math.sin(e * 0.9)
+            v.append(((wide0 + (wide1 - wide0) * t) * math.cos(q) * wave, y0 + (y1 - y0) * t + 1.2 * t * math.sin(e * 0.9), z0 + (z1 - z0) * t + deep * math.sin(q) * wave))
+    mesh(v, [(i * k + e, i * k + (e + 1) % k, (i + 1) * k + (e + 1) % k, (i + 1) * k + e) for i in range(rows - 1) for e in range(k)] + [tuple(range(k))[::-1], tuple(range(len(v) - k, len(v)))], m, True, bias)
+
+
+def ruffle_skirt(look):
+    """A short skirt in two tiers, with boots that reach over the knee."""
+    boot, cloth = "black:2.4:", mat(look["skirt"], "cloth")
+    for s in (-1, 1):
+        step = -4 if s > 0 else 3
+        limb(boot, soft([(s * 10, 4, 3), (s * 13, -35, 6), (s * 12, -32 + step, -52)], 2), 11.5, 7.4)
+        mesh_shoe(boot, s * 12, -38 + step, -67)
+    tier(cloth, 8, 5, -14, 6, 23, 29, 14)
+    tier(cloth, -10, 6, -29, 6, 27, 31, 14, -0.3)
 
 
 def shift(names, m):
@@ -737,10 +909,11 @@ def shift(names, m):
 
 def sculpt_relaxed(look, out):
     """The same shots as below, for people who lean, rest and slouch."""
-    global relaxed
-    relaxed = True
+    global relaxed, fitted
+    relaxed, fitted = True, bool(look.get("fitted"))
     name = look["name"]
     worn = {**look, "extras": [x for x in look.get("extras", []) if x != "laptop" and not x.startswith("guitar")]}
+    held = [x for x in look.get("extras", []) if x.startswith("guitar")]
 
     def fresh():
         clear(objects())
@@ -758,24 +931,39 @@ def sculpt_relaxed(look, out):
     habit = {
         "chin": ((-42, -30, 6), (3, -43, 69), ((0.1, 0.05, 1), (1, 0, -0.3))),
         "mouth": ((-46, -30, 8), (-11, -48, 82), ((1, 0, 0.2), (-0.2, 0, 1))),
+        "strum": ((-56, -20, 34), (-26, -53, 27), ((0.8, 0, -0.6), (0.6, 0, 0.8))),
+        "hip": ((-63, 6, 33), (-35, -14, 13), ((0.75, -0.55, -0.35), (0.3, 0.1, 0.9))),
         "folded": ((-52, -16, 12), (8, -44, 4), ((1, 0.1, 0), (0, -0.3, 1))),
     }.get(look.get("pose"))
     if habit:
         arms["arm-rest"] = (-1, *habit)
+    if look.get("pose") == "strum":
+        # The other hand is on the neck.
+        arms["arm-lean"] = (1, (61, -14, 27), (39, -45, 56), ((-0.45, 0, 0.9), (0.85, 0, 0.5)))
     for shot in ("body", "head", *arms):
         fresh()
         if shot == "body":
             body(worn)
             prints(worn)
             body_extras(worn)
+            for x in held:
+                acoustic(look) if x == "guitar-wood" else body_extras({**look, "extras": [x]})
             shift(objects(), turned @ lean)
+            if look["style"] == "sleek":
+                done = objects()
+                sleek(look, "back")
+                shift(objects() - done, tipped)
         elif shot == "head":
-            head(look, random.Random(name))
+            head({**look, "shot": "head"}, random.Random(name))
             shift(objects(), tipped)
         else:
             side, *bend = arms[shot]
             easy_arm(look, side, lean, *bend)
             shift(objects(), turned)
+            if look["style"] == "sleek" and side == (-1 if yaw_of(look) > 0 else 1):
+                done = objects()
+                sleek(look, "near")
+                shift(objects() - done, tipped)
         capture(out / f"{name}-{shot}", LEANING, SUNS, PITCH, 3)
     for facing in "rlb":
         lean, turned, tipped = pose.seat(facing)
@@ -802,7 +990,12 @@ def sculpt_relaxed(look, out):
             for o in objects():
                 bpy.data.objects[o].data.transform(__import__("mathutils").Matrix.Scale(pose.SEATED, 4))
             capture(out / f"{name}-{act}-{facing}", (-34, -40, 68, 108), SUNS, kit.PITCH, 4)
-    relaxed = False
+    relaxed = fitted = False
+
+
+def covered(look, side):
+    """Whether long hair hangs over this ear."""
+    return look["style"] == "sleek" and side == (-1 if yaw_of(look) > 0 else 1)
 
 
 def face_shape(look):
@@ -822,6 +1015,8 @@ def face_shape(look):
     mesh(v, f, m, True)
     ball(m, 0, 2 - RY, HEAD - 11, 2.9, 0.8, bias=0.4)
     for s in (-1, 1):
+        if covered(look, s):
+            continue
         ob = ball(m, s * (RX + 0.6), 4, HEAD - 5, 6.4, 1.25)
         ball(m, s * (RX + 2.6), 1.6, HEAD - 5, 3, 1.3, bias=-1.4)
 

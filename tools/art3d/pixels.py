@@ -31,9 +31,12 @@ RAMPS = {
     "tea": H("3a1828 63242c 8f3829 b9502a dc6d2d f08f42 f8b469 fcd49b fff0cc"),
     "pink": H("3f2340 6c3a55 95536c bb7283 d6939a e9b4b1 f5d2c9 fce9dd fffaf0"),
     "blue": H("1b2140 27365c 385580 4e79a0 6f9fba 97c2cc c1dfd9 e2f1e4 fbfdf2"),
+    "navy": H("12142c 1a2044 243060 30437e 44609c 6684b6 94abce c6d3e4 eef3f8"),
     "grape": H("1e1734 33254f 553b7c 7f5ba8 9d79c0 bb9ad3 d6bde4 e9d9ef faf3f7"),
     "cocoa": H("1a1220 2b1a26 3d2530 52323a 6b4342 87584c a5745c c29778 dfbf9b"),
 }
+# A tone between the two darkest ones.
+RAMPS["skin1.5"] = (np.array(RAMPS["skin1"]).astype(int) + np.array(RAMPS["skin2"]).astype(int)) // 2
 # name: ramp, step in full sun, texture
 LOOKS = {
     "spot": ("sun", 8.0, "glow"), "stonefloor": ("slate", 5.0, "slabs"), "greystone": ("slate", 3.0, "concrete"), "ceiling": ("wall", 6.0, "stucco"), "ceiling2": ("wall", 5.2, "stucco"), "wallwarm": ("wall", 5.4, "stucco"), "led": ("sun", 8.0, "glow"), "underglow": ("sun", 7.0, "glow"),
@@ -110,6 +113,10 @@ def texture(kind, p, n, who):
                 t += np.where(np.abs(u + v * 0.35) < 1.0, -2.6, np.where((np.abs(u - 3 - v * 0.5) < 1) & (np.abs(v) < 4), -2.0, 0))
         if kind == "cloth-knit":
             t += np.where(np.mod(np.floor(x) + np.floor(z / 2) % 2, 3) == 0, -0.45, 0)
+        elif kind == "cloth-cable":
+            # Twisted ropes of wool with a groove between them.
+            u = np.mod(x, 11)
+            t = np.where(u < 1.2, -0.9, np.where((u > 3) & (u < 9) & (np.mod(z + np.abs(u - 6) * 1.1, 6) < 1.5), -0.55, 0.1))
         elif kind == "cloth-plaid":
             t += np.where(np.mod(x, 13) < 5, -0.9, 0) + np.where(np.mod(z, 13) < 5, -0.7, 0) + np.where((np.mod(x, 13) > 11.6) | (np.mod(z, 13) > 11.6), 2.4, 0)
         elif kind == "cloth-puff":
@@ -123,6 +130,11 @@ def texture(kind, p, n, who):
         return t
     if kind == "strand":
         return np.where(np.sin(who * 1.7 + x * 0.9 + z * 0.12) > 0.9, -0.55, 0)
+    if kind == "silk":
+        # Long hair: a wavy band of shine round the crown, and a few fine lines that follow the fall.
+        turn = np.arctan2(x, -y)
+        shine = np.abs(z - 137 - 2.2 * np.sin(turn * 11) - 1.5 * np.sin(turn * 23)) < 2.4
+        return np.where(shine, 1.3, np.where((np.sin(x * 0.75 + z * 0.1) > 0.965) & (z < 118), -0.7, 0))
     if kind == "stubble":
         return np.where(noise(np.floor(x), np.floor(z), np.floor(y / 2), seed=62) > 0.7, -0.6, 0.1)
     if kind == "calm":

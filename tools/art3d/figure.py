@@ -160,7 +160,7 @@ def head(d, look, yaw, scale=1.0, moods=FACES, place=None):
     hair = hair_ramp(look)
     dark = RAMPS["black"][2] if look["skin"] < 4 else RAMPS["brown"][0]
     iris = RAMPS[look["eyes"][0]][3] if "eyes" in look else RAMPS["brown"][3]
-    lip = RAMPS["berry"][3 if look["skin"] > 2 else 2]
+    lip = RAMPS["red"][4] if calm_face else RAMPS["berry"][3 if look["skin"] > 2 else 2]
 
     def tint(mask, step):
         base[mask & (np.array(base[..., 3]) > 0), :3] = step
@@ -186,7 +186,7 @@ def head(d, look, yaw, scale=1.0, moods=FACES, place=None):
         cx, _ = s * 20.5, 0
         m = front & (((X - cx) / (5.4 if calm_face else 6.4)) ** 2 + ((low + 15) / (2.7 if calm_face else 3.4)) ** 2 < 1)
         if big:
-            warm = RAMPS["pink"][5] if look["skin"] >= 4 else RAMPS["berry"][6] if look["skin"] == 3 else RAMPS["berry"][5] if look["skin"] == 2 else ramp[3] if calm_face else RAMPS["red"][3]
+            warm = RAMPS["pink"][5] if look["skin"] >= 4 else RAMPS["berry"][6] if look["skin"] == 3 else RAMPS["berry"][5] if look["skin"] == 2 else RAMPS["red"][5] if look["skin"] == 1.5 else ramp[3] if calm_face else RAMPS["red"][3]
             if look.get("blush") or look.get("lashes") or calm_face:
                 tint(m, warm)
             else:
@@ -212,10 +212,13 @@ def head(d, look, yaw, scale=1.0, moods=FACES, place=None):
             if big:
                 colours = {"o": dark, "w": RAMPS["white"][8], "c": iris}
                 stamp(a, front, all_eyes[eyes], x, y, colours, squeeze=1 if far and not calm_face and eyes != "smile" else 0)
-                if look.get("lashes"):
+                if look.get("lashes") and calm_face:
+                    # One small flick at the outer corner.
+                    stamp(a, front, ["..oo", "ooo."], x + s * 3, y - 3, {"o": dark}, s < 0)
+                elif look.get("lashes"):
                     stamp(a, front, ["oo.....", "..ooooo"], x + s * 2.4, y - (5 if eyes in ("open", "wide") else 0), {"o": dark}, s > 0)
                 bx, by = face.at(*surface(s * 13.5, HEAD + 7))
-                thick = [".oooooo", "oooo..."] if calm_face and not look.get("lashes") else ["..ooooooo", "ooooooooo", "ooo......"] if look.get("brows") == "thick" else ["..oooooo.", "ooo.....o"] if look.get("lashes") else ["..ooooooo", "oooo....."]
+                thick = [".oooooo", "oooo..."] if calm_face else ["..ooooooo", "ooooooooo", "ooo......"] if look.get("brows") == "thick" else ["..oooooo.", "ooo.....o"] if look.get("lashes") else ["..ooooooo", "oooo....."]
                 if mood == "sad" or (mood == "unsure" and s < 0):
                     thick = [r[::-1] for r in thick]
                 stamp(a, front, thick, bx, by - lift[i], {"o": hair[2 + (look["hair"][0] == "stone")]}, s > 0)
@@ -248,6 +251,16 @@ def spot(d, x, y, z, yaw):
     return Face(d, yaw, 1.0).at(x, y, z)
 
 
+def under_head(arm, face, chin=130):
+    """Hair over a shoulder is in the arm's layer too. Above the chin the head's own picture of it is enough."""
+    a, h = np.array(arm), np.array(face)
+    hair = (a[..., None, :3] == np.array(RAMPS["black"])).all(-1).any(-1)
+    over = hair & (h[: a.shape[0], : a.shape[1], 3] > 0)
+    over[chin:] = False
+    a[over] = 0
+    return Image.fromarray(a)
+
+
 def person_images(folder, look):
     """Every part of a customer at the counter, and where a cup goes in the hand."""
     load = lambda part: np.load(folder / f"{look['name']}-{part}.npz")
@@ -266,24 +279,13 @@ def person_images(folder, look):
     images["body"] = paint(load("body"), post=shadow_under(faces["neutral"]))
     for part in ("arm-lean",) * easy + ("arm-rest", "arm-hold", "arm-sip"):
         images[part] = paint(load(part), edge=0.45)
+        if look["style"] == "sleek":
+            images[part] = under_head(images[part], images["head"])
     hands = {k: spot(d, *v, yaw * 0.5) for k, v in CUPS.items()}
     if easy:
         # Everything but the arms ends at the edge of the counter.
         images = {k: im if k.startswith("arm") else im.crop((0, 0, im.width, 216)) for k, im in images.items()}
-        images["outline"] = outline([images[k] for k in ("body", "head", "arm-lean", "arm-rest")], open_bottom=216)
     return images, hands
-
-
-def outline(parts, open_bottom=None):
-    """One dark pixel round the whole silhouette, never between its parts. For comparing the two looks."""
-    h = max(im.height for im in parts)
-    on = np.zeros((h + 2, parts[0].width + 2), bool)
-    for im in parts:
-        on[1 : im.height + 1, 1:-1] |= np.array(im)[..., 3] > 0
-    ring = (np.roll(on, 1, 0) | np.roll(on, -1, 0) | np.roll(on, 1, 1) | np.roll(on, -1, 1)) & ~on
-    out = np.zeros((*on.shape, 4), np.uint8)
-    out[ring] = (*RAMPS["brown"][0], 255)
-    return Image.fromarray(out[1:-1, 1:-1])
 
 
 def sitting_images(folder, look):
@@ -298,6 +300,4 @@ def sitting_images(folder, look):
         d = np.load(folder / f"{look['name']}-sip-{facing}.npz")
         images[f"sip-{facing}"] = head(d, look, spin * 0.65, size, ("sip",), pose.seat(facing)[2] if easy else None)["sip"]
     images["sit-b"] = paint(np.load(folder / f"{look['name']}-sit-b.npz"))
-    if easy:
-        images |= {f"sit-{f}-outline": outline([images[f"sit-{f}"]]) for f in "rl"}
     return images

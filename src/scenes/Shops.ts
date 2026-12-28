@@ -1,5 +1,6 @@
 import { play } from '../audio/audio'
 import { chapterFor } from '../content/chapters'
+import { street } from '../game/assets'
 import { session, SLOTS } from '../game/session'
 import { exportShop, pickFile, readShop } from '../platform/backup'
 import { storageStatus } from '../platform/storage'
@@ -17,7 +18,7 @@ export class Shops extends StageScene {
   create({ message = '' }: { message?: string }) {
     this.fresh()
     const { view } = this
-    this.add.image(0, 0, 'front').setOrigin(0)
+    this.add.image(0, 0, street()).setOrigin(0)
     heading(this, view.cx, view.top + 34, 'Your shops', 'teal')
     for (let i = 0; i < SLOTS; i++) this.card(i, view.cx - 282 + i * 191, view.top + 66)
     this.add.image(view.cx, view.top + 274, paperTexture(this, 500, 28)).setOrigin(0.5, 0)

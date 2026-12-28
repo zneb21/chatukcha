@@ -113,10 +113,16 @@ def props_job(_):
 
 
 def front_job(_):
+    import cast
+    import figure
     import front
+    import logo
 
-    save("front", front.storefront().image())
-    return "logo", pack("title", {"logo": front.logo().image(), **{f"tuktuk-{k}": front.tuktuk(k).image() for k in (0, 1)}}, 512)
+    looks = {look["name"]: look for look in cast.CAST + cast.CROWD}
+    people = lambda name, act: figure.sitting_images(RENDERS / "folk", looks[name])[act]
+    save("front-day", front.picture(RENDERS, False, people))
+    save("front-night", front.picture(RENDERS, True, people))
+    return "logo", pack("title", {"logo": logo.logo().image(), **{f"tuktuk-{k}": front.ride(RENDERS, k, people("dodong", "sit-r")) for k in (0, 1)}}, 512)
 
 
 def person_job(look, whole):

@@ -1,4 +1,5 @@
 import { BRAND } from '../brand'
+import { street } from '../game/assets'
 import { Button } from '../ui/button'
 import { heading, label } from '../ui/kit'
 import { panel } from '../ui/skin'
@@ -19,7 +20,7 @@ export class Credits extends StageScene {
   create() {
     this.fresh()
     const { view } = this
-    this.add.image(0, 0, 'front').setOrigin(0)
+    this.add.image(0, 0, street()).setOrigin(0)
     const y = view.top + 60
     panel(this, view.cx, y, 400, 226, 0.5)
     heading(this, view.cx, y + 4, 'About', 'teal')

@@ -1,6 +1,7 @@
 import type { Pace } from '../core/progress'
 import { play } from '../audio/audio'
 import { BRAND } from '../brand'
+import { street } from '../game/assets'
 import { session } from '../game/session'
 import { keepData } from '../platform/storage'
 import { Button } from '../ui/button'
@@ -26,7 +27,7 @@ export class Names extends StageScene {
   create({ slot = 0 }: { slot?: number }) {
     this.fresh()
     const { view } = this
-    this.add.image(0, 0, 'front').setOrigin(0)
+    this.add.image(0, 0, street()).setOrigin(0)
     const y = view.top + 34
     panel(this, view.cx, y, 380, 286, 0.5)
     heading(this, view.cx, y + 4, 'Sign the lease')

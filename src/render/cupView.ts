@@ -1,5 +1,5 @@
 import Phaser from 'phaser'
-import { CUPS, cupSize, MARGIN, paintCup, type CupLook } from './cup'
+import { CUPS, cupSize, foot, paintCup, type CupLook } from './cup'
 import { Pixels } from './pixels'
 import { upload } from './texture'
 
@@ -25,7 +25,7 @@ export class CupView extends Phaser.GameObjects.Image {
     super(scene, x, y, key)
     this.key = key
     this.picture = picture
-    this.setOrigin(0.5, (size.height - MARGIN.bottom) / size.height)
+    this.setOrigin(0.5, (size.height - foot(CUPS[shape])) / size.height)
     scene.add.existing(this)
   }
 

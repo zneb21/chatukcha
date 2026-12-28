@@ -43,6 +43,8 @@ export const CUPS = {
   R: { top: 56, bottom: 42, height: 74 },
   L: { top: 56, bottom: 41, height: 88 },
   T: { top: 52, bottom: 40, height: 104 },
+  /** Only for the loading screen. */
+  giant: { top: 112, bottom: 82, height: 152 },
   smallR: { top: 26, bottom: 19, height: 36 },
   smallL: { top: 26, bottom: 18, height: 43 },
   smallT: { top: 25, bottom: 18, height: 52 },
@@ -54,9 +56,12 @@ export const MARGIN = { x: 4, top: 38, bottom: 13 }
 /** Circles look this much flatter, because the camera looks down at the counter by 30 degrees. */
 export const RISE = 0.46
 
+/** Room below the axis for the round front of the base. */
+export const foot = (shape: CupShape) => Math.max(MARGIN.bottom, Math.ceil((shape.bottom / 2) * RISE) + 3)
+
 export const cupSize = (shape: CupShape) => ({
   width: shape.top + MARGIN.x * 2,
-  height: shape.height + MARGIN.top + MARGIN.bottom,
+  height: shape.height + MARGIN.top + foot(shape),
 })
 
 const LOGO = ['...#####...', '..#.....#..', '.#.#####.#.', '#..#.#.#..#', '#..#.#.#..#', '#.#######.#', '#.##.#.##.#', '#.#######.#', '.#.#...#.#.', '..#.....#..', '...#####...']
@@ -71,6 +76,7 @@ const TINT = [232, 244, 248] as const
 export function paintCup(out: Pixels, shape: CupShape, look: CupLook) {
   out.clear()
   const big = shape.top > 40
+  const giant = shape.top > 90
   const cx = MARGIN.x + shape.top / 2 - 0.5
   const y0 = MARGIN.top
   const y1 = y0 + shape.height - 1
@@ -169,7 +175,7 @@ export function paintCup(out: Pixels, shape: CupShape, look: CupLook) {
   paintBottom(out, look, left, right, y1, big, dip)
 
   // Ice under the surface shows as clear edges; the cubes on top are drawn after it.
-  const size = big ? 12 : 5
+  const size = giant ? 23 : big ? 12 : 5
   const ice = look.ice ?? 0
   // Ice lies in a heap on whatever is at the bottom. Once the drink is deeper than the heap, it floats.
   const under = Math.min(shape.height * 0.4, (look.bottom ?? []).reduce((sum, b) => sum + b.scoops, 0) * (big ? 7 : 3))
@@ -253,7 +259,7 @@ export function paintCup(out: Pixels, shape: CupShape, look: CupLook) {
 
   if (look.garnish === 'brulee' || look.garnish === 'sugar') paintSugar(out, look, disc, wall, crown, half(crown), cx, big)
   else if (look.garnish) paintGarnish(out, look.garnish, cx, crown, half(crown), big)
-  if (look.straw) paintStraw(out, cx + shape.top * 0.16, y0 - (big ? 34 : 17), look.sealed ? y0 : Math.max(y0, crown), look.straw, big)
+  if (look.straw) paintStraw(out, cx + shape.top * 0.16, y0 - (big ? 34 : 17), look.sealed ? y0 : Math.max(y0, crown), look.straw, giant ? 9 : big ? 5 : 2)
 
   // The front of the glass: outline, printed stamp and one long highlight.
   for (let y = y0; y <= y1; y++) {
@@ -265,7 +271,7 @@ export function paintCup(out: Pixels, shape: CupShape, look: CupLook) {
   if (total === 0) ring(y1 - 1, half(y1) - 1, true, shade('white', 2))
   const logo = big ? LOGO : LOGO_SMALL
   const stampY = Math.round(y0 + shape.height * 0.36)
-  if (total > 0.55)
+  if (total > 0.55 && !giant)
     logo.forEach((row, j) => [...row].forEach((char, i) => char === '#' && wall(Math.round(cx - row.length / 2) + i, stampY + j, shade('ink', 1))))
   for (let y = y0 + 5; y < y1 - 5; y++) {
     const gap = (y - y0) % (big ? 31 : 17)
@@ -289,8 +295,7 @@ export function paintCup(out: Pixels, shape: CupShape, look: CupLook) {
   }
 }
 
-function paintStraw(out: Pixels, x: number, y0: number, y1: number, ramp: Ramp, big: boolean) {
-  const w = big ? 5 : 2
+function paintStraw(out: Pixels, x: number, y0: number, y1: number, ramp: Ramp, w: number) {
   for (let y = Math.max(0, y0); y < y1; y++) {
     const lean = Math.round((y1 - y) * 0.12)
     for (let i = 0; i < w; i++) out.set(x + lean + i, y, shade(ramp, y < y0 + 2 ? (i === 0 || i === w - 1 ? 3 : 0) : i === 0 ? 4 : i === w - 1 ? 1 : 3))

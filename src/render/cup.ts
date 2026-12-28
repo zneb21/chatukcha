@@ -23,7 +23,7 @@ export interface CupLook {
   froth?: number
   foam?: { ramp: Ramp; tone: number; amount: number }
   dust?: { ramp: Ramp; tone: number; dome?: boolean }
-  garnish?: 'lemon' | 'strawberry' | 'berries' | 'pearls' | 'brulee'
+  garnish?: 'lemon' | 'strawberry' | 'berries' | 'pearls' | 'brulee' | 'sugar'
   sealed?: boolean
   straw?: Ramp
   /** Moves the surface while pouring or carrying, in pixels. */
@@ -115,14 +115,15 @@ export function paintCup(out: Pixels, shape: CupShape, look: CupLook) {
     floor = top - 0.01
   })
 
-  if (look.stripes && total > 0) {
-    for (let y = surface; y < y1 - 1; y++) {
+  const wall = total > 0 ? surface : y0 + 4
+  if (look.stripes) {
+    for (let y = wall; y < y1 - 1; y++) {
       const l = left(y) + 1
       const r = right(y) - 1
       for (let x = l; x <= r; x++) {
         const t = (x - l) / (r - l)
         const drip = noise(t * 9, y * 0.03, 21)
-        const reach = 1 - (y - surface) / (y1 - surface)
+        const reach = 1 - (y - wall) / (y1 - wall)
         const wanted = 0.43 * look.stripes.amount
         if (drip < wanted - reach * 0.05 || (y1 - y < 14 && drip < wanted + 0.25))
           out.set(x, y, shade(look.stripes.ramp, 1.6 + (drip < wanted * 0.75 ? -0.7 : 0.6) + (t < 0.15 ? 0.6 : 0)))
@@ -130,8 +131,8 @@ export function paintCup(out: Pixels, shape: CupShape, look: CupLook) {
     }
   }
 
-  if (look.swirl && total > 0) {
-    for (let y = surface + 1; y < y1 - 1; y++) {
+  if (look.swirl) {
+    for (let y = wall + 1; y < y1 - 1; y++) {
       const l = left(y) + 1
       const r = right(y) - 1
       for (let x = l; x <= r; x++) {
@@ -321,11 +322,11 @@ function paintGarnish(out: Pixels, kind: NonNullable<CupLook['garnish']>, cx: nu
       const row = i >= (big ? 9 : 5) ? 1 : 0
       paintPiece(out, 'pearls', Math.round(cx - half + 2 + t * (half * 2 - size - 3)) + row * 2, y - 2 - row * (size - 1) + Math.round(hash(i, 4) * 2), size, hash(i, 1))
     }
-  if (kind === 'brulee')
+  if (kind === 'brulee' || kind === 'sugar')
     for (let x = Math.round(cx - half + 1); x <= cx + half - 1; x++)
       for (let j = -1; j < (big ? 4 : 2); j++) {
         const n = noise(x * 0.25, j * 0.4, 14)
         if (j === -1 && n < 0.5) continue
-        out.set(x, y + j, shade(n > 0.62 ? 'cocoa' : 'mango', n > 0.62 ? 2 : 1 + n * 3))
+        out.set(x, y + j, kind === 'sugar' ? shade('wall', 3 + n * 3) : shade(n > 0.62 ? 'cocoa' : 'mango', n > 0.62 ? 2 : 1 + n * 3))
       }
 }

@@ -14,3 +14,7 @@ __pycache__/
 
 # Python cache from the art and sound tools
 __pycache__/
+
+# Friends join the public game only after each of them has said yes.
+/friends/
+public/assets/friends.*

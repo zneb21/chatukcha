@@ -74,5 +74,61 @@ def title():
     write("music-title", groove(98, 16, BASS, STABS, lead), 0.72, loop=True)
 
 
+def shifted(notes, bars):
+    return [(s + bars * 16, n, k, b) for s, n, k, b in notes]
+
+
+def day():
+    """Chapter 1: a small band finding its feet. Laid-back, with room to think."""
+    lines = [[(0, "D2", 4), (6, "F2", 2), (8, "G2", 3), (12, "A2", 3)], [(0, "D2", 4), (6, "C2", 2), (8, "A1", 4), (13, "C2", 2)]]
+    stabs = [[(4, ["D4", "F4", "A4"], 2), (12, ["C4", "G4", "A4"], 2)], [(4, ["D4", "F4", "C5"], 2), (11, ["A3", "E4", "G4"], 3)]]
+    a = phrase(0, "0:D5:3 3:F5:1 4:G5:4 10:F5:1 11:D5:1 12:C5:4", (4,)) + phrase(1, "2:A4:2 4:C5:2 6:D5:6 14:C5:1 15:D5:1", (6,))
+    b = phrase(0, "0:A5:2 2:G5:2 4:F5:2 6:G5:1 7:F5:1 8:D5:5", (0,)) + phrase(1, "0:C5:2 2:D5:1 3:F5:3 8:D5:2 10:C5:1 11:A4:4", (3,))
+    write("music-day", groove(88, 16, lines, stabs, shifted(a, 0) + shifted(b, 4) + shifted(a, 8) + shifted(b, 10) + shifted(a, 14), swing=0.22, pedal=4), 0.72, loop=True)
+
+
+def funk():
+    """Chapter 2 and after hours: the band has locked in."""
+    lines = [[(0, "E2", 1), (1, "E2", 1), (3, "G2", 1), (4, "A2", 2), (7, "E2", 1), (10, "D2", 1), (11, "E2", 1), (14, "B1", 2)], [(0, "E2", 1), (3, "E3", 1), (6, "D3", 1), (7, "B2", 2), (10, "A2", 1), (11, "G2", 1), (12, "A2", 1), (14, "G2", 2)]]
+    em = ["B3", "E4", "G4", "D5"]
+    stabs = [[(2, em, 1), (3, em, 1), (9, em, 1)], [(2, em, 1), (6, ["A3", "E4", "A4"], 1), (13, em, 1), (15, em, 1)]]
+    a = phrase(0, "0:E5:1 1:G5:1 3:A5:2 6:G5:1 7:E5:1 9:D5:1 10:E5:3", (3,)) + phrase(1, "0:B4:1 1:D5:1 3:E5:2 6:D5:1 7:B4:1 9:A4:1 10:B4:4", (10,))
+    b = phrase(0, "0:B5:3 4:A5:1 5:G5:1 6:A5:3 10:G5:1 11:E5:1 12:G5:3", (0, 6)) + phrase(1, "0:E5:1 1:D5:1 2:E5:1 3:G5:1 4:A5:1 5:G5:1 6:E5:2 9:D5:1 10:E5:5", (10,))
+    write("music-groove", groove(104, 16, lines, stabs, shifted(a, 2) + shifted(b, 6) + shifted(a, 8) + shifted(b, 12) + shifted(b, 14), swing=0.12), 0.72, loop=True)
+
+
+def rain():
+    """Chapter 3: brushes gone quiet, long reeds, a lonely lead."""
+    lines = [[(0, "A1", 7), (10, "E2", 5)], [(0, "F1", 7), (10, "C2", 5)], [(0, "D2", 7), (10, "A1", 5)], [(0, "E2", 7), (10, "G1", 5)]]
+    stabs = [[(0, ["A3", "E4", "C5"], 13)], [(0, ["A3", "C4", "E4"], 13)], [(0, ["A3", "D4", "F4"], 13)], [(0, ["G3", "D4", "E4"], 13)]]
+    a = phrase(0, "0:E5:6 8:D5:2 10:C5:4", (0,)) + phrase(1, "0:A4:8 12:C5:2 14:D5:2") + phrase(2, "0:F5:5 6:E5:2 8:D5:6", (0,)) + phrase(3, "0:E5:4 6:D5:1 7:C5:1 8:B4:7")
+    write("music-rain", groove(74, 12, lines, stabs, shifted(a, 0) + shifted(a, 8), drums=False, swing=0.1, pedal=8), 0.6, loop=True)
+
+
+def rush():
+    """Chapter 4: everyone is in the queue and the drummer has had coffee."""
+    lines = [[(0, "G1", 1), (2, "G2", 1), (3, "G1", 1), (5, "A#1", 1), (6, "C2", 2), (8, "D2", 1), (10, "D3", 1), (11, "C3", 1), (13, "A#2", 1), (14, "G2", 1)]]
+    gm = ["G3", "D4", "F4", "A#4"]
+    stabs = [[(2, gm, 1), (6, gm, 1), (10, gm, 1), (14, gm, 1)], [(2, gm, 1), (6, gm, 1), (9, gm, 1), (12, ["F3", "C4", "F4"], 2)]]
+    a = phrase(0, "0:G5:1 1:G5:1 2:F5:1 3:D5:1 4:F5:2 6:G5:2 8:A#5:1 9:G5:1 10:F5:1 11:D5:1 12:C5:3", (6,)) + phrase(1, "0:D5:1 1:F5:1 2:D5:1 3:C5:1 4:A#4:2 6:C5:1 7:D5:1 8:G4:6", (8,))
+    b = phrase(0, "0:D6:2 2:C6:1 3:A#5:1 4:C6:2 6:A#5:1 7:G5:1 8:A#5:2 10:G5:1 11:F5:1 12:G5:4", (0,)) + phrase(1, "0:F5:1 1:G5:1 2:F5:1 3:D5:1 4:C5:1 5:D5:1 6:F5:1 7:D5:1 8:G5:6", (8,))
+    write("music-rush", groove(122, 16, lines, stabs, shifted(a, 0) + shifted(a, 2) + shifted(b, 6) + shifted(a, 8) + shifted(b, 12), swing=0.06, pedal=1), 0.72, loop=True)
+
+
+def festival():
+    """Chapter 5: the whole street is playing."""
+    lines = [[(0, "D2", 2), (3, "D2", 1), (4, "F2", 2), (6, "G2", 2), (8, "A2", 2), (11, "G2", 1), (12, "F2", 2), (14, "C2", 2)], [(0, "D2", 2), (3, "D3", 1), (6, "C3", 1), (7, "A2", 1), (8, "G2", 2), (10, "A2", 2), (12, "C3", 2), (14, "C2", 2)]]
+    dm = ["D4", "A4", "D5", "F5"]
+    stabs = [[(0, dm, 2), (3, dm, 1), (8, ["C4", "G4", "C5", "E5"], 2), (11, dm, 1)], [(0, dm, 2), (6, dm, 1), (10, ["A3", "E4", "A4", "C5"], 3)]]
+    a = phrase(0, "0:D5:1 1:F5:1 2:G5:1 3:A5:3 6:G5:1 7:A5:1 8:C6:3 12:A5:2 14:G5:2", (3, 8)) + phrase(1, "0:A5:3 4:G5:1 5:F5:1 6:D5:2 8:F5:1 9:G5:1 10:F5:1 11:D5:4", (0,))
+    b = phrase(0, "0:D6:4 4:C6:1 5:A5:1 6:C6:2 8:A5:1 9:G5:1 10:A5:1 11:C6:1 12:A5:4", (0,)) + phrase(1, "0:G5:2 2:A5:1 3:G5:1 4:F5:1 5:D5:1 6:C5:1 7:D5:1 8:D5:7", (8,))
+    x = groove(112, 16, lines, stabs, shifted(a, 0) + shifted(a, 2) + shifted(b, 4) + shifted(a, 8) + shifted(b, 10) + shifted(b, 12) + shifted(a, 14), swing=0.1)
+    write("music-festival", x, 0.72, loop=True)
+
+
 if __name__ == "__main__":
-    title()
+    from concurrent.futures import ProcessPoolExecutor
+
+    with ProcessPoolExecutor() as pool:
+        for job in [pool.submit(f) for f in (title, day, funk, rain, rush, festival)]:
+            job.result()

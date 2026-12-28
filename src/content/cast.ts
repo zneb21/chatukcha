@@ -1,0 +1,188 @@
+import type { Character } from '../core/story'
+
+export const CAST: readonly Character[] = [
+  {
+    id: 'pnok', name: "P'Nok", voice: 3, usual: 'cha-yen', habit: { sugar: 'signature', ice: 'regular' },
+    hello: ['I was only passing. Your sign was on.', 'Let me see those hands. Still steady?'],
+    happy: ['Now that is a proper pull.', 'I would serve this in my own shop.'],
+    confused: ['Breathe. Tea can smell panic.', 'Taste it yourself first. Always.'],
+    story: [
+      { day: 1, drink: 'cha-yen', before: ['So you really opened.', 'Then make me the first cup. I will tell you the truth about it.'], after: ['There it is. A little nervous, but honest.', 'Pull higher tomorrow. The air does half the work.'] },
+      { day: 7, drink: 'cha-khiao', before: ['One week. Most people quit on day four.', 'Show me the green one. Jasmine hides nothing.'], after: ['I learned this from my aunt, on a cart, in the rain.', 'Here, she grew these from seed. Put them where the sun lands.'], gift: 'window:herbs' },
+      { day: 15, drink: 'royal-tiger', before: ['Fire, in my tea shop.', 'My aunt would faint. Then she would ask for one.'], after: ['Loud. Ridiculous. Balanced.', 'You are not copying me any more. Good.'] },
+      { day: 28, drink: 'cha-yen', before: ['All these new drinks, and I still want the first one.'], after: ['Same leaves as day one. Not the same hands.'] },
+      { day: 40, drink: 'cha-yen', before: ['I did not come as a teacher tonight.', 'I came because this is my favourite place to sit.'], after: ['When people ask where to find real Thai tea, I send them here.', 'Go on. Turn the sign up brighter.'] },
+    ],
+  },
+  {
+    id: 'remy', name: 'Lola Remy', voice: 5, usual: 'nom-yen', habit: { ice: 'less', sugar: 'lite' },
+    hello: ['Anak, is my chair free?', 'I walked here. All eleven minutes.'],
+    happy: ['Ay, that is just how I remember it.', 'I will tell the whole choir.'],
+    confused: ['Hmm. My memory is old, but not that old.', 'This one is a stranger to me, anak.'],
+    story: [
+      { day: 1, drink: 'cha-yen', before: ['I taught third grade for forty years, so I know a first day when I see one.', 'Give me the orange one, the one that gets pulled.'], after: ['Very good. I would give you a star, but I am out of stickers.'] },
+      { day: 9, drink: 'honey-yuzu', before: ['My throat is tired. I was singing.', 'Something with honey. No milk for me today.'], after: ['My husband used to make me honey and calamansi.', 'He could not cook anything else. It was enough.'] },
+      { day: 19, drink: 'pink-cheesecake', before: ['It is my birthday. I am turning twenty-nine again.'], after: ['A cake I can drink! What a time to be alive.', 'I framed this for you. My old class painted it.'], gift: 'mural:sunset' },
+      { day: 38, drink: 'ube-cheesecake', before: ['Kiko reads to me now. Imagine that. The student reads to the teacher.'], after: ['Purple, like my good dress. I will wear it to the festival.'] },
+    ],
+  },
+  {
+    id: 'jonjon', name: 'Jonjon', voice: 1, usual: 'cha-yen', habit: { ice: 'less' },
+    hello: ['Boss! Quick one!', 'Engine is running, boss.'],
+    happy: ['Solid! Five stars!', 'Boss, you just saved my afternoon.'],
+    confused: ['Uh, boss? This one is not mine.', 'Boss, I think you gave me somebody else\'s.'],
+    story: [
+      { day: 1, drink: 'cha-yen', before: ['New shop! Finally, something between the bank and the other bank.', 'Large, less ice. I drink while the map loads.'], after: ['Whoa. Okay. I am telling the group chat.'] },
+      { day: 10, drink: 'blueberry-yuzu', before: ['Boss, ten deliveries today, and nobody tipped.', 'Give me the purple sour one. I need to feel something.'], after: ['There you go. I feel something.'] },
+      { day: 17, drink: 'koko-yen', before: ['The rain ate my shoes, boss.', 'Something dark. Chocolate. No talking.'], after: ['Okay. Now I can talk.', 'You know you are the only stop where I sit down?'] },
+      { day: 26, drink: 'jungle-berry', before: ['Boss! Your video! My sister in Dubai saw it!'], after: ['I said I know you. She did not believe me. Wave at the phone!'] },
+      { day: 37, drink: 'cha-yen', before: ['I passed my exam, boss. I start at the garage with Tatay Dodong.'], after: ['No more running engine. Today I finish the whole cup sitting down.'] },
+    ],
+  },
+  {
+    id: 'kiko', name: 'Kiko', voice: 8, usual: 'banana-milk', habit: { size: 'R' },
+    hello: ['I have exact money!', 'Is the cat awake?'],
+    happy: ['WOW!', 'Can I live here?'],
+    confused: ['Um. This tastes like homework.', 'I do not think this is the one.'],
+    story: [
+      { day: 1, drink: 'cha-yen', before: ['I counted it three times. It is exact.', 'My mama says no sugar. Not even a little.'], after: ['It is still yummy! How is it still yummy?'] },
+      { day: 6, drink: 'banana-milk', before: ['You have BANANA now?', 'With all the balls, please.'], after: ['I counted eleven. Eleven is my best number.'] },
+      { day: 13, drink: 'tuki-overload', before: ['I saved for two weeks.', 'I want the panda with everything. Everything!'], after: ['I am so full. I am so happy. I cannot stand up.'] },
+      { day: 28, drink: 'strawberry-sakura', before: ['I read a whole book. A thick one. Lola Remy helped with the long words.'], after: ['The panda dies? No! I am joking. The panda is fine.'] },
+      { day: 39, drink: 'oreo-cheesecake', before: ['I drew your shop! That is you. That is the cat. That is me, but taller.'], after: ['You can put it on the wall. If you want. You do not have to. But you can.'], gift: 'mural:shapes' },
+    ],
+  },
+  {
+    id: 'tan', name: 'Ms. Tan', voice: 2, usual: 'signature', group: 2, habit: { sugar: 'lite' },
+    hello: ['Good morning. I have nine minutes.', 'Two today. One is a bribe.'],
+    happy: ['Excellent. I am putting this in the minutes.', 'Efficient, and delicious.'],
+    confused: ['This is not what we agreed.', 'I will have to escalate this. To myself.'],
+    story: [
+      { day: 1, drink: 'cha-yen', before: ['I manage an office of twelve people who run on tea and grudges.', 'I will describe it once.'], after: ['Correct on the first try. Do you know how rare that is?'] },
+      { day: 11, drink: 'koko-yen', before: ['Budget week. I have three meetings and no soul left.', 'Dark. Cold. Chocolate.'], after: ['My soul has returned. It asks for a receipt.'] },
+      { day: 20, drink: 'cocoa-oreo', before: ['My team made me a card. "World\'s Okayest Boss."'], after: ['I cried in the stairwell. Tell no one.'] },
+      { day: 27, drink: 'mulberry-peach', before: ['The office saw your video. All twelve of them want one.', 'We will start with these.'], after: ['I have opened a spreadsheet for you. It has colours.'] },
+      { day: 36, drink: 'pistachio-knafeh', before: ['I took a day off. My first in six years.', 'What do people do on days off?'], after: ['They sit. I see. I could learn to do this.'] },
+    ],
+  },
+  {
+    id: 'bea', name: 'Bea', voice: 4, usual: 'koko-yen', habit: { size: 'L' },
+    hello: ['Good morning! Yes, I know what time it is.', 'My shift starts when yours ends.'],
+    happy: ['Okay, now I am awake.', 'You are the best part of my morning. Evening. Whatever.'],
+    confused: ['Is this a dream? It tastes like a dream.', 'I am too sleepy to know what this is.'],
+    story: [
+      { day: 1, drink: 'cha-yen', before: ['Good morning! I work nights, so this is breakfast.', 'One normal, delicious, wake-me-up tea.'], after: ['Perfect. Goodnight! I mean, have a good night. I mean, good morning.'] },
+      { day: 12, drink: 'tuki-panda', before: ['A customer shouted at me for forty minutes because the moon was too bright.', 'I want a panda.'], after: ['Thank you. Nobody can shout at a panda.'] },
+      { day: 23, drink: 'matcha-seasalt', before: ['I saw the sun today. On purpose. It is very loud.'], after: ['I might ask for day shift. Do not tell the moon.'] },
+      { day: 35, drink: 'pistachio-royale', before: ['Good morning! And this time it really is morning.', 'I got day shift!'], after: ['So this is what you all look like in the light.'] },
+    ],
+  },
+  {
+    id: 'dodong', name: 'Tatay Dodong', voice: -2, usual: 'okinawa', habit: { ice: 'regular' },
+    hello: ['Heard you from outside. Good sound, that pull.', 'Tank is empty, anak.'],
+    happy: ['Smooth. No knocking.', 'Now the engine turns.'],
+    confused: ['Hmm. Something is misfiring here.', 'Wrong part for this machine.'],
+    story: [
+      { day: 5, drink: 'okinawa', before: ['I fix tuk-tuks. Real ones. Three wheels, two problems.', 'Give me the one that tastes like smoke.'], after: ['That is good fuel.', 'Your sign rattles, by the way. I will fix it. Do not argue.'], gift: 'sign:mango' },
+      { day: 14, drink: 'black-tiger', before: ['My grandson says you set drinks on fire.', 'I have been doing that to engines for thirty years.'], after: ['Controlled burn. Even colour. You could work for me.'] },
+      { day: 22, drink: 'cocoa-seasalt', before: ['Rain floods the shop floor. Sixteen tuk-tuks, all swimming.'], after: ['Salt and sweet. Like a good day of work.'] },
+      { day: 34, drink: 'thai-cheesecake', before: ['The arcade wants a parade for the festival. They asked an old man for a tuk-tuk.', 'I said, only if it is orange.'], after: ['Then it is settled. You ride in front.'] },
+    ],
+  },
+  {
+    id: 'vince', name: 'Vince', voice: 0, usual: 'signature', habit: { sugar: 'zero', ice: 'regular' },
+    hello: ['Just checking on the neighbourhood.', 'We have an app, you know. You have a cat.'],
+    happy: ['Hm. Fine. It is very fine.', 'Do not quote me on this. It is wonderful.'],
+    confused: ['Our machines would never do this.', 'Interesting. Not good. Interesting.'],
+    story: [
+      { day: 8, drink: 'signature', before: ['Vince. I own BrewLogic, across the way. Forty-one branches.', 'I came to taste the competition.'], after: ['You make these by hand? Every one? That is not scalable.', 'It is annoying how good it is.'] },
+      { day: 16, drink: 'premium', before: ['My machine pours a cup in eleven seconds.', 'And yet your queue is longer. Explain that.'], after: ['It does not say good morning. That is what the machine is missing.'] },
+      { day: 25, drink: 'lychee-peach', before: ['I am not here. You did not see me.'], after: ['My father had a cart. He pulled tea too.', 'I built forty-one shops so I would never have to. Funny.'] },
+      { day: 33, drink: 'cha-yen', before: ['Would you show me? The pull. Slowly.'], after: ['I spilled half of it. I have not laughed like that in years.'] },
+      { day: 40, drink: 'cha-yen', before: ['I closed my stall for tonight. The festival should have one tea shop, and it should be this one.'], after: ['To the competition. Long may it annoy me.'] },
+    ],
+  },
+  {
+    id: 'zneb', name: 'Zneb', voice: 1, usual: 'cha-khiao', habit: {},
+    hello: ['It works on my machine.', 'Can I sit by the window? I need one more hour. Or four.'],
+    happy: ['Shipped it. Ten out of ten.', 'No notes. No bugs.'],
+    confused: ['Hmm. Undefined is not a milk tea.', 'I think there is a bug in my cup.'],
+    story: [
+      { day: 18, drink: 'cha-khiao', before: ['Hi. I am making a game about a tea shop. This one, actually.', 'So the tea is research.'], after: ['Your sign flickers at exactly sixty times a second. I respect that.'] },
+      { day: 29, drink: 'oreo-titan', before: ['Deadline tomorrow. Biggest cup you have, please.'], after: ['I fixed the bug! I was missing one comma. And this drink.', 'Take this for the wall. Every good project needs a neon sign.'], gift: 'neon:sunshine' },
+      { day: 40, drink: 'cha-khiao', before: ['I finished the game.', 'It ends here, on this night, with everybody in it.'], after: ['Thanks for playing. I mean, for the tea.'] },
+    ],
+  },
+  {
+    id: 'amihan', name: 'Amihan', voice: 4, usual: 'okinawa', habit: { sugar: 'lite' },
+    hello: ['The library closes at six, so I run here at six-oh-one.', 'Shh. Sorry, habit.'],
+    happy: ['I would renew this drink forever.', 'This one goes on the staff picks shelf.'],
+    confused: ['I think this was filed in the wrong place.', 'Different book, same cover?'],
+    story: [
+      { day: 6, before: ['I am a librarian. People tell me everything, very quietly.'], after: ['I will leave a book here. Take it, bring back another. That is how shelves start.'] },
+      { day: 21, drink: 'tuki-cheesecake', before: ['A little boy asked me for a book where the panda lives.'], after: ['So I wrote him one. It is eleven pages long. It is a masterpiece.'], gift: 'shelf:treasures' },
+      { day: 32, drink: 'hazelnut-cheesecake', before: ['Four hundred people joined the library this month. Everyone says a tea shop sent them.'], after: ['You really should not talk so loudly about books. Please continue.'] },
+    ],
+  },
+  {
+    id: 'paeng', name: 'Paeng', voice: -1, usual: 'jungle-berry', habit: { size: 'L' },
+    hello: ['Surf is flat, so I came here.', 'Smells like summer in here.'],
+    happy: ['Ohh, that is a wave.', 'Clean. So clean.'],
+    confused: ['Wiped out on that one, friend.', 'Whoa. Wrong beach.'],
+    story: [
+      { day: 11, drink: 'banana-berry', before: ['Drove six hours from the coast. My board is on the tricycle.', 'Something fruity, no milk. Long ride back.'], after: ['Worth the six hours. See you next swell.'] },
+      { day: 26, drink: 'jungle-berry', before: ['I moved here! For a month. Maybe a year. Time is a beach.'], after: ['I made you a rug out of old sails. It is a bit loud.'], gift: 'rug:sun' },
+    ],
+  },
+  {
+    id: 'mika', name: 'Mika', voice: 7, usual: 'signature', habit: { size: 'R' },
+    hello: ['Are you hiring? Just asking. Again.', 'I practised pulling at home. My ceiling is orange now.'],
+    happy: ['One day I will make one this good.', 'Okay, but how did you DO that?'],
+    confused: ['Even I would not have done that. No offence!', 'Is this a test? Did I pass?'],
+    story: [
+      { day: 3, drink: 'signature', before: ['I want to work in a tea shop when I finish school. This is my homework.'], after: ['Can I watch the pull? I will stand here and not breathe.'] },
+      { day: 18, before: ['Look, look! I can pull it this high now without spilling!'], after: ['Okay, I spilled a little. But only on me.'] },
+      { day: 24, drink: 'rabbit-seasalt', before: ['I graduated! So. About that job.'], after: ['If you ever need another pair of hands, you know where I stand. Right here.'] },
+    ],
+  },
+  {
+    id: 'greta', name: 'Greta', voice: 6, usual: 'nom-yen', habit: {},
+    hello: ['My map said "hidden gem". My map was right.', 'I am learning Tagalog! Isang tsaa, please!'],
+    happy: ['Ang sarap! Did I say it right?', 'This is going in the postcard.'],
+    confused: ['Is this a local thing? I respect it.', 'I think I said the wrong word again.'],
+    story: [
+      { day: 4, drink: 'koko-yen', before: ['I am crossing the whole country by bus and drinking something in every town.', 'You are town number nine.'], after: ['Town nine is winning.'] },
+      { day: 31, drink: 'ube-cheesecake', before: ['Town number sixty-two! I came back to town nine.'], after: ['None of the others had a cat. Or you.', 'I brought a lamp from town thirty. It weighs more than I do.'], gift: 'lamps:woven' },
+    ],
+  },
+  {
+    id: 'noel', name: 'Noel', voice: 0, usual: 'cocoa-seasalt', habit: { ice: 'none' },
+    hello: ['I am a poet. I will pay in coins.', 'Something for a man with a blank page.'],
+    happy: ['I have found my last line.', 'Yes. That is the feeling exactly.'],
+    confused: ['This does not rhyme with anything.', 'Tragic. I can use it.'],
+    story: [
+      { day: 13, drink: 'tuki-panda', before: ['I have written one word today. The word was "and".'], after: ['"And then, a panda." It is a start!'] },
+      { day: 30, drink: 'biscoff', before: ['They are printing my book! All forty copies!'], after: ['Page nine is about this counter. You are the only one it does not make sad.'] },
+    ],
+  },
+  {
+    id: 'yaya', name: 'Ate Luz', voice: 5, usual: 'emerald', habit: { sugar: 'zero' },
+    hello: ['The twins are asleep. I have ten minutes of peace.', 'Do you know what is on my shoulder? I am afraid to look.'],
+    happy: ['Ten perfect minutes.', 'I feel like a person again.'],
+    confused: ['Even the twins would not drink this, dear.', 'I asked for peace. This is not peace.'],
+    story: [
+      { day: 8, drink: 'emerald', before: ['One cold, sour, quiet thing, please. Nothing sticky. My whole life is sticky.'], after: ['Quiet and sour. Like my aunt.'] },
+      { day: 34, drink: 'pink-titan', before: ['The twins turn three today. They want the biggest pink one in the world.'], after: ['It is bigger than both of them. This will end badly. Thank you!'] },
+    ],
+  },
+  {
+    id: 'coach', name: 'Coach Ramil', voice: -3, usual: 'black-tiger', habit: { sugar: 'zero', size: 'L' },
+    hello: ['HYDRATION BREAK!', 'We won! Or we lost with dignity.'],
+    happy: ['THAT is championship tea!', 'Beautiful form on that pour!'],
+    confused: ['FOUL! Let us run that one again.', 'We will review the footage.'],
+    story: [
+      { day: 14, before: ['My team is called the Tigers. You made a drink called Tiger. This is destiny.'], after: ['They will run ten laps for one of these. I have done the maths.'] },
+      { day: 37, drink: 'premium-titan', before: ['WE WON! The Tigers won! First time in fourteen years!'], after: ['I am not crying. This is sweat. From my eyes.'], gift: 'chairs:orange' },
+    ],
+  },
+]

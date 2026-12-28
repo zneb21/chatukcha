@@ -476,12 +476,6 @@ def mural(style):
             put(m, pts)
 
 
-def neon(style):
-    """The words are added in pixels later. These are the little clips that hold the tubes."""
-    for dx in (0, 34, 68):
-        box("steel", COLUMNS[0] + 40 + dx, BACK - 5, 172, 1.4, 4, 1.4)
-
-
 def cat(style):
     fur = {"orange": "fur", "grey": "furgrey", "cream": "furcream"}[style]
     x, y, z = -92, 236, 27
@@ -528,7 +522,7 @@ def cups(style):
 
 # Back to front. The second list holds the styles, in the order the game sells them.
 SLOTS = [
-    (mural, ["sunset", "tea", "shapes"]), (neon, ["sunshine", "sip", "later"]), (sign, ["mango", "teal", "pink"]), (shelf, ["jars", "plants", "treasures"]),
+    (mural, ["sunset", "tea", "shapes"]), (sign, ["mango", "teal", "pink"]), (shelf, ["jars", "plants", "treasures"]),
     (window_plants, ["herbs", "cactus", "snake"]), (planter, ["moss", "fern", "flower"]), (tree, ["olive", "blossom", "maple"]), (rug, ["sun", "teal", "pink"]), (bench, ["cream", "rattan", "velvet"]),
     (cat, ["orange", "grey", "cream"]), (tables, ["marble", "wood", "teal"]), (chairs, ["orange", "bentwood", "green"]),
     (stools, ["green", "mango", "wood"]), (lamps, ["dome", "stripe", "woven"]), (till, ["classic"]), (cups, ["party", "teal", "mango"]),

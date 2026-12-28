@@ -50,9 +50,9 @@ def lettering(sheet, style, time):
 
 def layer(folder, name, style, time):
     key = f"{name}-{style}"
-    d = np.load(folder / f"{key}.npz")
     if name == "neon":
         return None, lettering(Image.new("RGBA", SHEET), style, time)
+    d = np.load(folder / f"{key}.npz")
     piece = place(paint(d, time, lamps=LAMPS), d["region"], SHEET)
     shadow = None
     if time in ("morning", "noon"):
@@ -80,5 +80,5 @@ def shop(folder, time, pieces):
 if __name__ == "__main__":
     folder = Path(sys.argv[1])
     for t in sys.argv[2:] or TIMES:
-        shop(folder, t, {k: v[0] for k, v in SLOTS.items() if (folder / f"{k}-{v[0]}.npz").exists()}).save(f"notes/shop-{t}.png")
+        shop(folder, t, {k: v[0] for k, v in SLOTS.items() if k == "neon" or (folder / f"{k}-{v[0]}.npz").exists()}).save(f"notes/shop-{t}.png")
         room(folder, t).save(f"notes/bare-{t}.png")

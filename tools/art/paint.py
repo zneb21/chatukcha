@@ -53,18 +53,6 @@ def shrink(mask, n=1):
     return ~grow(~mask, n)
 
 
-def value_noise(h, w, sx, sy, seed):
-    """Smooth noise from 0 to 1 with cells of sx by sy pixels."""
-    rng = np.random.default_rng(seed)
-    grid = rng.random((int(h / sy) + 3, int(w / sx) + 3))
-    y, x = np.arange(h) / sy, np.arange(w) / sx
-    y0, x0 = y.astype(int), x.astype(int)
-    fy, fx = y - y0, x - x0
-    fy, fx = (fy * fy * (3 - 2 * fy))[:, None], (fx * fx * (3 - 2 * fx))[None, :]
-    g = lambda a, b: grid[np.ix_(y0 + a, x0 + b)]
-    return (g(0, 0) * (1 - fx) + g(0, 1) * fx) * (1 - fy) + (g(1, 0) * (1 - fx) + g(1, 1) * fx) * fy
-
-
 class Canvas:
     def __init__(self, w, h, seed=1):
         self.w, self.h = w, h
@@ -134,99 +122,6 @@ class Canvas:
         """Lighter or darker along each pixel's own ramp. Things that glow are left alone."""
         self.step[mask & ~self.glow] += by[mask & ~self.glow] if isinstance(by, np.ndarray) else by
 
-    def round_off(self, mask, light=1.0, dark=1.0, size=2):
-        """Gives a flat shape volume: a lit edge up and left, a shaded one down and right."""
-        self.shade(mask & ~move(mask, size, size), light)
-        self.shade(mask & ~move(mask, -size, -size), -dark)
-
-    def outline(self, mask, ramp, step=0.0, lit_gap=True):
-        """An inner outline. By default it is left open where the light falls."""
-        rim = mask & ~shrink(mask)
-        if lit_gap:
-            rim &= ~(mask & ~move(mask, 1, 1)) | ~move(mask, -1, -1)
-        self.fill(rim, ramp, step)
-
-    def strokes(self, mask, count, length=(4, 22), by=(-0.9, 0.9), vertical=False, thick=1):
-        """Short grain strokes, the way wood is painted in good pixel art."""
-        ys, xs = np.nonzero(mask)
-        if not len(ys):
-            return
-        for k in self.rng.integers(0, len(ys), count):
-            y, x = ys[k], xs[k]
-            n = int(self.rng.integers(*length))
-            d = by[0] if self.rng.random() < 0.58 else by[1]
-            for t in range(thick if self.rng.random() < 0.3 else 1):
-                yy, xx = (slice(y, y + n), x + t) if vertical else (y + t, slice(x, x + n))
-                if (x + t if vertical else y + t) < (self.w if vertical else self.h):
-                    hit = mask[yy, xx]
-                    self.step[yy, xx] += np.where(hit, d, 0)
-
-    def wood(self, mask, step=3.5, seed=0, vertical=False, density=0.02, ramp="wood"):
-        """Timber: slow bands of tone, then strokes, then a few knots."""
-        n = value_noise(self.h, self.w, 5 if vertical else 90, 90 if vertical else 5, 100 + seed)
-        self.fill(mask, ramp, np.where(n > 0.66, step + 0.6, np.where(n < 0.3, step - 0.6, step)).astype(np.float32))
-        self.strokes(mask, int(mask.sum() * density), vertical=vertical)
-
-    def plaster(self, mask, ramp="wall", step=3.0, seed=0):
-        """Painted wall: broad, barely different patches with stepped edges."""
-        n = value_noise(self.h, self.w, 46, 26, 300 + seed) * 0.7 + value_noise(self.h, self.w, 9, 6, 301 + seed) * 0.3
-        self.fill(mask, ramp, np.where(n > 0.74, step + 0.3, step).astype(np.float32))
-
-    def flecks(self, mask, ramps, amount=0.02, seed=0):
-        """Terrazzo: small chips of other materials."""
-        ys, xs = np.nonzero(mask)
-        for k in self.rng.integers(0, len(ys), int(len(ys) * amount)):
-            y, x = ys[k], xs[k]
-            ramp, step = ramps[int(self.rng.integers(len(ramps)))]
-            for dy, dx in [(0, 0), (0, 1), (1, 0), (1, 1), (0, 2)][: int(self.rng.integers(1, 6))]:
-                if y + dy < self.h and x + dx < self.w and mask[y + dy, x + dx]:
-                    self.ramp[y + dy, x + dx], self.step[y + dy, x + dx] = INDEX[ramp], step
-
-    def leaf(self, x, y, angle, size, ramp, step, vein=True):
-        """One leaf, pointed at the tip, lit on its upper half."""
-        c, s = math.cos(angle), math.sin(angle)
-        for u in np.arange(0, size + 0.01, 0.5):
-            half = math.sin(math.pi * min(1, (u + 0.6) / (size + 0.9)) ** 0.8) * size * 0.27
-            for v in np.arange(-half, half + 0.01, 0.5):
-                xi, yi = round(x + c * u - s * v), round(y + s * u + c * v)
-                if 0 <= xi < self.w and 0 <= yi < self.h:
-                    up = (v < 0) == (c > 0)
-                    tone = step + (0.5 if up else -0.5)
-                    if vein and size >= 8 and abs(v) < 0.4:
-                        tone = step - 0.9
-                    self.ramp[yi, xi], self.step[yi, xi], self.glow[yi, xi] = INDEX[ramp], tone, False
-
-    def foliage(self, cx, cy, rx, ry, count, size=(6, 11), ramp="moss", droop=0.4, steps=(0.4, 3.4)):
-        """A plant crown: dark leaves first, then lighter ones nearer the upper left."""
-        for i in range(count):
-            t = i / count
-            a, r = self.rng.uniform(0, 2 * math.pi), math.sqrt(self.rng.random()) * (1 - 0.25 * t)
-            x, y = cx + math.cos(a) * r * rx - t * rx * 0.12, cy + math.sin(a) * r * ry - t * ry * 0.2
-            out = math.atan2(y - cy + droop * ry, x - cx) + self.rng.uniform(-0.6, 0.6)
-            facing = 0.5 - 0.35 * (x - cx) / rx - 0.45 * (y - cy) / ry
-            step = steps[0] + (steps[1] - steps[0]) * np.clip(t * 0.65 + facing * 0.45, 0, 1)
-            self.leaf(x, y, out, self.rng.uniform(*size), ramp, round(step))
-
-    def moss(self, mask, step=2.0, count=None):
-        """Soft clumps of moss: little domes, each lit from the upper left."""
-        self.fill(mask, "moss", step - 1.4)
-        ys, xs = np.nonzero(mask)
-        order = self.rng.integers(0, len(ys), count or int(len(ys) * 0.085))
-        for k in order[np.argsort(ys[order])]:
-            r = self.rng.uniform(2, 4.6)
-            dome = self.oval(xs[k], ys[k], r * 1.2, r) & grow(mask, 2)
-            tone = step + self.rng.choice([-0.7, 0, 0.5])
-            self.fill(dome, "moss", tone)
-            self.shade(dome & ~move(dome, 1, 1), 1.0)
-            self.shade(dome & ~move(dome, -1, -1), -1.0)
-
-    def text_rows(self, x, y, rows, ramp, step, glow=False):
-        for j, row in enumerate(rows):
-            for i, c in enumerate(row):
-                if c != "." and c != " " and 0 <= x + i < self.w and 0 <= y + j < self.h:
-                    self.ramp[y + j, x + i], self.step[y + j, x + i], self.glow[y + j, x + i] = INDEX[ramp], step, glow
-
-    # Output ------------------------------------------------------------------------------------------------
     def image(self):
         on = self.ramp >= 0
         ramp = np.where(on, self.ramp, 0)

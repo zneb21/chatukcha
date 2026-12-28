@@ -1,26 +1,117 @@
-# Cha Tuk Chak
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/hero.png">
+    <img src="docs/media/hero.gif" width="100%" alt="A pixel-art tea shop at sunset. A teal tuk-tuk drives past the glowing windows under the title Cha Tuk Chak.">
+  </picture>
+</p>
 
-A cozy pixel-art game about running a Thai tea shop. Read the order, pull the tea until it froths, build the drink and hand it over.
+<p align="center">
+  A cozy pixel-art game about running a tiny Thai tea shop. Read the order, pull the tea, brighten someone's day.
+</p>
 
-It runs in the browser, installs on an iPad or an Android tablet, and is made to work offline.
+<p align="center">
+  <strong><a href="https://zneb21.github.io/chatukcha/">Play it in your browser</a></strong>
+  <br>
+  Made for tablets. Works offline. No account, no ads.
+</p>
 
-**[Open the current build](https://zneb21.github.io/chatukcha/)**
+<h2><img src="docs/media/sign-play.png" height="44" alt="How it plays"></h2>
 
-This is an early version. Right now it is a test of the foundations: sharp pixels on every screen, touch, sound, saving and offline play.
+<img src="docs/media/pull.gif" width="100%" alt="Gameplay: a steel pitcher rises and falls while purple taro tea stretches between it and a second pitcher.">
 
-## Run it
+Thai tea is *pulled*: poured from high up, back and forth, until it froths. You do that with your finger. A smooth, tall pull makes a better drink.
+
+Around that sits a whole shop. You brew leaves in a cloth filter, mix, shake, whisk, blend and torch, then build the cup layer by layer: pearls, ice, tea, foam. Some customers name their drink. Others just say "the pink one that is not tea", and you work it out.
+
+<img src="docs/media/serve.gif" width="100%" alt="Gameplay: a customer sips a red lemonade, a paper sunburst opens behind him and a banner reads Brightened.">
+
+There are 39 drinks, 40 days, a festival at the end, and an empty room that slowly becomes yours. The default pace has no timers at all.
+
+<h2><img src="docs/media/sign-look.png" height="44" alt="Look around"></h2>
+
+| | |
+|---|---|
+| <img src="docs/media/order.png" alt="A customer in a straw hat asks for the pink milk. The buttons say Make it and Ano po."> | <img src="docs/media/build.png" alt="The build station, with tubs of toppings, a pitcher of pink milk, ice and a cup sealer."> |
+| Reading an order | Building the cup |
+| <img src="docs/media/designer.png" alt="A form for designing a drink, with choices for base, flavour, foam and topping."> | <img src="docs/media/ending.png" alt="A group photo of sixteen laughing customers under paper lanterns."> |
+| Inventing a drink for the festival | The last night |
+
+<h2><img src="docs/media/sign-inside.png" height="44" alt="Under the counter"></h2>
+
+**Every pixel stays a pixel.** Tablets have odd screen sizes, and stretching pixel art to fit them makes some pixels fatter than others. This game does the opposite. It picks a whole-number zoom for the screen, then shows a little more or less of the room. An iPad sees more ceiling, a wide Android tablet sees more wall, and a test checks that every art pixel covers a whole number of real ones.
+
+**The rules never touch the graphics.** Recipes, scoring, tips, patience and saves are plain TypeScript that knows nothing about Phaser. That is why a test can play the entire story in a moment, and why the numbers below are real.
+
+**Three players balance the shop.** Before anyone plays a new version, three simulated people run the shop for 40 days with the real rules: one precise, one average, one still learning. If any of them runs out of money or waits too long for something new, the tests fail.
+
+<img src="docs/media/balance.svg" width="100%" alt="Line chart of simulated daily earnings over 40 days. A precise player ends at 2,023 pesos a day, an average player at 1,690 and a learner at 1,282. All three own all 39 drinks by day 40.">
+
+**The art and the band are code too.** There are no image files to edit by hand. Python scripts paint the shop, the people, the cups and the lettering onto one shared palette, and a small synthesizer plays the music: plucked phin, wooden ranat, breathing khaen and brushes. When you serve several good drinks in a row, a second melody joins in.
+
+```mermaid
+flowchart LR
+  tools["tools/<br>paints the art, plays the music"] --> assets["public/assets"]
+  content["src/content<br>drinks, people, decor"] --> core["src/core<br>the rules"]
+  core --> stations["src/stations<br>brew, mix, build"]
+  assets --> stations
+  stations --> scenes["src/scenes<br>every screen"]
+  core --> sim["simulated players"]
+  scenes --> web["website, works offline"]
+  scenes --> apk["Android app"]
+```
+
+| Folder | What lives there |
+|---|---|
+| `src/core` | Orders, scoring, money, days, saves. No graphics allowed |
+| `src/content` | The menu, the customers and their stories, upgrades, furniture |
+| `src/stations` | The three workbenches and their gestures |
+| `src/scenes` | Every screen, from the splash to the ending |
+| `src/render` | The palette, liquids, people, weather and effects |
+| `tools` | The scripts that make the art, the sound and the chart above |
+
+Built with [Phaser 4](https://phaser.io), TypeScript, Vite and Capacitor. The longer story, including what went wrong, is in the [case study](docs/CASE_STUDY.md).
+
+<h2><img src="docs/media/sign-tested.png" height="44" alt="Tasted and tested"></h2>
+
+| What | How |
+|---|---|
+| 65 unit tests | Scoring, recipes, tips, saves, stories, and 40 simulated days |
+| 5 browser tests, at 2 tablet sizes | A robot welcomes itself in, opens a shop, makes a drink with real gestures, reloads and finds its save. Run in Chromium and in WebKit, the engine behind Safari |
+| Damaged saves | A test breaks a save on purpose and expects the spare copy to take over |
+| Speed | On a desktop processor slowed to a quarter, half of all frames are ready within 4 ms and 95 in 100 within 8 ms. Smooth play at 60 frames a second allows 16.7 ms |
+| Size | About 7 MB for the whole game, offline copy included |
+
+Every push runs all of it before the site updates.
+
+<h2><img src="docs/media/sign-install.png" height="44" alt="Put it on a tablet"></h2>
+
+**iPad**
+1. Open [the game](https://zneb21.github.io/chatukcha/) in Safari.
+2. Tap Share, then **Add to Home Screen**. Keep **Open as Web App** on.
+3. Open it from the new icon.
+
+**Android**
+1. Open [the game](https://zneb21.github.io/chatukcha/) in Chrome.
+2. Open the menu, then **Add to Home screen** and **Install**.
+3. Open it from the new icon.
+
+There is also an [Android app you can build yourself](docs/ANDROID.md).
+
+<h2><img src="docs/media/sign-run.png" height="44" alt="Run it yourself"></h2>
 
 You need Node 24 and pnpm 10.
 
 ```sh
+git clone https://github.com/zneb21/chatukcha
+cd chatukcha
 pnpm install
 pnpm dev
 ```
 
-`pnpm check` runs the linter, types, tests and build. `pnpm test:e2e` plays the game in a real browser at both tablet sizes.
+`pnpm check` runs the linter, types, unit tests and build. For the browser tests, run `pnpm exec playwright install chromium webkit` once, then `pnpm test:e2e`.
 
-## About
+<h2><img src="docs/media/sign-thanks.png" height="44" alt="Thanks"></h2>
 
-An unofficial fan project, made for fun and not connected to the Cha Tuk Chak brand.
+This is an unofficial fan project, made for fun. It is not made by, paid for by or connected to the Cha Tuk Chak brand. Go and drink their tea. It is better than pixels.
 
-The code is under the MIT licence. The artwork is not included in that licence.
+The code is under the [MIT licence](LICENSE). The artwork, music and writing are not: please do not reuse them. Fonts and libraries are listed in [CREDITS.md](CREDITS.md).

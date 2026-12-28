@@ -3,6 +3,7 @@
 Usage: blender -b -P folk.py -- OUT PART PARTS, where PART of PARTS splits the cast between several runs.
 """
 import math
+import os
 import random
 import sys
 from pathlib import Path
@@ -882,6 +883,10 @@ def shift(names, m):
         bpy.data.objects[name].data.transform(Matrix(m.tolist()))
 
 
+# Who drives the tuk-tuk on the street.
+DRIVER = "dodong"
+
+
 def sculpt(look, out):
     """Every shot of one person: the layers used at the counter, then the whole figure on a chair."""
     global fitted
@@ -921,7 +926,8 @@ def sculpt(look, out):
     # Walking: both arms swing, seen above the counter only.
     swing = {"walk-1": (-20, 14), "walk-2": (-4, -4), "walk-3": (14, -20)}
     # Everyday guests only ever sit.
-    for shot in () if name.startswith("crowd") else ("body", "head", *arms, *swing):
+    wanted = os.environ.get("SHOTS", "").split()
+    for shot in () if wanted or name.startswith("crowd") else ("body", "head", *arms, *swing):
         fresh()
         if shot == "body":
             body(worn)
@@ -957,7 +963,10 @@ def sculpt(look, out):
                 shift(objects() - done, tipped)
         capture(out / f"{name}-{shot}", LEANING, SUNS, PITCH, 3)
     for facing in "rlb":
-        for act in ("sit", "lift", "sip", "nod", "show") if facing != "b" else ("sit", "nod"):
+        acts = ("sit", "lift", "sip", "nod", "show") if facing != "b" else ("sit", "nod")
+        for act in acts + (("drive",) if name == DRIVER and facing == "r" else ()):
+            if wanted and act not in wanted:
+                continue
             lean, turned, tipped = pose.seat(facing, pose.NOD if act == "nod" else 0)
             fresh()
             head(look, random.Random(name))
@@ -970,13 +979,20 @@ def sculpt(look, out):
             legs(look)
             near = -1 if facing == "r" else 1
             # The far hand lies on the knee, or opens while they talk. The near one keeps the drink.
-            if act == "show":
+            if act == "drive":
+                # Both hands on the handlebar.
+                for side, elbow, wrist in ((-1, (-50, -34, 34), (-20, -84, 50)), (1, (47, -34, 32), (22, -66, 44))):
+                    arm(look, side, lean, elbow, wrist)
+            elif act == "show":
                 arm(look, -near, lean, (-near * 50, -16, 30), (-near * 40, -40, 50), ((-near * 0.5, -0.7, 0.55), (0.8, 0, 0.5)))
             else:
                 arm(look, -near, lean, (-near * 47, -4, 30), (-near * 21, -22, 22), ((near * 0.25, -1, -0.12), (1, 0, 0)))
+            if act == "drive":
+                near = 0
             reach = {"lift": ((near * 53, -21, 38), (near * 12, -46, 56)), "sip": ((near * 54, -28, 48), (near * 9, -48, 82))}
-            arm(look, near, lean, *reach.get(act, ((near * 52, -14, 30), (near * 15, -41, 32))))
-            if facing != "b":
+            if near:
+                arm(look, near, lean, *reach.get(act, ((near * 52, -14, 30), (near * 15, -41, 32))))
+            if facing != "b" and near:
                 x, y, z = {"sip": (near * 5, -52, 80), "lift": (near * 6, -52, 55)}.get(act, (near * 7, -50, 30))
                 lathe(look.get("drink", "tea:5:"), x, y, z, [(6, 0), (8, 18)])
                 lathe("white:7:", x, y, z + 18, [(8.4, 0), (8.4, 3)])
@@ -1056,7 +1072,7 @@ def yaw_of(look):
 
 def main():
     out, part, parts = Path(sys.argv[-3]), int(sys.argv[-2]), int(sys.argv[-1])
-    only = __import__("os").environ.get("ONLY", "").split()
+    only = os.environ.get("ONLY", "").split()
     out.mkdir(parents=True, exist_ok=True)
     reset()
     for look in [l for l in everyone() if not only or l["name"] in only][part::parts]:

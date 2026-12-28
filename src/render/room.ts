@@ -75,7 +75,10 @@ export class Room extends Phaser.GameObjects.Container {
       box.add(scene.add.image(0, 0, `room-${this.time}`).setOrigin(0))
       this.street = new Street(scene, this.time)
       box.add(this.street)
-    } else box.add(scene.add.image(0, 0, atlas, 'counter').setOrigin(0))
+    } else {
+      box.add(scene.add.image(0, 0, atlas, 'counter').setOrigin(0))
+      for (const name of ['ware-shop-shadow', 'ware-shop']) if (scene.textures.get(atlas).has(name)) box.add(scene.add.image(0, 0, atlas, name).setOrigin(0))
+    }
     for (const slot of DECOR_ORDER) {
       const style = this.placed[slot]
       if (!style || FRONT.has(slot) !== front) continue

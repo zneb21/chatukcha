@@ -55,7 +55,7 @@ def picture(folder, time):
             q["level"][flat] -= sun[flat] * 0.8
         else:
             # At night the whole bench rests in one even light.
-            q["level"][flat] = np.where(q["level"][flat] < 4, 4.6, 5.0)
+            q["level"][flat] = np.where(q["level"][flat] < 4, 5.4, 6.0)
         # The terrazzo again, with far fewer chips than the counter in the shop.
         top = np.isin(q["who"], np.nonzero(q["names"] == "benchtop")[0] + 1)
         cx, cy = np.floor(q["p"][..., 0] / 2 + noise(np.floor(q["p"][..., 1] / 4), seed=48) * 5), np.floor(q["p"][..., 1] / 4)

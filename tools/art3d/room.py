@@ -144,6 +144,12 @@ def front_counter():
     z = COUNTER_Z
     box("barstone", X0, -160, z - 6, X1 - X0, 154 + COUNTER_Y, 6)
     box("slab", X0, COUNTER_Y - 9, z - 7, X1 - X0, 9, 8.6)
+    # The edge towards us: our orange panel with its round holes, laid flat, and a pale nose.
+    box("orange", X0, -84, z, X1 - X0, 21, 0.8)
+    box("cream", X0, -63, z, X1 - X0, 3, 1.4)
+    for i in range(int((X1 - X0) // 14)):
+        lathe("hole", X0 + 7 + i * 14, -73, z + 0.8, [(5, 0), (5, 0.3)], 24)
+    box("cream", X0, -120, z - 7, X1 - X0, 36, 9)
 
 
 def shade_makers():
@@ -490,21 +496,97 @@ def cat(style):
 
 
 def till(style):
-    x, y, t = -262, 70, COUNTER_Z
-    lathe("steel", x, y, t, [(11, 0), (11, 1.6), (2.6, 2.4), (2.6, 9)])
-    lo, hi = t + 8, t + 34
-    fy = lambda q: y - 6 + (q - lo) * 0.32
-    v = [(x - 21, fy(lo), lo), (x + 21, fy(lo), lo), (x + 21, fy(hi), hi), (x - 21, fy(hi), hi)]
-    mesh(v + [(a, b + 3, c) for a, b, c in v], [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (3, 2, 6, 7), (0, 3, 7, 4), (1, 5, 6, 2)], "white")
+    """A big touch screen for the orders, with its receipt printer and a plant."""
+    x, y, t = -250, 66, COUNTER_Z
+    box("steel", x - 15, y - 8, t, 30, 20, 2.4)
+    box("steel", x - 5, y + 2, t, 10, 5, 18)
+    lo, hi, w = t + 9, t + 54, 33
+    fy = lambda q: y - 9 + (q - lo) * 0.3
+    v = [(x - w, fy(lo), lo), (x + w, fy(lo), lo), (x + w, fy(hi), hi), (x - w, fy(hi), hi)]
+    mesh(v + [(a, b + 4, c) for a, b, c in v], [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (3, 2, 6, 7), (0, 3, 7, 4), (1, 5, 6, 2)], "white")
     put = lambda m, a, b, w, h, k=0.4: quad(m, [(x + a, fy(lo + b) - k, lo + b), (x + a + w, fy(lo + b) - k, lo + b), (x + a + w, fy(lo + b + h) - k, lo + b + h), (x + a, fy(lo + b + h) - k, lo + b + h)])
-    put("tealdeep", -19, 2, 38, 22)
-    for i, m in enumerate(("mango", "pink", "green", "tangerine", "cream", "enamel", "red", "gold", "grape")):
-        put(m, -17 + (i % 3) * 8, 3.6 + (i // 3) * 6.8, 6.6, 5.4, 0.8)
-    put("cream", 8, 3.6, 10, 19, 0.8)
+    put("tealdeep", -30, 3, 60, 39)
+    put("orange", -30, 35, 60, 7, 0.8)
+    for i in range(3):
+        put("cream", -27 + i * 11, 37.4, 8, 2.2, 1.2)
+    # Drinks to tap, each a small cup on its own tile, and the bill beside them.
+    for i, m in enumerate(("mango", "pink", "green", "tangerine", "cocoa", "red")):
+        a, b = -27 + (i % 3) * 12.4, 5.4 + (1 - i // 3) * 14.6
+        put("cream", a, b, 10.6, 12.6, 0.8)
+        put(m, a + 3, b + 2, 4.6, 6, 1.2)
+        put("white", a + 2.2, b + 8, 6.2, 1.8, 1.4)
+    put("cream", 12, 11, 16, 22, 0.8)
     for i in range(4):
-        put("tealdeep", 9.5, 7 + i * 4, 6, 1.2, 1.1)
-    lathe("clay", x + 38, y, t, [(7, 0), (8.6, 12), (9.4, 12.2), (9.4, 14)])
-    bush("leaf", x + 38, y, t + 20, 9, 60, 9, 4, 60)
+        put("tealdeep", 14, 15 + i * 4.4, 12 - i % 2 * 4, 1.3, 1.2)
+    put("mango", 12, 5.4, 16, 4.4, 0.8)
+    box("steel", x + 44, y - 9, t, 20, 20, 15)
+    box("tealdeep", x + 46, y - 5, t + 15, 16, 4, 0.6)
+    mesh([(x + 48, y - 3, t + 15), (x + 60, y - 3, t + 15), (x + 60, y - 1, t + 27), (x + 48, y - 1, t + 27)], [(0, 1, 2, 3)], "card", False)
+    for i in range(3):
+        box("steel", x + 50, y - 3.4 + i * 0.6, t + 17.5 + i * 3, 8 - i % 2 * 3, 0.4, 1)
+    lathe("clay", x + 82, y, t, [(7.6, 0), (9.4, 13), (10.2, 13.2), (10.2, 15.4)])
+    bush("leaf", x + 82, y, t + 23, 11, 70, 10, 5, 60)
+
+
+def ware(style):
+    """What always stands on our counter: the serving mat, the menu, cakes, and the things a barista reaches for."""
+    t = COUNTER_Z
+    # The mat where a finished drink lands.
+    box("cream", -66, 4, t, 132, 58, 1)
+    box("tealdeep", -63, 6.4, t + 1, 126, 53.4, 0.8)
+    for i in range(10):
+        box("teal", -56 + i * 11.6, 11, t + 1.8, 6, 44, 0.8)
+    # The menu, on a wooden foot.
+    x, y = -134, 64
+    box("slab", x - 17, y - 5, t, 34, 12, 5)
+    lean = lambda a, b, d=0.0: (x + a, y - 1 + b * 0.2 - d, t + 4 + b)
+    face = lambda m, a, b, c, e, d: mesh([lean(a, b, d), lean(c, b, d), lean(c, e, d), lean(a, e, d)], [(0, 1, 2, 3)], m, False)
+    face("orange", -15, 0, 15, 42, 0)
+    face("card", -13, 2, 13, 40, 0.5)
+    face("tealdeep", -10, 33, 10, 37, 0.9)
+    for i, m in enumerate(("tea", "green", "blossom", "mango")):
+        a, b = -10 + (i % 2) * 11, 20 - (i // 2) * 14
+        face(m, a + 1.6, b, a + 7.4, b + 8, 0.9)
+        face("tealdeep", a + 1.6, b + 8, a + 7.4, b + 9.6, 0.9)
+    # A cake on its stand, and buns on a second one.
+    stand(156, 62, t, 24)
+    lathe("bread", 156, 62, t + 14, [(18, 0), (18, 5)])
+    lathe("blossom", 156, 62, t + 19, [(18.4, 0), (18.4, 3)])
+    lathe("cream", 156, 62, t + 22, [(18, 0), (18, 5), (16, 6.4)])
+    for i in range(9):
+        a = i * math.tau / 9
+        ball("red", 156 + 13 * math.cos(a), 62 + 13 * math.sin(a), t + 30, 2.4)
+    ball("red", 156, 62, t + 30, 2.4)
+    # The tip jar.
+    lathe("enamel", 197, 60, t, [(9, 0), (10, 3), (10, 15), (8, 18)])
+    lathe("gold", 197, 60, t + 18, [(8, 0), (7, 1)])
+    for dx, dy, m in ((-3, 0, "green"), (3, 2, "grape")):
+        box(m, 197 + dx - 3, 60 + dy, t + 17, 6, 0.8, 9)
+    mesh([(192, 49, t + 6), (202, 49, t + 6), (202, 49, t + 13), (192, 49, t + 13)], [(0, 1, 2, 3)], "card", False)
+    # Nearer to us: tasting cups on a wooden tray, napkins, the bell, the notebook, and limes.
+    box("slab", -258, -44, t, 92, 42, 3)
+    for y0 in (-44, -5):
+        box("slab", -258, y0, t + 3, 92, 3, 3)
+    for i, m in enumerate(("tea", "green", "blossom", "mango")):
+        cup(-244 + i * 21.4, -23, t + 3, m, 1.15)
+    box("orange", -142, -36, t, 32, 25, 15)
+    box("cream", -138.6, -32.6, t + 15, 25.2, 18, 3)
+    box("white", -132, -25, t + 18, 12, 3, 4)
+    lathe("slab", 96, 24, t, [(12, 0), (12, 3)])
+    lathe("gold", 96, 24, t + 3, [(10.6, 0), (10.4, 3), (7, 7.6), (2, 9.4), (1.6, 11), (2.6, 12), (0.4, 13)])
+    v = lambda a, b, c: (136 + a * 0.97 - b * 0.2, -46 + a * 0.2 + b * 0.97, c)
+    leafs = lambda m, a0, b0, a1, b1, c: mesh([v(a0, b0, c), v(a1, b0, c), v(a1, b1, c), v(a0, b1, c)], [(0, 1, 2, 3)], m, False)
+    leafs("orange", -2, -2, 62, 44, t + 1)
+    leafs("card", 0, 0, 29, 42, t + 2.6)
+    leafs("card", 31, 0, 60, 42, t + 2.6)
+    for i in range(6):
+        leafs("steel", 4, 6 + i * 6, 25 - i % 3 * 5, 7.6 + i * 6, t + 3)
+    leafs("tea", 38, 8, 52, 24, t + 3)
+    leafs("tealdeep", 36, 24, 54, 27, t + 3.2)
+    tube("red", [v(64, 2, t + 3), v(74, 38, t + 3)], 1.4)
+    lathe("teal", 254, -24, t, [(9, 0), (10, 2), (21, 11), (22, 13), (20, 13), (12, 6)])
+    for i, (dx, dy, m) in enumerate(((-9, 3, "green"), (4, 6, "mango"), (-1, -5, "green"), (10, -2, "mango"), (1, 1, "green"))):
+        ball(m, 254 + dx, -24 + dy, t + 13 + (4 if i == 4 else 0), 6.4)
 
 
 def cups(style):
@@ -525,7 +607,7 @@ SLOTS = [
     (mural, ["sunset", "tea", "shapes"]), (sign, ["mango", "teal", "pink"]), (shelf, ["jars", "plants", "treasures"]),
     (window_plants, ["herbs", "cactus", "snake"]), (planter, ["moss", "fern", "flower"]), (tree, ["olive", "blossom", "maple"]), (rug, ["sun", "teal", "pink"]), (bench, ["cream", "rattan", "velvet"]),
     (cat, ["orange", "grey", "cream"]), (tables, ["marble", "wood", "teal"]), (chairs, ["orange", "bentwood", "green"]),
-    (stools, ["green", "mango", "wood"]), (lamps, ["dome", "stripe", "woven"]), (till, ["classic"]), (cups, ["party", "teal", "mango"]),
+    (stools, ["green", "mango", "wood"]), (lamps, ["dome", "stripe", "woven"]), (ware, ["shop"]), (till, ["classic"]), (cups, ["party", "teal", "mango"]),
 ]
 
 

@@ -1,6 +1,6 @@
 import Phaser from 'phaser'
 import { play } from '../audio/audio'
-import { drinkById, MENU } from '../content/menu'
+import { drinkById } from '../content/menu'
 import { allCharacters } from '../core/day'
 import type { Drink, Size } from '../core/drinks'
 import type { Character } from '../core/story'
@@ -143,7 +143,7 @@ export class Book extends Overlay {
       if (pin && i === 1) return
       new Button(this, x + 16 + i * 92, y + 12, name === 'recipes' ? 'Recipes' : 'People', { width: 88, font: 'small', ramp: tab === name ? 'mango' : 'wall', onTap: () => again({ tab: name, page: 0, chosen: undefined }) })
     })
-    const items = tab === 'recipes' ? (pin ? session.save.board.map(drinkById) : MENU.filter((d) => session.save.recipes.includes(d.id))) : allCharacters().filter((c) => (session.save.beats[c.id] ?? 0) > 0 && hasLook(this, c.id))
+    const items = tab === 'recipes' ? (pin ? session.save.board.map(drinkById) : session.save.recipes.map(drinkById)) : allCharacters().filter((c) => (session.save.beats[c.id] ?? 0) > 0 && hasLook(this, c.id))
     const pages = Math.max(1, Math.ceil(items.length / ROWS))
     const open = items.find((i) => i.id === chosen) ?? items[page * ROWS]
     items.slice(page * ROWS, (page + 1) * ROWS).forEach((item, i) => {

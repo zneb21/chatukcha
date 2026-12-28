@@ -1,5 +1,7 @@
 import type { Drink, Size } from './drinks'
 import type { Bottom } from './drinks'
+import type { Creation } from './creation'
+import { specialOf, type Week } from './endless'
 import type { Verdict } from './scoring'
 import type { Decor } from '../content/decor'
 import { STARTING_DECOR } from '../content/decor'
@@ -27,7 +29,9 @@ export interface Save {
   beats: Record<string, number>
   lessons: string[]
   /** The signature drink designed for the festival, if any. */
-  creation: { name: string; drinkId: string; addon: Bottom | null } | null
+  creation: Creation | null
+  /** Where the numbers stood when this week began. Only used after the festival. */
+  week?: Week
   stats: { served: number; bright: number; earned: number; tips: number; best: Record<string, number>; streak: number; longest: number }
   savedAt: number
 }
@@ -90,8 +94,9 @@ export function sell(save: Save, drink: Drink, size: Size, addon: Bottom | undef
   const price = verdict.mood === 'confused' ? Math.round(full / 2) : full
   const rate = verdict.mood === 'bright' ? 0.16 : verdict.mood === 'happy' ? 0.08 : 0
   const streak = 1 + Math.min(5, save.stats.streak) * 0.04
+  const special = specialOf(save) === drink.id ? 1.5 : 1
   const rush = save.pace === 'rush' ? 1.25 : 1
-  const tip = Math.round(full * rate * (0.5 + 0.5 * patience) * equipment(save).tips * streak * rush * (hints > 1 ? 0.9 : 1))
+  const tip = Math.round(full * rate * (0.5 + 0.5 * patience) * equipment(save).tips * streak * rush * special * (hints > 1 ? 0.9 : 1))
   const cost = Math.round(full * INGREDIENTS)
   return { price, cost, tip, net: price - cost + tip }
 }
@@ -122,7 +127,7 @@ export const recipesForSale = (save: Save) => MENU.filter((d) => !save.recipes.i
 export function buyRecipe(save: Save, id: string): Save | null {
   const price = recipePrice(drinkById(id))
   if (save.money < price || save.recipes.includes(id)) return null
-  const board = save.board.length < BOARD_SIZE ? [...save.board, id] : [...save.board.slice(1), id]
+  const board = save.board.length < BOARD_SIZE ? [...save.board, id] : [save.board[0]!, ...save.board.slice(2), id]
   return { ...save, money: save.money - price, recipes: [...save.recipes, id], board }
 }
 

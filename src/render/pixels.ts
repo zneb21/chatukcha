@@ -15,7 +15,7 @@ export class Pixels {
     this.data.fill(0)
   }
 
-  set(x: number, y: number, color: RGB) {
+  set(x: number, y: number, color: RGB, alpha = 255) {
     x = Math.round(x)
     y = Math.round(y)
     if (x < 0 || y < 0 || x >= this.width || y >= this.height) return
@@ -23,7 +23,7 @@ export class Pixels {
     this.data[i] = color[0]
     this.data[i + 1] = color[1]
     this.data[i + 2] = color[2]
-    this.data[i + 3] = 255
+    this.data[i + 3] = alpha
   }
 
   filled(x: number, y: number) {

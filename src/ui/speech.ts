@@ -2,12 +2,12 @@ import Phaser from 'phaser'
 import { speak } from '../audio/audio'
 import { tint } from '../render/palette'
 import type { StageScene } from '../scenes/stage'
-import { paperTexture } from './skin'
+import { bubbleTexture, buttonTexture } from './skin'
 
 const WIDTH = 372
 const HEIGHT = 74
 
-/** The paper a customer's words appear on. A tap finishes the line, another tap goes on. */
+/** The bubble a customer's words appear in. A tap finishes the line, another tap goes on. */
 export class Speech extends Phaser.GameObjects.Container {
   private text: Phaser.GameObjects.BitmapText
   private tag: Phaser.GameObjects.Container | null = null
@@ -20,7 +20,7 @@ export class Speech extends Phaser.GameObjects.Container {
     y: number,
   ) {
     super(stage, x, y)
-    const paper = stage.add.image(0, 0, paperTexture(stage, WIDTH, HEIGHT)).setOrigin(0)
+    const paper = stage.add.image(0, -10, bubbleTexture(stage, WIDTH, HEIGHT, 194)).setOrigin(0)
     this.text = stage.add.bitmapText(14, 14, 'big', '').setTint(tint('ink', 1)).setMaxWidth(WIDTH - 30)
     this.arrow = stage.add.image(WIDTH - 14, HEIGHT - 13, 'props', 'icon-next').setVisible(false)
     this.add([paper, this.text, this.arrow])
@@ -35,9 +35,9 @@ export class Speech extends Phaser.GameObjects.Container {
     this.tag?.destroy()
     this.tag = null
     if (!name) return
-    const label = this.stage.add.bitmapText(9, 4, 'small', name).setTint(tint('wall', 5))
-    const plate = this.stage.add.rectangle(0, 0, label.width + 17, 16, tint('teal', 1)).setOrigin(0).setStrokeStyle(1, tint('ink', 1))
-    this.tag = this.stage.add.container(10, -9, [plate, label])
+    const label = this.stage.add.bitmapText(12, 5, 'small', name).setTint(tint('ink', 1))
+    const plate = this.stage.add.image(0, 0, buttonTexture(this.stage, Math.ceil(label.width) + 24, 21, 'mango', 'idle')).setOrigin(0)
+    this.tag = this.stage.add.container(12, -12, [plate, label])
     this.add(this.tag)
   }
 

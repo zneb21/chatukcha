@@ -62,7 +62,7 @@ export function lookOf(cup: Made): CupLook {
     if (top === 'lemon') look.garnish ??= 'lemon'
     else if (top === 'berries') look.garnish = 'berries'
     else if (top === 'strawberry') look.garnish = 'strawberry'
-    else if (top === 'sugar') look.garnish = cup.torch > 0.4 ? 'brulee' : 'sugar'
+    else if (top === 'sugar') [look.garnish, look.char] = [cup.torch > 0.4 ? 'brulee' : 'sugar', cup.torch / 0.9]
     else look.dust = { ...DUSTS[top], dome: top === 'kataifi' }
   }
   return look

@@ -5,15 +5,17 @@ import type { Tea } from '../core/drinks'
 import { stream } from '../render/fx'
 import { TEA_TONES } from '../render/look'
 import { shade, tint } from '../render/palette'
-import { Pixels } from '../render/pixels'
 import { Glass } from '../render/pitcher'
-import { upload } from '../render/texture'
-import { anyTapStops, BASE_NAMES, reach, spout, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
+import { Dial } from '../ui/dial'
+import { trayTexture } from '../ui/skin'
+import { anyTapStops, BASE_NAMES, Grounds, reach, spout, stand, tray, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
 
-const RING = { x: 381, y: 228 }
-const BASE = 352
-const KETTLE = { x: 530, y: BASE }
-const GAUGE = { x: 300, y: 372, width: 164 }
+const RING = { x: 380, y: 228 }
+const BASE = 340
+const KETTLE = { x: 540, y: BASE }
+/** The panel that says what to do, with the steeping bar in it. */
+const PLAQUE = { x: 298, y: 363, width: 188, height: 45 }
+const GAUGE = { x: 306, y: 375, width: 172 }
 const STEEP_MAX = 12
 
 /** Station 1: scoop leaves into the cloth filter, pour water, and lift the filter at the right moment. */
@@ -23,8 +25,9 @@ export class BrewStation extends Phaser.GameObjects.Container implements Station
   private glass: Glass
   private kettle: Phaser.GameObjects.Image
   private flow: Phaser.GameObjects.Graphics
-  private gauge: Phaser.GameObjects.Container
-  private pointer: Phaser.GameObjects.Graphics
+  private gauge: Dial
+  private plaque: Phaser.GameObjects.Image
+  private grounds: Grounds
   private label: Phaser.GameObjects.BitmapText
   private pouring: ReturnType<typeof hum> | null = null
   private bubbling: ReturnType<typeof hum> | null = null
@@ -37,26 +40,38 @@ export class BrewStation extends Phaser.GameObjects.Container implements Station
     const { scene } = kitchen
     super(scene, 0, 0)
     const add = <T extends Phaser.GameObjects.GameObject>(o: T) => (this.add(o), o)
-    wallShelf(kitchen, this, ['tin', 'bowl', 'carton-milk'], 432)
+    wallShelf(kitchen, this, ['carton-milk', 'bowl', 'tin'], 372)
+    this.grounds = new Grounds(scene, this)
+    tray(kitchen, this, 'stone', 68, 312, 132 + (kitchen.stock.teas.length - 1) * 54, 366)
+    tray(kitchen, this, 'slate', 326, 314, 450, 358)
+    tray(kitchen, this, 'stone', 494, 318, 586, 360)
     kitchen.stock.teas.forEach((tea, i) => {
-      const jar = add(scene.add.image(104 + i * 58, 338, 'props', `jar-${tea}`).setOrigin(0.5, 1))
+      const jar = add(stand(scene.add.image(98 + i * 54, 334, 'props', `jar-${tea}`), `jar-${tea}`))
+      this.grounds.under(jar, 42)
       reach(jar, { down: (p) => this.takeScoop(tea, jar, p) })
-      add(scene.add.bitmapText(jar.x, 343, 'small', BASE_NAMES[tea].split(' ')[0]!).setOrigin(0.5, 0).setTint(tint('wall', 5)))
+      add(scene.add.bitmapText(jar.x, 352, 'small', BASE_NAMES[tea].split(' ')[0]!).setOrigin(0.5, 0).setTint(tint('ink', 1)))
       this.jars.set(tea, jar)
     })
-    add(scene.add.image(350, BASE, 'props', 'stand').setOrigin(0, 1))
-    this.glass = add(new Glass(scene, 384, BASE - 2, 'pitcher'))
-    this.filter = add(scene.add.image(356, 220, 'props', 'filter').setOrigin(0))
+    const rack = add(stand(scene.add.image(RING.x, BASE, 'props', 'stand'), 'stand'))
+    this.grounds.under(rack, 74)
+    this.glass = add(new Glass(scene, RING.x, BASE - 4, 'pitcher'))
+    this.filter = add(stand(scene.add.image(RING.x, RING.y, 'props', 'filter'), 'filter'))
     reach(this.filter, { tap: () => this.lift() }, 14)
     this.flow = add(scene.add.graphics())
-    this.kettle = add(scene.add.image(KETTLE.x, KETTLE.y, 'props', 'kettle').setOrigin(0.5, 1))
+    this.kettle = add(stand(scene.add.image(KETTLE.x, KETTLE.y, 'props', 'kettle'), 'kettle'))
+    this.grounds.under(this.kettle, 48)
     reach(this.kettle, { down: () => this.startPour(), up: () => this.stopPour() }, 8)
     scene.input.on('pointerup', this.release, this)
-    this.gauge = add(scene.add.container(GAUGE.x, GAUGE.y))
-    this.gauge.add(scene.add.image(0, 0, this.paintGauge()).setOrigin(0))
-    this.pointer = scene.add.graphics()
-    this.gauge.add(this.pointer)
-    this.label = add(scene.add.bitmapText(382, 392, 'small', '').setOrigin(0.5, 0).setTint(tint('wall', 5)))
+    this.plaque = add(scene.add.image(PLAQUE.x, PLAQUE.y, trayTexture(scene, PLAQUE.width, PLAQUE.height, 'slate')).setOrigin(0))
+    // Tea colours from pale to bitter.
+    const { steepGood: good, steepPerfect: perfect } = kitchen.gear
+    this.gauge = add(
+      new Dial(scene, GAUGE.x, GAUGE.y, GAUGE.width, STEEP_MAX, { from: IDEAL_STEEP - perfect, to: IDEAL_STEEP + perfect }, `steep-${good}-${perfect}`, (seconds) => {
+        const off = seconds - IDEAL_STEEP
+        return off < -good ? shade('mango', 4) : off > good ? shade('cocoa', 0) : Math.abs(off) <= perfect ? shade('red', 1.6) : off < 0 ? shade('cha', 3) : shade('red', 0)
+      }),
+    )
+    this.label = add(scene.add.bitmapText(392, 396, 'small', '').setOrigin(0.5, 0).setTint(tint('wall', 5)))
     this.refresh()
   }
 
@@ -71,31 +86,13 @@ export class BrewStation extends Phaser.GameObjects.Container implements Station
     super.destroy(fromScene)
   }
 
-  /** Tea colour cards from pale to bitter, with a gold bracket around the perfect moment. */
-  private paintGauge() {
-    const { gear } = this.kitchen
-    const p = new Pixels(GAUGE.width, 18)
-    const at = (seconds: number) => Math.round((seconds / STEEP_MAX) * (GAUGE.width - 8)) + 4
-    for (let y = 4; y < 15; y++)
-      for (let x = 1; x < GAUGE.width - 1; x++) {
-        const t = ((x - 4) / (GAUGE.width - 8)) * STEEP_MAX
-        const off = t - IDEAL_STEEP
-        const step = t < IDEAL_STEEP - gear.steepGood ? shade('mango', 4) : off > gear.steepGood ? shade('cocoa', 0) : Math.abs(off) <= gear.steepPerfect ? shade('red', 1.6) : off < 0 ? shade('cha', 3) : shade('red', 0)
-        p.set(x, y, y === 4 || y === 14 || x === 1 || x === GAUGE.width - 2 ? shade('ink', 1) : step)
-      }
-    const [a, b] = [at(IDEAL_STEEP - gear.steepPerfect), at(IDEAL_STEEP + gear.steepPerfect)]
-    for (const y of [2, 3, 15, 16]) p.row(a - 2, b + 2, y, shade('mango', y % 2 ? 3 : 4))
-    for (let y = 2; y < 17; y++) for (const x of [a - 2, a - 1, b + 1, b + 2]) p.set(x, y, shade('mango', 4))
-    return upload(this.scene, `steep-${gear.steepGood}-${gear.steepPerfect}`, p)
-  }
-
   private takeScoop(tea: Tea, jar: Phaser.GameObjects.Image, pointer: Phaser.Input.Pointer) {
     if (this.busy) return
     const { scene, bench, fx } = this.kitchen
     if (bench.brew.time !== null) return
     this.busy = true
     play('scoop')
-    const scoop = scene.add.image(jar.x, jar.y - 62, 'props', `scoop-${tea}`)
+    const scoop = scene.add.image(jar.x, jar.y - 56, 'props', `scoop-${tea}`)
     this.add(scoop)
     fx.spray(jar.x + this.offset(), jar.y - 60, TEA_TONES[tea].plain.ramp, 1, 6, { spread: 24, up: 50, size: 1 })
     let dragging = true
@@ -141,7 +138,7 @@ export class BrewStation extends Phaser.GameObjects.Container implements Station
     }
     this.pouring = hum('pour')
     anyTapStops(this.kitchen, () => this.pouring, () => this.stopPour(true))
-    const tip = spout('kettle', 30)
+    const tip = spout('kettle-30')
     this.kettle.setFrame('kettle-30').setOrigin(0.5).setPosition(Math.round(RING.x - tip.x), Math.round(RING.y - 26 - tip.y))
   }
 
@@ -150,7 +147,7 @@ export class BrewStation extends Phaser.GameObjects.Container implements Station
     this.pouring.stop()
     this.pouring = null
     this.flow.clear()
-    this.kettle.setFrame('kettle').setOrigin(0.5, 1).setPosition(KETTLE.x, KETTLE.y)
+    stand(this.kettle.setFrame('kettle'), 'kettle').setPosition(KETTLE.x, KETTLE.y)
     this.kitchen.bench.releaseKettle()
     if (this.kitchen.bench.brew.time !== null) {
       this.rang = false
@@ -169,7 +166,7 @@ export class BrewStation extends Phaser.GameObjects.Container implements Station
     this.busy = true
     play('lift')
     const x = RING.x + this.offset()
-    scene.tweens.add({ targets: this.filter, y: 176, duration: 170, ease: 'Back.out', yoyo: true, hold: 260 })
+    scene.tweens.add({ targets: this.filter, y: RING.y - 46, duration: 170, ease: 'Back.out', yoyo: true, hold: 260 })
     fx.spray(x, 286, TEA_TONES[tea].plain.ramp, 1.5, 12, { spread: 12, up: 10 })
     if (quality > 0.93) {
       play('ready')
@@ -188,11 +185,15 @@ export class BrewStation extends Phaser.GameObjects.Container implements Station
     this.filter.setFrame(brew.tea ? `filter-${brew.tea}${brew.time !== null ? '-wet' : ''}` : 'filter')
     this.gauge.setVisible(brew.time !== null)
     const scoops = brew.scoops ? `${brew.scoops} of ${SCOOPS} scoops` : ''
-    this.label.setText(brew.time !== null ? 'Lift the filter inside the gold marks' : brew.water > 0 ? 'Pour to the line' : scoops)
+    const text = brew.time !== null ? 'Lift the filter inside the gold marks' : brew.water > 0 ? 'Pour to the line' : scoops
+    this.label.setText(text)
+    this.label.setY(brew.time !== null ? 396 : 380)
+    this.plaque.setVisible(text !== '')
   }
 
   tick(seconds: number) {
     this.clock += seconds
+    this.grounds.tick()
     const { bench, fx, gear } = this.kitchen
     const { brew } = bench
     if (this.pouring) {
@@ -201,7 +202,7 @@ export class BrewStation extends Phaser.GameObjects.Container implements Station
         this.pouring.rate(0.85 + brew.water * 0.5)
         this.flow.clear()
         stream(this.flow, RING.x, RING.y - 26, RING.y - 2, 'blue', 4, 5, this.clock)
-        stream(this.flow, RING.x, 284, 344 - brew.water * 40, TEA_TONES[brew.tea!].plain.ramp, TEA_TONES[brew.tea!].plain.tone + 1.4, 3, this.clock + 1)
+        stream(this.flow, RING.x, 280, this.glass.y - this.glass.fillHeight(brew.water * 0.92), TEA_TONES[brew.tea!].plain.ramp, TEA_TONES[brew.tea!].plain.tone + 1.4, 3, this.clock + 1)
         if ((this.puff -= seconds) < 0) {
           this.puff = 0.2
           fx.show('splash', RING.x + this.offset(), RING.y - 10, { fps: 20 })
@@ -210,8 +211,7 @@ export class BrewStation extends Phaser.GameObjects.Container implements Station
     }
     if (brew.time !== null && !this.busy) {
       bench.steep(seconds)
-      const x = 4 + Math.min(1, brew.time / STEEP_MAX) * (GAUGE.width - 8)
-      this.pointer.clear().fillStyle(tint('ink', 1)).fillTriangle(x - 5, -7, x + 5, -7, x, 3).fillStyle(tint('white', 3)).fillTriangle(x - 3, -6, x + 3, -6, x, 1)
+      this.gauge.show(brew.time, this.clock)
       if (!this.rang && brew.time >= IDEAL_STEEP - gear.steepPerfect) {
         this.rang = true
         if (gear.bell) play('ready', { volume: 0.7 })
@@ -233,8 +233,8 @@ export class BrewStation extends Phaser.GameObjects.Container implements Station
 
   private drawLine() {
     if (!this.pouring) this.flow.clear()
-    const y = Math.round(BASE - 8 - WATER_LINE * 0.92 * 47)
-    for (let x = 366; x < 398; x += 4) this.flow.fillStyle(tint('red', 1.6)).fillRect(x, y, 2, 1)
+    const y = this.glass.y - this.glass.fillHeight(WATER_LINE * 0.92)
+    for (let x = -20; x < 21; x += 4) this.flow.fillStyle(tint('red', 1.6)).fillRect(this.glass.x + x, y + Math.round(11 * Math.sqrt(1 - (x / 21) ** 2)), 2, 1)
   }
 
   gesture(step: Step): Gesture {

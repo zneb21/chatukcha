@@ -4,10 +4,10 @@ import { tint, type Ramp } from './palette'
 import type { Time } from './room'
 
 /** The glass between the window bars, in sheet coordinates: left, right. */
-const PANES = [[0, 6], [12, 34], [40, 74], [80, 126], [132, 221]] as const
-const GLASS = { top: 122, bottom: 245 }
-const SKY = { top: 88, bottom: 117 }
-const PAVEMENT = 243
+const PANES = [[20, 64], [68, 115], [119, 166]] as const
+const GLASS = { top: 108, bottom: 222 }
+const SKY = { top: 84, bottom: 108 }
+const PAVEMENT = 234
 
 interface Walker {
   kind: 'person' | 'jeepney'
@@ -30,7 +30,7 @@ export class Street extends Phaser.GameObjects.Graphics {
   private walkers: Walker[] = []
   private next = 0.5
   private clock = 0
-  private drops = Array.from({ length: 46 }, () => ({ x: Math.random() * 230, y: Math.random() * 170, v: 210 + Math.random() * 120 }))
+  private drops = Array.from({ length: 46 }, () => ({ x: Math.random() * 170, y: Math.random() * 120, v: 210 + Math.random() * 120 }))
 
   constructor(
     scene: Phaser.Scene,
@@ -50,8 +50,9 @@ export class Street extends Phaser.GameObjects.Graphics {
       const bottom = Math.min(y + h, area.bottom)
       if (bottom <= top) continue
       for (const [from, to] of PANES) {
-        const left = Math.max(x, from)
-        const right = Math.min(x + w, to)
+        // The top corners of the glass are round.
+        const left = Math.max(x, area === SKY ? Math.max(from, 34) : from)
+        const right = Math.min(x + w, area === SKY ? Math.min(to, 152) : to)
         if (right > left) this.fillRect(left, top, right - left, bottom - top)
       }
     }
@@ -106,7 +107,7 @@ export class Street extends Phaser.GameObjects.Graphics {
       const kind = Math.random() < 0.14 ? 'jeepney' : 'person'
       const right = kind === 'jeepney' || Math.random() < 0.5
       this.walkers.push({
-        kind, x: right ? -72 : 236, speed: (right ? 1 : -1) * (kind === 'jeepney' ? 46 : 13 + Math.random() * 14),
+        kind, x: right ? -72 : 176, speed: (right ? 1 : -1) * (kind === 'jeepney' ? 46 : 13 + Math.random() * 14),
         tall: 33 + Math.floor(Math.random() * 7), shirt: pick(CLOTHES), skin: 2 + Math.random() * 2.4, hair: pick(['ink', 'ink', 'cocoa'] as const), legs: pick(['ink', 'blue', 'cocoa'] as const), bag: Math.random() < 0.4, phase: Math.random() * 6,
       })
     }
@@ -116,18 +117,18 @@ export class Street extends Phaser.GameObjects.Graphics {
       if (w.kind === 'jeepney') this.jeepney(w)
       else this.person(w)
     }
-    this.walkers = this.walkers.filter((w) => w.x > -80 && w.x < 240)
+    this.walkers = this.walkers.filter((w) => w.x > -80 && w.x < 180)
     if (this.time !== 'rain') return
     this.drops.forEach((d, i) => {
       if (settings.calm && i % 3) return
       d.y += d.v * seconds
       d.x += d.v * 0.12 * seconds
-      if (d.y > 165) {
+      if (d.y > 118) {
         d.y = -10
-        d.x = Math.random() * 230 - 14
+        d.x = Math.random() * 170 - 8
       }
-      this.block(d.x, 84 + d.y, 1, 5 + (i % 4), 'blue', 6, true)
-      if (d.y > 154 && i % 2) this.block(d.x - 2, PAVEMENT - 1, 5, 1, 'blue', 5)
+      this.block(d.x, 96 + d.y, 1, 5 + (i % 4), 'blue', 6, true)
+      if (d.y > 108 && i % 2) this.block(d.x - 2, PAVEMENT - 1, 5, 1, 'blue', 5)
     })
   }
 }

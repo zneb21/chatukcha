@@ -23,7 +23,7 @@ import { stockFor, type Gesture, type Kitchen, type Station } from '../stations/
 import { MixStation } from '../stations/mix'
 import { Button } from '../ui/button'
 import { GAME_LESSONS, Guide, LESSONS } from '../ui/guide'
-import { paperTexture } from '../ui/skin'
+import { buttonTexture, nicheTexture, paperTexture } from '../ui/skin'
 import { Slip } from '../ui/slip'
 import { Speech } from '../ui/speech'
 import { ART_HEIGHT, ART_WIDTH, StageScene } from './stage'
@@ -87,7 +87,7 @@ export class Shop extends StageScene {
     // Regulars may ask for drinks that are resting today, so the counter holds whatever is ordered as well.
     const wishes = this.today.visits.flatMap((v) => v.orders.map((o) => o.wish))
     const stock = stockFor([...new Set([...save.board, ...wishes.map((w) => w.drinkId)])].map(drinkById), [...new Set([...addons, ...wishes.flatMap((w) => (w.addon ? [w.addon] : []))])])
-    this.room = new Room(this, this.timeOfDay(), save.placed)
+    this.room = new Room(this, this.timeOfDay(), save.placed, save.day)
     const chapter = chapterFor(save.day)
     playMusic(chapter.music)
     heatMusic((save.stats.streak - 1) / 5)
@@ -168,13 +168,16 @@ export class Shop extends StageScene {
     const { view } = this
     // Day and money hang from the top edge like a small enamel sign.
     this.hudTop = this.add.container(view.left, view.top)
-    const plate = this.add.image(12, 10, paperTexture(this, 124, 26)).setOrigin(0)
-    const day = this.add.bitmapText(22, 16, 'small', `Day ${save.day}`).setTint(tint('teal', 1))
+    const day = this.add.bitmapText(22, 18, 'small', `Day ${save.day}`).setTint(tint('ink', 1))
+    const wide = Math.ceil(day.width) + 20
+    const plate = this.add.image(12, 10, buttonTexture(this, wide, 26, 'mango', 'idle')).setOrigin(0)
+    const till = this.add.image(wide + 17, 10, paperTexture(this, 88, 26)).setOrigin(0)
+    const coin = this.add.image(wide + 31, 22, 'props', 'icon-coin')
     this.shownMoney = save.money
-    this.money = this.add.bitmapText(126, 16, 'small', '').setOrigin(1, 0).setTint(tint('ink', 1))
+    this.money = this.add.bitmapText(wide + 95, 18, 'small', '').setOrigin(1, 0).setTint(tint('ink', 1))
     this.showMoney()
     this.pauseButton = new Button(this, view.width - 36, 10, '', { icon: 'icon-pause', width: 26, onTap: () => this.pause() })
-    this.hudTop.add([plate, day, this.money, this.pauseButton])
+    this.hudTop.add([plate, till, coin, day, this.money, this.pauseButton])
 
     this.bar = this.add.container(0, 0)
     this.slip = new Slip(this, 72, view.top + 10, this.bench, () => this.openBook())
@@ -201,11 +204,11 @@ export class Shop extends StageScene {
 
   private setPortrait(look: string) {
     this.portrait.removeAll(true)
-    const frame = this.add.image(10, 0, paperTexture(this, 60, 60)).setOrigin(0)
-    const head = this.add.image(40, 158, atlasFor(this, look), `${look}-head`).setOrigin(0.5, 1)
-    head.setCrop(0, 0, 140, 92)
-    head.setInteractive(new Phaser.Geom.Rectangle(40, 26, 60, 66), Phaser.Geom.Rectangle.Contains).on('pointerdown', () => this.askAgain())
-    this.sun = this.add.image(4, 56, 'props', 'sun-8')
+    const frame = this.add.image(-14, -4, nicheTexture(this, 88, 98)).setOrigin(0)
+    const head = this.add.image(-58, -48, atlasFor(this, look), `${look}-head`).setOrigin(0)
+    head.setCrop(48, 48, 80, 90)
+    head.setInteractive(new Phaser.Geom.Rectangle(44, 44, 88, 98), Phaser.Geom.Rectangle.Contains).on('pointerdown', () => this.askAgain())
+    this.sun = this.add.image(-10, 88, 'props', 'sun-8')
     this.portrait.add([frame, head, this.sun])
   }
 
@@ -249,6 +252,7 @@ export class Shop extends StageScene {
     const person = new Person(this, this.view.left - 80, COUNTER, visit.look)
     this.person = person
     this.room.people.add(person)
+    person.leanOn(this.room.resting)
     play('door')
     // Company stands behind, spread to both sides.
     const company = (plan.company ?? []).map((look, i) => {
@@ -553,6 +557,7 @@ export class Shop extends StageScene {
   private async tour() {
     const guide = new Person(this, this.view.left - 80, COUNTER, 'pnok')
     this.room.people.add(guide)
+    guide.leanOn(this.room.resting)
     play('door')
     await guide.walkTo(STAND)
     const spot = this.add.graphics()

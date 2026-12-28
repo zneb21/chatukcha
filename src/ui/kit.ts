@@ -1,9 +1,9 @@
 import type Phaser from 'phaser'
 import { session } from '../game/session'
 import { tint, type Ramp } from '../render/palette'
-import { ribbonTexture } from '../render/fx'
 import type { StageScene } from '../scenes/stage'
 import { Button } from './button'
+import { paperTexture, signTexture } from './skin'
 
 export function label(scene: Phaser.Scene, x: number, y: number, text: string, options: { font?: 'big' | 'small'; ramp?: Ramp; step?: number; width?: number; align?: 0 | 0.5 | 1 } = {}) {
   const { font = 'small', ramp = 'ink', step = 1, width, align = 0 } = options
@@ -15,15 +15,22 @@ export function label(scene: Phaser.Scene, x: number, y: number, text: string, o
   return t
 }
 
-/** A heading on a painted ribbon. */
+/** A heading on a sign with light bulbs. */
 export function heading(scene: Phaser.Scene, x: number, y: number, text: string, ramp: Ramp = 'red') {
   const words = scene.add.bitmapText(0, 0, 'big', text).setTint(tint('wall', 5))
-  const cloth = scene.add.image(0, 0, ribbonTexture(scene, Math.ceil(words.width) + 70, ramp))
+  const cloth = scene.add.image(0, 0, signTexture(scene, Math.ceil(words.width) + 48, ramp))
   words.setPosition(-Math.round(words.width / 2), -9)
   return scene.add.container(x, y, [cloth, words])
 }
 
 export const pesos = (amount: number) => `₱${Math.round(amount).toLocaleString('en-US')}`
+
+/** What is in the till, on a small plate. Returns the number, so it can change. */
+export function purse(scene: Phaser.Scene, right: number, y: number, amount: number, width = 96) {
+  scene.add.image(right - width, y, paperTexture(scene, width, 26)).setOrigin(0)
+  scene.add.image(right - width + 14, y + 12, 'props', 'icon-coin')
+  return label(scene, right - 11, y + 8, pesos(amount), { align: 1 })
+}
 
 /** Moves between the evening screens. */
 export function eveningBar(scene: StageScene, active: 'Supplier' | 'Decorate' | 'Book', tab?: 'recipes' | 'tools' | 'board') {

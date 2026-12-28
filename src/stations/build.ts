@@ -2,21 +2,20 @@ import Phaser from 'phaser'
 import { hum, play, playNote } from '../audio/audio'
 import type { Step } from '../core/bench'
 import type { Bottom, Foam, Liquid, Size, Swirl, Top } from '../core/drinks'
-import { CUPS } from '../render/cup'
+import { CUPS, RISE } from '../render/cup'
 import { CupView } from '../render/cupView'
 import { stream } from '../render/fx'
 import { EXTRA_TONES, lookOf, mixTone, TEA_TONES } from '../render/look'
 import { tint } from '../render/palette'
 import { Glass } from '../render/pitcher'
 import { Button } from '../ui/button'
-import { shelfTexture } from '../ui/skin'
-import { anyTapStops, EXTRA_NAMES, reach, spout, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
+import { anyTapStops, ART, EXTRA_NAMES, Grounds, LEDGE, pourer, reach, spout, stand, tray, UPPER, upperShelf, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
 
-const CUP = { x: 350, y: 398 }
-const ICE = { x: 460, y: 398 }
-const TORCH = { x: 500, y: 316 }
-const SEALER = { x: 585, y: 400 }
-const SOURCES: Record<Liquid, { x: number; y: number }> = { lemonade: { x: 96, y: 396 }, milk: { x: 146, y: 396 }, mix: { x: 220, y: 396 } }
+const CUP = { x: 350, y: 388 }
+const ICE = { x: 468, y: 378 }
+const TORCH = { x: 480, y: 296 }
+const SEALER = { x: 568, y: 384 }
+const SOURCES: Record<Liquid, { x: number; y: number }> = { lemonade: { x: 92, y: 388 }, milk: { x: 144, y: 388 }, mix: { x: 204, y: 386 } }
 const ICE_NAMES = ['No ice', 'Less ice', 'Regular ice']
 type Extra = Bottom | Swirl | Foam | Top
 
@@ -29,6 +28,10 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
   private page = 0
   private sources = new Map<Liquid, { box: Phaser.GameObjects.Container; glass?: Glass }>()
   private cup: CupView | null = null
+  private grounds: Grounds
+  private pageGrounds = new Map<Phaser.GameObjects.Container, Grounds>()
+  private warmth: Phaser.GameObjects.Rectangle
+  private steam = 0
   private cupSpot: Phaser.GameObjects.Graphics
   /** Behind the cup, for the moment it is finished. */
   private halo: Phaser.GameObjects.Container
@@ -39,7 +42,7 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
   private iceNote: Phaser.GameObjects.BitmapText
   private serveButton: Button
   private tubNote: Phaser.GameObjects.BitmapText
-  private pouring: { liquid: Liquid; sound: ReturnType<typeof hum>; flying: Phaser.GameObjects.Image } | null = null
+  private pouring: { liquid: Liquid; sound: ReturnType<typeof hum>; flying: Phaser.GameObjects.Container } | null = null
   private piping: { kind: Foam; tub: Phaser.GameObjects.Image; home: { x: number; y: number }; sound: ReturnType<typeof hum> } | null = null
   private tool: { kind: 'swirl'; swirl: Swirl; image: Phaser.GameObjects.Image } | { kind: 'torch'; image: Phaser.GameObjects.Image } | null = null
   private flame: Phaser.GameObjects.Sprite | null = null
@@ -47,6 +50,7 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
   private rub: { x: number; y: number } | null = null
   private clock = 0
   private dirty = false
+  private wasHot = false
   private busy = false
 
   constructor(private kitchen: Kitchen) {
@@ -55,18 +59,28 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
     const add = <T extends Phaser.GameObjects.GameObject>(o: T) => (this.add(o), o)
 
     if (!stock.bottoms.length && !stock.swirls.length && !stock.foams.length && !stock.tops.length) wallShelf(kitchen, this, ['cup', 'cup', 'cup', 'cup', 'tin'], 250)
+    /** Tubs sit in containers that swap, so each page keeps its own shadows. */
+    const grounds = (box: Phaser.GameObjects.Container) => {
+      const known = this.pageGrounds.get(box) ?? new Grounds(scene, box)
+      this.pageGrounds.set(box, known)
+      return known
+    }
     const inside: Extra[] = [...stock.swirls, ...stock.bottoms]
     const above: Extra[] = [...stock.foams, ...stock.tops]
     const groups = [inside, above]
     if (inside.length + above.length)
       groups.forEach((list, page) => {
         const box = add(scene.add.container())
-        const rows = Math.max(1, Math.ceil(Math.max(inside.length, above.length) / 7))
-        for (let r = 0; r < Math.ceil(list.length / 7); r++) box.add(scene.add.image(236, (rows === 1 ? 222 : 168 + r * 56) - 2, shelfTexture(scene, 342)).setOrigin(0))
+        // The ledge holds eleven. Anything more goes on the wall shelf above it.
+        const row = Math.min(11, list.length)
+        const over = list.length - row
+        if (over > 0) upperShelf(kitchen, box, 236, 20 + over * 48)
         list.forEach((extra, i) => {
-          const row = Math.floor(i / 7)
-          const tub = scene.add.image(262 + (i % 7) * 48, rows === 1 ? 222 : 168 + row * 56, 'props', `tub-${extra}`).setOrigin(0.5, 1)
+          const low = i < row
+          const x = low ? 352 - ((row - 1) * 48) / 2 + i * 48 : 270 + (i - row) * 48
+          const tub = stand(scene.add.image(Math.round(x), low ? LEDGE : UPPER, 'props', `tub-${extra}`), `tub-${extra}`)
           box.add(tub)
+          if (low) grounds(box).under(tub, 40, 0, { depth: 14, box: true })
           this.tubs.set(`${page}:${extra}`, tub)
           if (page === 0 && (stock.swirls as Extra[]).includes(extra)) reach(tub, { down: () => this.pickSwirl(extra as Swirl) }, 0)
           else if (page === 0) reach(tub, { tap: () => this.dropBottom(extra as Bottom, tub) }, 0)
@@ -77,16 +91,22 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
       })
     if (inside.length && above.length)
       ['In the cup', 'On top'].forEach((text, i) => {
-        const button = new Button(scene, 240 + i * 84, 236, text, { font: 'small', width: 80, height: 24, onTap: () => this.showPage(i) })
+        const button = new Button(scene, 268 + i * 84, 208, text, { font: 'small', width: 80, height: 24, onTap: () => this.showPage(i) })
         this.pageButtons.push(add(button))
       })
-    this.tubNote = add(scene.add.bitmapText(572, 238, 'small', '').setOrigin(1, 0).setTint(tint('ink', 1)))
+    this.tubNote = add(scene.add.bitmapText(640, 216, 'small', '').setOrigin(1, 0).setTint(tint('ink', 1)))
+
+    this.grounds = new Grounds(scene, this)
+    tray(kitchen, this, 'stone', 62, 252, 264, 408)
+    tray(kitchen, this, 'slate', 288, 344, 414, 408)
+    tray(kitchen, this, 'stone', 426, 252, 644, 408)
 
     stock.sizes.forEach((size, i) => {
-      const view = new CupView(scene, 92 + i * 46, 318, `small${size}`, { layers: [] })
+      const view = new CupView(scene, 94 + i * 48, 300, `small${size}`, { layers: [] })
       add(view)
+      this.grounds.under(view, 18)
       reach(view, { tap: () => this.choose(size) }, 4)
-      add(scene.add.bitmapText(view.x, 320, 'small', { R: 'Regular', L: 'Large', T: 'Titan' }[size]).setOrigin(0.5, 0).setTint(tint('wall', 5)))
+      add(scene.add.bitmapText(view.x, 308, 'small', { R: 'Regular', L: 'Large', T: 'Titan' }[size]).setOrigin(0.5, 0).setTint(tint('ink', 1)))
       this.sizes.set(size, view)
     })
 
@@ -100,27 +120,32 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
         reach(glass.glass, { down: () => this.startPour('mix'), up: () => this.stopPour() }, 6)
         this.sources.set('mix', { box, glass })
       } else {
-        const carton = scene.add.image(0, 0, 'props', `carton-${liquid}`).setOrigin(0.5, 1)
+        const carton = stand(scene.add.image(0, 0, 'props', `carton-${liquid}`), `carton-${liquid}`)
         reach(carton, { down: () => this.startPour(liquid), up: () => this.stopPour() }, 4)
         box.add(carton)
         this.sources.set(liquid, { box })
       }
+      this.grounds.under(box, liquid === 'mix' ? 44 : 36, 0, { box: liquid !== 'mix' })
     }
 
-    const bucket = add(scene.add.image(ICE.x, ICE.y, 'props', 'ice').setOrigin(0.5, 1))
+    const bucket = add(stand(scene.add.image(ICE.x, ICE.y, 'props', 'ice'), 'ice'))
+    this.grounds.under(bucket, 50)
     reach(bucket, { tap: () => this.addIce() })
-    this.iceNote = add(scene.add.bitmapText(ICE.x, ICE.y + 1, 'small', '').setOrigin(0.5, 0).setTint(tint('wall', 5)))
+    this.iceNote = add(scene.add.bitmapText(ICE.x, ICE.y + 17, 'small', '').setOrigin(0.5, 0).setTint(tint('ink', 1)))
     if (stock.torch) {
-      this.torch = add(scene.add.image(TORCH.x, TORCH.y, 'props', 'torch').setOrigin(0.5, 1))
+      this.torch = add(stand(scene.add.image(TORCH.x, TORCH.y, 'props', 'torch'), 'torch'))
+      this.grounds.under(this.torch, 25)
       reach(this.torch, { down: () => this.pickTorch() })
     }
-    this.sealer = add(scene.add.image(SEALER.x, SEALER.y, 'props', 'sealer').setOrigin(0.5, 1))
+    this.sealer = add(stand(scene.add.image(SEALER.x, SEALER.y, 'props', 'sealer'), 'sealer'))
+    this.grounds.under(this.sealer, 90, 0, { depth: 28, dy: 6, box: true })
     reach(this.sealer, { tap: () => this.seal() })
     this.cupSpot = add(scene.add.graphics())
     this.halo = add(scene.add.container())
+    this.warmth = add(scene.add.rectangle(0, 0, 704, 448, tint('mango', 2)).setOrigin(0).setAlpha(0))
     this.flow = add(scene.add.graphics())
     this.lines = add(scene.add.graphics())
-    this.serveButton = add(new Button(scene, 420, 330, 'Serve!', { ramp: 'mango', width: 84, height: 34, onTap: () => this.serve() }))
+    this.serveButton = add(new Button(scene, 436, 204, 'Serve!', { ramp: 'mango', width: 84, height: 34, onTap: () => this.serve() }))
     this.serveButton.setVisible(false)
     scene.input.on('pointerup', this.release, this)
     this.showPage(0)
@@ -267,7 +292,7 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
     this.say('Sweep the flame over the sugar')
     bench.startStroke()
     this.torch.setVisible(false)
-    const image = this.scene.add.image(CUP.x + 64, this.rim - 16, 'props', 'torch-25')
+    const image = this.scene.add.image(CUP.x + 66, this.rim + 4, 'props', 'torch-25')
     this.add(image)
     this.tool = { kind: 'torch', image }
   }
@@ -312,15 +337,22 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
     if (this.tool?.kind !== 'torch') return
     const before = bench.cup.torch
     if (near) {
-      this.tool.image.setPosition(Math.round(Phaser.Math.Clamp(at.x, CUP.x - 26, CUP.x + 26) + 58), this.rim - 14)
+      // The flame starts at the nozzle and licks over the sugar.
+      const art = ART['torch-25']!
+      const nozzle = { x: Math.round(Phaser.Math.Clamp(at.x, CUP.x - 20, CUP.x + 26) + 22), y: this.rim - 12 }
+      this.tool.image.setPosition(nozzle.x + art.w / 2 - art.tip![0]!, nozzle.y + art.h / 2 - art.tip![1]!)
       this.roar ??= hum('torch')
       this.flame ??= fx.show('flame', 0, 0, { loop: true, parent: this, flip: false })
-      this.flame.setPosition(this.tool.image.x - 58, this.rim - 6)
+      this.flame.setPosition(nozzle.x - 22, nozzle.y + 7)
       const moving = this.rub ? Math.abs(at.x - this.rub.x) > 0.4 : false
       bench.torch(seconds * (moving ? 0.34 : 0.62))
       this.rub = at
       this.dirty = true
-      if (Math.random() < 0.3) fx.spray(this.flame.x + this.offset(), this.rim, 'mango', 3, 1, { spread: 30, up: 70, size: 1, gravity: 60 })
+      if (Math.random() < 0.45) fx.spray(this.flame.x + this.offset(), this.rim, 'mango', 3, 1, { spread: 34, up: 90, size: Math.random() < 0.3 ? 2 : 1, gravity: 40 })
+      if ((this.steam -= seconds) < 0) {
+        this.steam = 0.3
+        fx.show('steam', this.flame.x + this.offset() + (Math.random() - 0.5) * 20, this.rim - 26, { fps: 11 })
+      }
       if (before < 0.9 && bench.cup.torch >= 0.9) {
         play('ready')
         fx.show('flick', CUP.x + this.offset(), this.rim - 8)
@@ -350,9 +382,9 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
     }
     if (bench.level >= 1) return this.no(box, 'The cup is full')
     bench.startStroke()
-    const kind = liquid === 'mix' ? 'pitcher' : 'carton'
-    const tip = spout(kind, 60)
-    const flying = scene.add.image(Math.round(CUP.x - tip.x), Math.round(this.rim - 22 - tip.y), 'props', liquid === 'mix' ? 'pitcher-60' : `carton-${liquid}-60`)
+    const frame = liquid === 'mix' ? 'pitcher-60' : (`carton-${liquid}-60` as const)
+    const tip = spout(frame)
+    const flying = pourer(scene, frame, liquid === 'mix' ? mixTone(bench.mix) : TEA_TONES[liquid].plain).setPosition(Math.round(CUP.x - tip.x), Math.round(this.rim - 24 - tip.y))
     this.add(flying)
     box.setVisible(false)
     this.pouring = { liquid, sound: hum('pour'), flying }
@@ -425,18 +457,20 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
     this.add(small)
     this.cup?.setVisible(false)
     play('slide')
-    const plate = SEALER.x - 26
+    const { plate: spot, foot } = ART.sealer!
+    const plate = SEALER.x + spot![0]! - foot[0]!
+    const deck = SEALER.y + spot![1]! - foot[1]!
     scene.tweens.chain({
       targets: small,
       tweens: [
-        { x: plate, y: SEALER.y - 14, duration: 200, ease: 'Quad.inOut' },
+        { x: plate, y: deck, duration: 200, ease: 'Quad.inOut' },
         { x: plate, duration: 90, onComplete: () => {
           this.sealer.setFrame('sealer-down')
           play('seal')
           fx.freeze(60)
           small.look = lookOf(bench.cup)
           small.repaint()
-          fx.show('dust', plate + this.offset(), SEALER.y - 16, { fps: 16 })
+          fx.show('dust', plate + this.offset(), deck, { fps: 16 })
           fx.show('steam', plate + this.offset() - 16, SEALER.y - 70, { fps: 14 })
           fx.show('steam', plate + this.offset() + 16, SEALER.y - 76, { fps: 12 })
         } },
@@ -502,7 +536,7 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
     this.iceNote.setText(ICE_NAMES[cup.ice] ?? '')
     this.serveButton.setVisible(cup.sealed && !this.busy)
     this.cupSpot.clear()
-    if (!cup.size) for (let i = 0; i < 24; i++) this.cupSpot.fillStyle(tint('wall', 5)).fillRect(Math.round(CUP.x + Math.cos((i / 24) * Math.PI * 2) * 24) - 1, Math.round(CUP.y - 5 + Math.sin((i / 24) * Math.PI * 2) * 6), 2, 1)
+    if (!cup.size) for (let i = 0; i < 24; i++) this.cupSpot.fillStyle(tint('wall', 5)).fillRect(Math.round(CUP.x + Math.cos((i / 24) * Math.PI * 2) * 24) - 1, Math.round(CUP.y + Math.sin((i / 24) * Math.PI * 2) * 11), 2, 1)
     this.drawLines()
   }
 
@@ -523,7 +557,7 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
       const y = this.levelY(mark)
       const w = half(y)
       const color = i === marks.length - 1 ? tint('red', 1.6) : tint('teal', 2)
-      for (let x = -w + 2; x < w - 2; x += 5) g.fillStyle(color).fillRect(CUP.x + x, y, 3, 1)
+      for (let x = -w + 2; x < w - 2; x += 4) g.fillStyle(color).fillRect(CUP.x + x, y + Math.round(w * RISE * Math.sqrt(1 - (x / w) ** 2)), 2, 1)
       g.fillStyle(color).fillTriangle(CUP.x + w + 3, y, CUP.x + w + 9, y - 4, CUP.x + w + 9, y + 4)
     })
     const foam = pinned?.recipe.foam
@@ -555,9 +589,18 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
       stream(this.flow, CUP.x + 4, this.rim - 24, this.rim - (bench.cup.foam?.amount ?? 0) * 6, tone.ramp, tone.tone, 8, this.clock * 0.3)
       this.dirty = true
     }
+    this.grounds.tick()
+    for (const g of this.pageGrounds.values()) g.tick()
+    // The whole bench warms a little while the flame is on, and cools when it leaves.
+    const warm = this.flame ? 0.13 : 0
+    this.warmth.setAlpha(Math.abs(this.warmth.alpha - warm) < 0.01 ? warm : this.warmth.alpha + (warm - this.warmth.alpha) * Math.min(1, seconds * 7))
+    if (Boolean(this.flame) !== this.wasHot) {
+      this.wasHot = Boolean(this.flame)
+      this.dirty = true
+    }
     if (this.dirty && this.cup) {
       this.dirty = false
-      this.cup.look = { ...lookOf(bench.cup), slosh: this.pouring ? 2.5 * Math.sin(this.clock * 12) : 0 }
+      this.cup.look = { ...lookOf(bench.cup), hot: this.wasHot, slosh: this.pouring ? 2.5 * Math.sin(this.clock * 12) : 0 }
       this.cup.repaint()
       this.drawLines()
     }

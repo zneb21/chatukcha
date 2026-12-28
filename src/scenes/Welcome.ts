@@ -1,17 +1,19 @@
 import Phaser from 'phaser'
 import { play, playMusic, playNote } from '../audio/audio'
 import { BRAND } from '../brand'
+import { street } from '../game/assets'
 import { session } from '../game/session'
 import { detectTablet, isInstalled } from '../platform/device'
 import { install, pwa } from '../platform/pwa'
 import { Fx } from '../render/fx'
 import { tint } from '../render/palette'
 import { Room } from '../render/room'
-import { spout } from '../stations/kitchen'
+import { spout, stand } from '../stations/kitchen'
 import { Button } from '../ui/button'
 import { heading, label } from '../ui/kit'
-import { paperTexture } from '../ui/skin'
+import { panel } from '../ui/skin'
 import { StageScene } from './stage'
+import { ROAD } from './Title'
 
 const CARDS = [
   { title: `Welcome to ${BRAND.title}`, text: 'A tiny Thai tea shop in a sunny arcade. It just became yours.' },
@@ -57,15 +59,15 @@ export class Welcome extends StageScene {
     const { view, page } = this
     const card = CARDS[page]!
     if (page === 0) {
-      this.picture.add(this.add.image(0, 0, 'front').setOrigin(0))
-      const tuktuk = this.add.image(view.left - 120, 340, 'title', 'tuktuk-0').setOrigin(0)
+      this.picture.add(this.add.image(0, 0, street()).setOrigin(0))
+      const tuktuk = this.add.image(view.left - 180, ROAD, 'title', 'tuktuk-0').setOrigin(0, 1)
       this.picture.add(tuktuk)
-      this.tweens.add({ targets: tuktuk, x: 110, duration: 1800, ease: 'Cubic.out' })
+      this.tweens.add({ targets: tuktuk, x: 84, duration: 1800, ease: 'Cubic.out' })
     } else if (page === 1) {
       this.picture.add(this.add.image(0, 0, 'bench-morning').setOrigin(0))
       const g = this.add.graphics()
       const upper = this.add.image(0, 0, 'props', 'steel-60')
-      this.picture.add([this.add.image(view.cx, 330, 'props', 'steel').setOrigin(0.5, 1), g, upper])
+      this.picture.add([stand(this.add.image(view.cx, 322, 'props', 'steel'), 'steel'), g, upper])
       this.tea = { g, upper }
     } else {
       this.room = new Room(this, 'morning', { till: 'classic' })
@@ -81,14 +83,14 @@ export class Welcome extends StageScene {
     }
     const y = 358
     const note = this.add.container(view.cx, y)
-    note.add(this.add.image(0, 0, paperTexture(this, 440, 76)).setOrigin(0.5, 0))
+    note.add(panel(this, 0, 0, 556, 72, 0.5))
     note.add(heading(this, 0, 2, card.title))
-    note.add(label(this, 0, 28, card.text, { align: 0.5, width: 400 }))
-    for (let i = 0; i < CARDS.length; i++) note.add(this.add.rectangle(-16 + i * 16, 60, 8, 4, tint(i === page ? 'red' : 'wood', i === page ? 1.6 : 5)))
+    note.add(label(this, 0, 28, card.text, { align: 0.5, width: 380 }))
+    for (let i = 0; i < CARDS.length; i++) note.add(this.add.rectangle(-16 + i * 16, 58, 8, 4, tint(i === page ? 'red' : 'wood', i === page ? 1.6 : 5)))
     note.setY(470)
     this.tweens.add({ targets: note, y, duration: 380, ease: 'Back.out', delay: 200 })
-    new Button(this, 566, 388, page < 2 ? 'Next' : 'Start', { width: 70, height: 34, onTap: () => this.turn() })
-    if (page < 2) new Button(this, 70, 392, 'Skip', { font: 'small', ramp: 'wall', width: 56, onTap: () => this.finish() })
+    note.add(new Button(this, 198, 28, page < 2 ? 'Next' : 'Start', { width: 70, height: 34, onTap: () => this.turn() }))
+    if (page < 2) note.add(new Button(this, -268, 32, 'Skip', { font: 'small', ramp: 'wall', width: 56, onTap: () => this.finish() }))
     // Postcards can also be swiped.
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
       if (p.downX - p.upX > 60) this.turn()
@@ -111,9 +113,9 @@ export class Welcome extends StageScene {
   private installHelp() {
     const { view } = this
     const tablet = detectTablet(navigator) === 'android' ? 'android' : 'ipad'
-    this.picture.add(this.add.image(0, 0, 'front').setOrigin(0))
+    this.picture.add(this.add.image(0, 0, street()).setOrigin(0))
     const y = view.top + 60
-    this.add.image(view.cx, y, paperTexture(this, 400, 226)).setOrigin(0.5, 0)
+    panel(this, view.cx, y, 400, 226, 0.5)
     heading(this, view.cx, y + 4, 'Keep the shop on your tablet', 'teal')
     label(this, view.cx, y + 34, 'As an app it is full screen, plays without internet, and keeps your save safe.', { align: 0.5, width: 340 })
     INSTALL[tablet].forEach((step, i) => {
@@ -132,7 +134,7 @@ export class Welcome extends StageScene {
     // The signature pull, looping.
     const { g, upper } = this.tea
     const h = (1 - Math.cos(this.clock * 3)) / 2
-    const tip = spout('steel', 60)
+    const tip = spout('steel-60')
     const x = this.view.cx + 4
     const y = 236 - h * 116
     upper.setPosition(Math.round(x - tip.x), Math.round(y - tip.y))

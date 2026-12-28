@@ -9,7 +9,7 @@ import { tint } from '../render/palette'
 import { hasLook, Person } from '../render/person'
 import { Button } from '../ui/button'
 import { heading, label, pesos } from '../ui/kit'
-import { paperTexture } from '../ui/skin'
+import { knobTexture, nicheTexture, panel, switchTexture, trackTexture } from '../ui/skin'
 import { recipeLines } from '../ui/slip'
 import { StageScene } from './stage'
 import { drinkPicture } from './Supplier'
@@ -22,9 +22,9 @@ abstract class Overlay extends StageScene {
     this.from = from
     this.scene.bringToTop()
     const { view } = this
-    this.add.rectangle(view.left, view.top, view.width, view.height, tint('ink', 1), 0.62).setOrigin(0).setInteractive()
+    this.add.rectangle(view.left, view.top, view.width, view.height, tint('ink', 1), 0.55).setOrigin(0).setInteractive()
     const y = view.top + Math.round((view.height - height) / 2)
-    this.add.image(view.cx, y, paperTexture(this, width, height)).setOrigin(0.5, 0)
+    panel(this, view.cx, y, width, height, 0.5)
     play('page')
     return { x: view.cx - width / 2, y }
   }
@@ -75,13 +75,15 @@ export class Settings extends Overlay {
     toggles.forEach(([key, text, help], i) => {
       const bx = x + 22 + (i % 2) * 202
       const by = y + 144 + Math.floor(i / 2) * 46
-      const button = new Button(this, bx, by, '', { width: 30, height: 26, ramp: settings[key] ? 'mango' : 'wall', ...(settings[key] ? { icon: 'icon-check' } : {}), onTap: () => {
+      const knob = this.add.image(bx, by + 2, switchTexture(this, Boolean(settings[key]))).setOrigin(0).setName(`switch:${text}`)
+      knob.setInteractive(new Phaser.Geom.Rectangle(-4, -6, 200, 36), Phaser.Geom.Rectangle.Contains).on('pointerdown', () => {
         ;(settings[key] as boolean) = !settings[key]
+        play('tap')
         void keepSettings()
-        this.scene.restart({ from })
-      } })
-      label(this, button.x + 38, by + 3, text, { ramp: 'red', step: 1 })
-      label(this, button.x + 38, by + 15, help, { width: 158 })
+        knob.setTexture(switchTexture(this, Boolean(settings[key])))
+      })
+      label(this, bx + 44, by + 3, text, { ramp: 'red', step: 1 })
+      label(this, bx + 44, by + 15, help, { width: 154 })
     })
     const slot = from === 'Title' ? null : session.current
     if (slot) {
@@ -112,16 +114,17 @@ export class Settings extends Overlay {
 
   private slider(x: number, y: number, text: string, key: 'music' | 'effects' | 'voices') {
     label(this, x, y + 8, text)
-    const g = this.add.graphics()
     const left = x + 60
+    const track = this.add.image(left, y + 6, trackTexture(this, 320, settings[key])).setOrigin(0)
+    const knob = this.add.image(left, y + 12, knobTexture(this))
     const draw = () => {
-      g.clear()
-      for (let i = 0; i < 10; i++) g.fillStyle(tint('ink', 1)).fillRect(left + i * 32, y, 29, 22).fillStyle(settings[key] * 10 > i + 0.5 ? tint('mango', 2 + (i % 2)) : tint('wall', 2)).fillRect(left + 1 + i * 32, y + 1, 27, 20)
+      track.setTexture(trackTexture(this, 320, settings[key]))
+      knob.setX(left + 10 + Math.round(settings[key] * 300))
     }
     draw()
     const zone = this.add.zone(left - 16, y - 4, 336, 30).setOrigin(0).setInteractive()
     const set = (p: Phaser.Input.Pointer) => {
-      const value = Phaser.Math.Clamp(Math.ceil((p.worldX - left) / 32), 0, 10) / 10
+      const value = Phaser.Math.Clamp(Math.round((p.worldX - left - 10) / 30), 0, 10) / 10
       if (value === settings[key]) return
       settings[key] = value
       draw()
@@ -173,7 +176,8 @@ export class Book extends Overlay {
   }
 
   private recipe(drink: Drink, x: number, y: number) {
-    drinkPicture(this, x + 42, y + 124, drink, false)
+    this.add.image(x, y, nicheTexture(this, 84, 128)).setOrigin(0)
+    drinkPicture(this, x + 42, y + 119, drink, false)
     label(this, x + 92, y + 8, drink.name, { width: 180, ramp: 'red', step: 1 })
     label(this, x + 92, y + 36, drink.made, { width: 176 })
     const prices = (Object.entries(drink.prices) as [Size, number][]).map(([s, p]) => `${s} ${pesos(p)}`).join('   ')
@@ -192,13 +196,14 @@ export class Book extends Overlay {
   }
 
   private friend(who: Character, x: number, y: number) {
-    const person = new Person(this, x + 58, y + 176, who.id).setMood('happy')
-    person.setDepth(0)
-    this.add.rectangle(x, y + 176, 124, 2, tint('wood', 3)).setOrigin(0)
-    label(this, x + 134, y + 10, who.name, { font: 'big', ramp: 'red', step: 1 })
-    label(this, x + 134, y + 34, `Usual: ${drinkById(who.usual).name}`, { width: 140, ramp: 'teal', step: 1 })
+    // The person stands in a lit alcove. Anything wider than it is cut off.
+    this.add.image(x - 6, y - 4, nicheTexture(this, 136, 184)).setOrigin(0)
+    const person = new Person(this, x + 62, y + 172, who.id).setMood('happy')
+    for (const part of person.list as Phaser.GameObjects.Image[]) part.setCrop(25, 0, 126, 216)
+    label(this, x + 142, y + 10, who.name, { font: 'big', ramp: 'red', step: 1 })
+    label(this, x + 142, y + 34, `Usual: ${drinkById(who.usual).name}`, { width: 140, ramp: 'teal', step: 1 })
     const seen = session.save.beats[who.id] ?? 0
-    label(this, x + 134, y + 70, `Visits remembered: ${seen}${seen >= who.story.length ? '. You know the whole story.' : ''}`, { width: 140 })
+    label(this, x + 142, y + 70, `Visits remembered: ${seen}${seen >= who.story.length ? '. You know the whole story.' : ''}`, { width: 140 })
     // The latest things they said, oldest first, for as long as there is room.
     const said = who.story.slice(0, seen).flatMap((beat) => beat.after.at(-1) ?? []).slice(-3)
     let line = y + 186

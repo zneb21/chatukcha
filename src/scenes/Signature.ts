@@ -9,7 +9,7 @@ import { BASE_NAMES, EXTRA_NAMES, FLAVOUR_NAMES } from '../stations/kitchen'
 import { Button } from '../ui/button'
 import { textBox } from '../ui/input'
 import { heading, label, pesos } from '../ui/kit'
-import { paperTexture } from '../ui/skin'
+import { panel } from '../ui/skin'
 import { StageScene } from './stage'
 
 const FIRST = ['Midnight', 'Tuk-Tuk', 'Sunday', 'Lantern', 'Golden', 'Rainy', 'Velvet', 'Arcade', 'Lucky', 'Quiet']
@@ -41,11 +41,11 @@ export class Signature extends StageScene {
     this.add.image(0, 0, 'bench-evening').setOrigin(0)
     heading(this, view.cx, view.top + 24, 'Your festival drink')
     const y = view.top + 52
-    this.add.image(236, y, paperTexture(this, 400, 250)).setOrigin(0)
+    panel(this, 236, y, 392, 250)
     label(this, 252, y + 14, 'Name')
     const name = textBox(this, 312, y + 6, 214, this.draft.name, 22)
     name.addEventListener('input', () => (this.draft.name = name.value.trim() || 'No Name Yet'))
-    new Button(this, 534, y + 6, 'Surprise me', { font: 'small', height: 26, width: 92, ramp: 'wall', onTap: () => (name.value = this.draft.name = madeUp()) })
+    new Button(this, 526, y + 6, 'Surprise me', { font: 'small', height: 26, width: 92, ramp: 'wall', onTap: () => (name.value = this.draft.name = madeUp()) })
 
     const rows: [string, () => readonly (string | null)[], keyof Creation, (id: string) => string][] = [
       ['Base', () => CHOICES.base, 'base', (id) => BASE_NAMES[id as 'thai']],
@@ -76,7 +76,7 @@ export class Signature extends StageScene {
         show()
       }
       new Button(this, 334, at, '<', { width: 34, height: 28, ramp: 'wall', sound: null, onTap: () => turn(-1) })
-      new Button(this, 592, at, '>', { width: 34, height: 28, ramp: 'wall', sound: null, onTap: () => turn(1) })
+      new Button(this, 584, at, '>', { width: 34, height: 28, ramp: 'wall', sound: null, onTap: () => turn(1) })
     })
     label(this, 252, y + 224, `Sells for ${pesos(CREATION_PRICE)} in the large cup`, { ramp: 'stone', step: 1 })
     this.fx = new Fx(this, this.add.container())

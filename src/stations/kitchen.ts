@@ -6,7 +6,9 @@ import type { equipment } from '../core/progress'
 import { isTea } from '../core/drinks'
 import type { Fx } from '../render/fx'
 import type { StageScene } from '../scenes/stage'
-import { shelfTexture } from '../ui/skin'
+import tools from '../render/tools.json'
+import { shade } from '../render/palette'
+import { groundTexture, shelfTexture, trayTexture } from '../ui/skin'
 import { CupView } from '../render/cupView'
 
 /** Only what today's recipes need is on the workbench. */
@@ -73,12 +75,31 @@ export interface Station extends Phaser.GameObjects.Container {
   gesture(step: Step): Gesture
 }
 
+type Art = { w: number; h: number; foot: number[]; tip?: number[]; plate?: number[]; rim?: number[] }
+/** Feet and pouring points of the modelled tools, written by tools/art/export.py. */
+export const ART = tools as Record<string, Art>
+type Tools = typeof tools
+/** Pictures that liquid can leave. A name without a pouring point does not compile. */
+type Tilted = { [K in keyof Tools]: Tools[K] extends { tip: number[] } ? K : never }[keyof Tools]
+
+/** Puts the middle of a tool's base on its position. Tools without that data stand on their lowest row. */
+export function stand<T extends Phaser.GameObjects.Image>(image: T, name: string): T {
+  const art = ART[name]
+  return art ? image.setOrigin(art.foot[0]! / art.w, art.foot[1]! / art.h) : image.setOrigin(0.5, 1)
+}
+
+/** A tilted pitcher or carton with the drink showing through. Its position is the middle of the picture. */
+export function pourer(scene: Phaser.Scene, frame: Tilted, tone: { ramp: Parameters<typeof shade>[0]; tone: number }) {
+  const box = scene.add.container(0, 0)
+  if (frame.startsWith('pitcher')) box.add(scene.add.image(0, 0, 'props', `${frame}-fill`).setTint(Phaser.Display.Color.GetColor(...shade(tone.ramp, tone.tone))))
+  box.add(scene.add.image(0, 0, 'props', frame))
+  return box
+}
+
 /** Where liquid leaves a container that is tilted to the left, measured from its middle. */
-export function spout(kind: 'kettle' | 'pitcher' | 'steel' | 'carton' | 'tin', angle: 0 | 30 | 60 | 90) {
-  const tip = { kettle: [-33, -18], pitcher: [-33, -29], steel: [-34, -29], carton: [-16, -27], tin: [-12, -19] }[kind]
-  const a = (angle * Math.PI) / 180
-  const [x, y] = tip as [number, number]
-  return { x: x * Math.cos(a) + y * Math.sin(a), y: -x * Math.sin(a) + y * Math.cos(a) }
+export function spout(frame: Tilted) {
+  const { w, h, tip } = tools[frame]
+  return { x: tip[0]! - w / 2, y: tip[1]! - h / 2 }
 }
 
 /** An object on the bench that reacts to fingers. */
@@ -114,17 +135,55 @@ export const EXTRA_NAMES: Record<Bottom | Swirl | Foam | Top, string> = {
 }
 export const mixName = (mix: Mix) => [mix.base ? BASE_NAMES[mix.base] : '', ...mix.flavours.map((f) => FLAVOUR_NAMES[f])].filter(Boolean).join(' + ')
 
-/** A shelf of spare things, so the wall looks lived in before the shop has much to put there. */
+/** The middle of the wooden ledge along the back of the counter, and of the wall shelf above it. */
+export const LEDGE = 185
+export const UPPER = 128
+
+/** The shelf on the wall, for when the ledge is full. */
+export function upperShelf({ scene }: Kitchen, parent: Phaser.GameObjects.Container, x: number, width: number) {
+  parent.add(scene.add.image(x, UPPER + 6, shelfTexture(scene, width)).setOrigin(0))
+}
+
+/** A tray or mat under a group of things, given by its corners on the sheet. */
+export function tray({ scene }: Kitchen, parent: Phaser.GameObjects.Container, kind: 'stone' | 'slate', x0: number, y0: number, x1: number, y1: number) {
+  const image = scene.add.image(x0, y0, trayTexture(scene, x1 - x0, y1 - y0, kind)).setOrigin(0)
+  parent.add(image)
+  return image
+}
+
+type Standing = Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Transform & Phaser.GameObjects.Components.Visible
+
+/** Shadows under everything that stands on the bench. A shadow goes away while its owner is in the hand. */
+export class Grounds {
+  private all: { shadow: Phaser.GameObjects.Image; owner: Standing; x: number; y: number }[] = []
+
+  constructor(
+    private scene: Phaser.Scene,
+    private parent: Phaser.GameObjects.Container,
+  ) {}
+
+  /** `width` is the width of the base and `dx` its distance from the owner's middle. Modelled tools stand on the middle of their base. */
+  under(owner: Standing, width: number, dx = 0, base: { depth?: number; dy?: number; box?: boolean } = {}) {
+    const { depth = Math.round(width * 0.5), dy = 0, box = false } = base
+    const shadow = this.scene.add.image(Math.round(owner.x + dx - width / 2) - 1, Math.round(owner.y + dy - depth / 2) - 1, groundTexture(this.scene, width, depth, box)).setOrigin(0)
+    this.parent.addAt(shadow, this.parent.getIndex(owner))
+    this.all.push({ shadow, owner, x: owner.x, y: owner.y })
+  }
+
+  tick() {
+    for (const { shadow, owner, x, y } of this.all) shadow.setVisible(owner.visible && Math.abs(owner.x - x) < 5 && Math.abs(owner.y - y) < 5)
+  }
+}
+
+/** Spare things along the back ledge, so the bench looks lived in before the shop has much to put there. */
 export function wallShelf({ scene }: Kitchen, parent: Phaser.GameObjects.Container, things: readonly string[], x: number) {
-  const y = 196
-  parent.add(scene.add.image(x, y - 2, shelfTexture(scene, 20 + things.length * 54)).setOrigin(0))
+  const y = LEDGE
   things.forEach((thing, i) => {
     const at = x + 36 + i * 54
-    if (thing !== 'cup') return parent.add(scene.add.image(at, y, 'props', thing).setOrigin(0.5, 1))
-    // Cups are stacked upside down, one a little higher than the other.
+    if (thing !== 'cup') return parent.add(stand(scene.add.image(at, y, 'props', thing), thing))
+    // Cups are stacked inside each other.
     for (let k = 0; k < 3; k++) {
-      const cup = new CupView(scene, at, y - 34 - k * 5, 'smallR', { layers: [] })
-      parent.add(cup.setFlipY(true).setOrigin(0.5, 1 - cup.originY))
+      parent.add(new CupView(scene, at, y - k * 6, 'smallR', { layers: [] }))
     }
     return parent
   })

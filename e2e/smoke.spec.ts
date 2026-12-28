@@ -59,6 +59,28 @@ test.describe('on a first visit', () => {
 })
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- the game is only reachable through the window here */
+for (const [drink, carton] of [['ruby', 'lemonade in the cup'], ['nom-yen', 'milk in the jug']] as const)
+  test(`a drink with ${carton} can be poured and served`, async ({ page }) => {
+    test.setTimeout(240 * seconds)
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await openGame(page)
+    await scene(page, 'welcome')
+    await page.evaluate(async (id) => {
+      const { game, session } = window as any
+      await session.open(0, 'Tester', 'Corner', 'cozy')
+      session.save = { ...session.save, day: 9, recipes: [id], board: [id] }
+      game.scene.getScenes(true).forEach((s: any) => s.scene.stop())
+      game.scene.start('Shop')
+    }, drink)
+    await scene(page, 'shop')
+    while ((await served(page)) < 1) {
+      let looks = 0
+      await playShop(page, () => ++looks > 5, 200 * seconds)
+    }
+    expect(errors).toEqual([])
+  })
+
 test('a shop that cannot be read comes back from its spare copy', async ({ page }) => {
   test.setTimeout(120 * seconds)
   await openGame(page)

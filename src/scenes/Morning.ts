@@ -9,7 +9,7 @@ import { Room } from '../render/room'
 import { tint } from '../render/palette'
 import { Button } from '../ui/button'
 import { heading, label, pesos } from '../ui/kit'
-import { paperTexture } from '../ui/skin'
+import { panel } from '../ui/skin'
 import { StageScene } from './stage'
 
 const THOUGHTS = [
@@ -34,13 +34,13 @@ export class Morning extends StageScene {
     const chapter = chapterFor(save.day)
     const opening = CHAPTERS.find((c) => c.from === save.day)
     playMusic(chapter.music)
-    this.room = new Room(this, save.day >= 16 && save.day <= 23 ? 'rain' : 'morning', save.placed)
+    this.room = new Room(this, save.day >= 16 && save.day <= 23 ? 'rain' : 'morning', save.placed, save.day)
     const { cx, top } = this.view
     const width = 316
     const height = opening ? 214 : 158
     const y = top + Math.round((this.view.height - height) / 2) - 14
     const card = this.add.container(cx, y)
-    card.add(this.add.image(0, 0, paperTexture(this, width, height)).setOrigin(0.5, 0))
+    card.add(panel(this, 0, 0, width, height, 0.5))
     card.add(heading(this, 0, 4, opening ? `Chapter ${chapter.number}` : `Day ${save.day}`, opening ? 'red' : 'teal'))
     let line = 32
     const write = (text: string, options: Parameters<typeof label>[4] = {}) => {
@@ -60,8 +60,10 @@ export class Morning extends StageScene {
     const fresh = save.board.filter((id) => !(id in save.stats.best))
     if (fresh.length && save.day > 1 && !special) write(`New on the menu: ${fresh.map((id) => drinkById(id).name).join(', ')}`, { ramp: 'teal', step: 1 })
     card.add(this.add.rectangle(-width / 2 + 20, height - 62, width - 40, 1, tint('wood', 4)).setOrigin(0))
-    card.add(label(this, -width / 2 + 22, height - 52, `${customersOn(save.day)} customers`))
-    card.add(label(this, width / 2 - 22, height - 52, pesos(save.money), { align: 1 }))
+    card.add(this.add.image(-width / 2 + 28, height - 48, 'props', 'icon-people'))
+    card.add(label(this, -width / 2 + 39, height - 52, `${customersOn(save.day)} customers`))
+    const money = label(this, width / 2 - 22, height - 52, pesos(save.money), { align: 1 })
+    card.add([money, this.add.image(money.x - 9, height - 48, 'props', 'icon-coin')])
     const open = new Button(this, -60, height - 18, 'Open shop', { width: 120, height: 34, ramp: 'mango', onTap: () => this.goTo('Shop') })
     card.add(open)
     // The shop may have been left before the evening's shopping.

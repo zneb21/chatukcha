@@ -5,54 +5,8 @@ import { REMARKS } from '../content/remarks'
 import { ADDONS, drinkById, MENU } from '../content/menu'
 import { UPGRADES } from '../content/upgrades'
 import { customersOn, planDay } from './day'
-import { bank, BOARD_SIZE, buyDecor, buyRecipe, buyUpgrade, equipment, newSave, patienceFor, place, receiveGift, recipePrice, recipesForSale, sell, toggleBoard, upgradesForSale, type Save } from './progress'
-import { moodFor, type Verdict } from './scoring'
-import { Random } from './random'
-
-const verdict = (score: number): Verdict => ({ score, mood: moodFor(score), flaw: null })
-
-/** Plays all forty days the way a person of a given skill would. */
-function play(average: number, spread: number) {
-  const random = new Random(average)
-  let save: Save = newSave('Test', 'Shop', 'standard')
-  let latest = 0
-  let drySpell = 0
-  let longestDry = 0
-  const log: number[] = []
-  while (save.day <= 40) {
-    const before = save.money
-    for (const { who, beat, orders } of planDay(save)) {
-      for (const { wish } of orders) {
-        const drink = drinkById(wish.drinkId)
-        const v = verdict(Math.max(0, Math.min(100, average + (random.next() - 0.5) * 2 * spread)))
-        save = bank(save, drink.id, sell(save, drink, wish.size, wish.addon, v, 0.7, 0), v)
-      }
-      if (who && beat) {
-        save = { ...save, beats: { ...save.beats, [who.id]: (save.beats[who.id] ?? 0) + 1 } }
-        if (beat.gift) save = receiveGift(save, beat.gift)
-      }
-    }
-    log.push(save.money - before)
-    save = { ...save, day: save.day + 1 }
-    let bought = false
-    const spend = (next: Save | null) => {
-      if (next) {
-        save = next
-        bought = true
-      }
-    }
-    for (const d of recipesForSale(save)) spend(buyRecipe(save, d.id))
-    for (const u of upgradesForSale(save)) spend(buyUpgrade(save, u.id))
-    for (const d of DECOR) if (d.day <= save.day && !save.decor.includes(d.id) && !save.placed[d.slot]) spend(buyDecor(save, d))
-    // With the basics covered, spare money goes into other styles, one a day.
-    const style = DECOR.find((d) => d.day <= save.day && !save.decor.includes(d.id) && d.price < save.money * 0.7)
-    if (style) spend(buyDecor(save, style))
-    for (const id of save.recipes) latest = Math.max(latest, 0, id in save.stats.best ? 0 : save.day - drinkById(id).day)
-    drySpell = bought ? 0 : drySpell + 1
-    longestDry = Math.max(longestDry, drySpell)
-  }
-  return { save, log, latest, longestDry }
-}
+import { bank, BOARD_SIZE, buyRecipe, buyUpgrade, equipment, newSave, patienceFor, place, receiveGift, recipePrice, sell, toggleBoard, upgradesForSale, type Save } from './progress'
+import { play, verdict } from './simulate'
 
 describe('forty days', () => {
   it('lets an average player buy everything that matters, with something new at least every three days', () => {

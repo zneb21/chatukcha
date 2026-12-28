@@ -8,7 +8,7 @@ import { StageScene } from './stage'
 const TEXT = [
   `${BRAND.title} is an unofficial fan project, made for fun. It is not made by, paid for by or connected to the real shop. Go and drink their tea. It is better than pixels.`,
   'Made by Zneb.',
-  'Pictures and music are drawn and played by code written for this game. The large letters are based on Jersey 10 by Sarah Cadigan-Fried, under the SIL Open Font License.',
+  'The pictures are sculpted by scripts in Blender and turned into pixels by code written for this game, which plays the music too. The large letters are based on Jersey 10 by Sarah Cadigan-Fried, under the SIL Open Font License.',
   'Built with Phaser, TypeScript and Vite.',
 ]
 

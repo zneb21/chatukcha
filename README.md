@@ -46,7 +46,7 @@ There are 39 drinks, 40 days, a festival at the end, and an empty room that slow
 
 <img src="docs/media/balance.svg" width="100%" alt="Line chart of simulated daily earnings over 40 days. A precise player ends at 2,023 pesos a day, an average player at 1,690 and a learner at 1,282. All three own all 39 drinks by day 40.">
 
-**The art and the band are code too.** There are no image files to edit by hand. Python scripts paint the shop, the people, the cups and the lettering onto one shared palette, and a small synthesizer plays the music: plucked phin, wooden ranat, breathing khaen and brushes. When you serve several good drinks in a row, a second melody joins in.
+**The art and the band are code too.** There are no image files to edit by hand. Scripts sculpt the shop, the people and every tool as simple 3D models in Blender, all seen by one camera under one sun. Another script turns those renders into real pixels: it gives each pixel one material and one of nine shades, then draws the edges. [How the art is made](docs/ART.md) shows the steps. For the sound, a small synthesizer plays the music: plucked phin, wooden ranat, breathing khaen and brushes. When you serve several good drinks in a row, a second melody joins in.
 
 ```mermaid
 flowchart LR

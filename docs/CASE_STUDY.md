@@ -34,9 +34,11 @@ The learner earns much less than the expert but owns all the same drinks at the 
 
 ### Paint with code
 
-The art is made by Python scripts on one palette of eighteen colour ramps, each going from dark to light. A new customer is a short description: hair, face, clothes, colours. Changing one ramp changes every picture that uses it, so nothing drifts out of style.
+Every object is a small 3D model that a Python script builds in Blender, and one camera sees them all from the same height. A second script turns the render into pixel art. For each pixel it picks one material and one step on that material's colour ramp, then darkens the edges. A new customer is a short description: hair, face, clothes, colours, pose. Because light, camera and colours are shared, a new chair or a new face fits the room at once. [How the art is made](ART.md) has the details.
 
 ## What went wrong
+
+**The first art was thrown away.** Version one drew everything flat, straight from code. The counter was seen from above, the tools from the side, and the people were stiff. Polishing did not help, because the pictures did not share one space. Building the shop in 3D first, and only then making pixels, solved it at the root.
 
 **The sound was generic, and then it was too much.** The first effects were ordinary clicks and chimes. The second version was a loud funk band with horns and a gong, which had character but made a calm game feel tense. The third kept the Thai instruments and changed how they are played: soft mallets, brushes, bubbles, slower tunes. The lesson was that "distinctive" and "relaxing" are separate goals, and both have to be written down.
 

@@ -8,7 +8,9 @@ Everything you see and hear is made by the scripts in [`tools`](tools). No sampl
 
 | Part | Made by |
 |---|---|
-| Pictures, people, effects | `tools/art`, painted with Python and Pillow |
+| Shop, street, people, tools, icon | `tools/art3d`, sculpted by script in [Blender](https://www.blender.org), then turned into pixels with NumPy |
+| Drinks | Painted live by the game, in `src/render` |
+| Effects, title lettering, small icons | `tools/art`, painted with Python and Pillow |
 | Small lettering | Drawn for this game in `tools/art/fonts.py` |
 | Large lettering | Based on [Jersey 10](https://github.com/scfried/soft-type-jersey) by The Soft Type Project Authors, [SIL Open Font License](art/fonts/Jersey10-LICENSE.txt), with an added peso sign |
 | Music and sounds | `tools/audio`, played by a small synthesizer written with NumPy |

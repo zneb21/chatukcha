@@ -8,7 +8,7 @@ import { shade, tint } from '../render/palette'
 import { Pixels } from '../render/pixels'
 import { Glass } from '../render/pitcher'
 import { upload } from '../render/texture'
-import { BASE_NAMES, reach, spout, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
+import { anyTapStops, BASE_NAMES, reach, spout, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
 
 const RING = { x: 381, y: 228 }
 const BASE = 352
@@ -140,6 +140,7 @@ export class BrewStation extends Phaser.GameObjects.Container implements Station
       return
     }
     this.pouring = hum('pour')
+    anyTapStops(this.kitchen, () => this.pouring, () => this.stopPour(true))
     const tip = spout('kettle', 30)
     this.kettle.setFrame('kettle-30').setOrigin(0.5).setPosition(Math.round(RING.x - tip.x), Math.round(RING.y - 26 - tip.y))
   }

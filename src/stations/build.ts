@@ -10,7 +10,7 @@ import { tint } from '../render/palette'
 import { Glass } from '../render/pitcher'
 import { Button } from '../ui/button'
 import { shelfTexture } from '../ui/skin'
-import { EXTRA_NAMES, reach, spout, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
+import { anyTapStops, EXTRA_NAMES, reach, spout, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
 
 const CUP = { x: 350, y: 398 }
 const ICE = { x: 460, y: 398 }
@@ -356,6 +356,7 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
     this.add(flying)
     box.setVisible(false)
     this.pouring = { liquid, sound: hum('pour'), flying }
+    anyTapStops(this.kitchen, () => this.pouring, () => this.stopPour(true))
   }
 
   private stopPour(force = false) {
@@ -381,6 +382,7 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
     const sound = hum('pour', 0.4)
     sound.rate(0.55)
     this.piping = { kind, tub, home: { x: tub.x, y: tub.y }, sound }
+    anyTapStops(this.kitchen, () => this.piping, () => this.stopFoam(true))
     tub.setPosition(CUP.x + 26, this.rim - 22)
   }
 

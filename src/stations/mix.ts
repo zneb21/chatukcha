@@ -10,7 +10,7 @@ import { Pixels } from '../render/pixels'
 import { Glass } from '../render/pitcher'
 import { upload } from '../render/texture'
 import { shelfTexture } from '../ui/skin'
-import { BASE_NAMES, mixName, reach, spout, TOOL_NAMES, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
+import { anyTapStops, BASE_NAMES, mixName, reach, spout, TOOL_NAMES, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
 
 const JUG = { x: 372, y: 398 }
 const TIN = { x: 300, y: 326 }
@@ -203,6 +203,7 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
     if (bench.mixed) return this.no(this.tin)
     bench.startSweetening()
     this.pouring = hum('pour', 0.5)
+    anyTapStops(this.kitchen, () => this.pouring, () => this.stopSweet(true))
     this.pouring.rate(0.6)
     const tip = spout('tin', 60)
     this.shelf.bringToTop(this.tin)

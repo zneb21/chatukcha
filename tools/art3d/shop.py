@@ -24,12 +24,12 @@ SHADOW = (46, 31, 47, 84)
 def lettering(sheet, style, time):
     """Neon tubes, drawn pixel by pixel on top of the board."""
     sys.path.insert(0, str(Path(__file__).parents[1] / "art"))
-    import front
+    import logo
 
     a, b, ra, rb = NEON[style]
     px = np.array(sheet)
     for text, ramp, x, y in ((a, ra, 431, 104), (b, rb, 431, 124)):
-        parts = [front.word(w) for w in text.split()]
+        parts = [logo.word(w) for w in text.split()]
         gap = np.zeros((parts[0].shape[0], 5), bool)
         glyphs = np.hstack([p for part in parts for p in (part.astype(bool), gap)][:-1])
         h, w = glyphs.shape
@@ -51,9 +51,9 @@ def lettering(sheet, style, time):
 def layer(folder, name, style, time):
     key = f"{name}-{style}"
     d = np.load(folder / f"{key}.npz")
-    piece = place(paint(d, time, lamps=LAMPS), d["region"], SHEET)
     if name == "neon":
-        piece = lettering(piece, style, time)
+        return None, lettering(Image.new("RGBA", SHEET), style, time)
+    piece = place(paint(d, time, lamps=LAMPS), d["region"], SHEET)
     shadow = None
     if time in ("morning", "noon"):
         px = np.zeros((SHEET[1], SHEET[0], 4), np.uint8)

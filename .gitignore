@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-android/
 dev-dist/
 playwright-report/
 test-results/
@@ -9,6 +10,7 @@ __pycache__/
 # signing keys must never be committed
 *.keystore
 *.jks
+keystore.properties
 # working notes and personal reference photos stay on this computer
 /notes/
 

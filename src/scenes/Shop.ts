@@ -252,6 +252,7 @@ export class Shop extends StageScene {
     const person = new Person(this, this.view.left - 80, COUNTER, visit.look)
     this.person = person
     this.room.people.add(person)
+    person.leanOn(this.room.resting)
     play('door')
     // Company stands behind, spread to both sides.
     const company = (plan.company ?? []).map((look, i) => {
@@ -556,6 +557,7 @@ export class Shop extends StageScene {
   private async tour() {
     const guide = new Person(this, this.view.left - 80, COUNTER, 'pnok')
     this.room.people.add(guide)
+    guide.leanOn(this.room.resting)
     play('door')
     await guide.walkTo(STAND)
     const spot = this.add.graphics()

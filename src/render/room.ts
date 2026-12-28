@@ -1,6 +1,7 @@
 import Phaser from 'phaser'
 import { DECOR_ORDER } from '../content/decor'
 import { tint } from './palette'
+import { groundTexture } from '../ui/skin'
 import { Street } from './street'
 
 export type Time = 'morning' | 'noon' | 'evening' | 'rain'
@@ -19,6 +20,8 @@ const GUESTS = 12
 /** The shop seen from behind the counter. People stand between the furniture and the counter. */
 export class Room extends Phaser.GameObjects.Container {
   readonly people: Phaser.GameObjects.Container
+  /** Drawn over the counter: arms that rest on it. */
+  readonly resting: Phaser.GameObjects.Container
   /** Drawn behind the people: bursts and impact colours. */
   readonly glow: Phaser.GameObjects.Container
   private back: Phaser.GameObjects.Container
@@ -42,8 +45,9 @@ export class Room extends Phaser.GameObjects.Container {
     this.glow = scene.add.container()
     this.people = scene.add.container()
     this.front = this.layer(true)
+    this.resting = scene.add.container()
     this.air = scene.add.graphics()
-    this.add([this.back, this.glow, this.people, this.front, this.air])
+    this.add([this.back, this.glow, this.people, this.front, this.resting, this.air])
     scene.add.existing(this)
   }
 
@@ -91,6 +95,12 @@ export class Room extends Phaser.GameObjects.Container {
       if (seat.slot !== slot || (i + this.crowd * 3) % SEATS.length >= busy) return
       const look = `crowd-${((this.crowd * 5 + i * 7) % GUESTS) + 1}`
       const image = this.scene.add.image(seat.x - 34, seat.y - 68, 'people', `${look}-sit-${seat.facing}`).setOrigin(0)
+      if (seat.facing !== 'b') {
+        // Shade on the seat, and on the floor under the shoes.
+        const feet = seat.x + (seat.facing === 'r' ? 12 : -13)
+        box.add(this.scene.add.image(seat.x - 17, seat.y - 9, groundTexture(this.scene, 32, 12, false)).setOrigin(0))
+        box.add(this.scene.add.image(feet - 13, seat.y + 26, groundTexture(this.scene, 26, 8, false)).setOrigin(0))
+      }
       box.add(image)
       if (seat.facing !== 'b') this.guests.push({ image, look, facing: seat.facing, next: 1 + i * 0.7, act: '', words: 0 })
     })

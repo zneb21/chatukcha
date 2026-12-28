@@ -22,6 +22,11 @@ export class Person extends Phaser.GameObjects.Container {
   private head: Phaser.GameObjects.Image
   private face: Phaser.GameObjects.Image
   private arm: Phaser.GameObjects.Image
+  /** Arms resting on the counter, with the shade they cast on it. */
+  private shades: Phaser.GameObjects.Image[] = []
+  private lean: Phaser.GameObjects.Image | null = null
+  /** Holds the arms once they lie on a counter that is drawn in front of the body. */
+  private top: Phaser.GameObjects.Container | null = null
   private cup: CupView | null = null
   private mood: Mood = 'neutral'
   private clock = Math.random() * 5
@@ -42,7 +47,40 @@ export class Person extends Phaser.GameObjects.Container {
     this.face = part('blink').setVisible(false)
     this.arm = part('arm-rest')
     this.add([this.body2, this.head, this.face, this.arm])
+    if (scene.textures.get(this.atlas).has(`${look}-arm-lean`)) {
+      const lean = (this.lean = part('arm-lean'))
+      this.shades = [part('arm-lean'), part('arm-rest')].map((shade) => {
+        const { width, height } = shade.frame.realWidth ? { width: shade.frame.realWidth, height: shade.frame.realHeight } : shade
+        // Only the part in front of the counter's edge has anything to fall on.
+        return shade.setPosition(shade.x + 4, shade.y + 3).setCrop(0, HEIGHT, width, height - HEIGHT).setTint(tint('ink', 1)).setTintMode(Phaser.TintModes.FILL).setAlpha(0.32)
+      })
+      this.addAt(this.shades, 0)
+      this.addAt(lean, this.getIndex(this.arm))
+    }
     scene.add.existing(this)
+  }
+
+  /** Lays the arms on top of whatever `layer` is drawn over, such as the counter. */
+  leanOn(layer: Phaser.GameObjects.Container) {
+    if (!this.lean || this.top) return this
+    const top = (this.top = this.scene.add.container(this.x, this.y))
+    layer.add(top)
+    top.add([...this.shades, this.lean, ...(this.cup ? [this.cup] : []), this.arm])
+    const follow = () => top.setPosition(this.x, this.y).setAlpha(this.alpha).setVisible(this.visible)
+    this.scene.events.on('postupdate', follow)
+    this.once('destroy', () => {
+      this.scene?.events.off('postupdate', follow)
+      top.destroy()
+    })
+    return this
+  }
+
+  /** While walking, the arms stay behind the counter like the rest of the body. */
+  private tuck(on: boolean) {
+    if (!this.top) return
+    for (const arm of [this.lean!, this.arm]) if (on) arm.setCrop(0, 0, WIDTH, HEIGHT)
+      else arm.setCrop()
+    for (const shade of this.shades) shade.setAlpha(on ? 0 : 0.32)
   }
 
   setMood(mood: Mood) {
@@ -66,7 +104,8 @@ export class Person extends Phaser.GameObjects.Container {
   give(shape: 'smallR' | 'smallL' | 'smallT', look: CupLook) {
     this.cup?.destroy()
     this.cup = new CupView(this.scene, 0, 0, shape, { ...look, sealed: false, straw: look.straw ?? 'mango' })
-    this.addAt(this.cup, this.getIndex(this.arm))
+    const box = this.top ?? this
+    box.addAt(this.cup, box.getIndex(this.arm))
     this.raise(false)
   }
 
@@ -74,6 +113,7 @@ export class Person extends Phaser.GameObjects.Container {
     this.cup?.destroy()
     this.cup = null
     this.arm.setFrame(`${this.look}-arm-rest`)
+    this.shades[1]?.setVisible(true)
   }
 
   /** Holds the cup low, or lifts it for a sip. */
@@ -81,13 +121,15 @@ export class Person extends Phaser.GameObjects.Container {
     const { hands } = (this.scene.textures.get(this.atlas).customData as { meta: Hands }).meta
     const [x, y] = hands[this.look]?.[up ? 'sip' : 'hold'] ?? [70, 176]
     this.arm.setFrame(`${this.look}-${up ? 'arm-sip' : 'arm-hold'}`)
+    this.shades[1]?.setVisible(false)
     this.cup?.setPosition(x - WIDTH / 2, y - HEIGHT + (up ? 22 : 18))
     this.setMood(up ? 'sip' : 'neutral')
   }
 
   /** Paints the whole figure one flat colour, for impact frames. */
   flash(ramp: Ramp | null, step = 0) {
-    for (const part of this.list as Phaser.GameObjects.Image[]) {
+    for (const part of [...this.list, ...(this.top?.list ?? [])] as Phaser.GameObjects.Image[]) {
+      if (this.shades.includes(part)) continue
       if (ramp) part.setTint(tint(ramp, step)).setTintMode(Phaser.TintModes.FILL)
       else part.clearTint().setTintMode(Phaser.TintModes.MULTIPLY)
     }
@@ -117,6 +159,7 @@ export class Person extends Phaser.GameObjects.Container {
     const from = this.x
     const floor = this.y
     this.setMood('neutral')
+    this.tuck(true)
     return new Promise<void>((resolve) =>
       this.scene.tweens.addCounter({
         from: 0,
@@ -129,6 +172,7 @@ export class Person extends Phaser.GameObjects.Container {
         },
         onComplete: () => {
           this.setPosition(x, floor)
+          this.tuck(false)
           resolve()
         },
       }),

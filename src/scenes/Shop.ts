@@ -204,11 +204,11 @@ export class Shop extends StageScene {
 
   private setPortrait(look: string) {
     this.portrait.removeAll(true)
-    const frame = this.add.image(-2, 0, nicheTexture(this, 76, 76)).setOrigin(0)
-    const head = this.add.image(-52, -68, atlasFor(this, look), `${look}-head`).setOrigin(0)
-    head.setCrop(54, 72, 68, 66)
-    head.setInteractive(new Phaser.Geom.Rectangle(48, 66, 80, 80), Phaser.Geom.Rectangle.Contains).on('pointerdown', () => this.askAgain())
-    this.sun = this.add.image(2, 70, 'props', 'sun-8')
+    const frame = this.add.image(-14, -4, nicheTexture(this, 88, 98)).setOrigin(0)
+    const head = this.add.image(-58, -48, atlasFor(this, look), `${look}-head`).setOrigin(0)
+    head.setCrop(48, 48, 80, 90)
+    head.setInteractive(new Phaser.Geom.Rectangle(44, 44, 88, 98), Phaser.Geom.Rectangle.Contains).on('pointerdown', () => this.askAgain())
+    this.sun = this.add.image(-10, 88, 'props', 'sun-8')
     this.portrait.add([frame, head, this.sun])
   }
 

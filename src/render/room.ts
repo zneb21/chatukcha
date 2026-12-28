@@ -13,9 +13,23 @@ type Facing = 'l' | 'r' | 'b'
 const SEATS: { slot: string; x: number; y: number; facing: Facing }[] = [
   { slot: 'chairs', x: 92, y: 324, facing: 'r' }, { slot: 'chairs', x: 196, y: 323, facing: 'l' }, { slot: 'stools', x: 112, y: 262, facing: 'b' },
   { slot: 'chairs', x: 536, y: 318, facing: 'r' }, { slot: 'chairs', x: 640, y: 320, facing: 'l' }, { slot: 'bench', x: 436, y: 316, facing: 'r' },
-  { slot: 'stools', x: 160, y: 262, facing: 'b' }, { slot: 'bench', x: 276, y: 317, facing: 'l' },
+  { slot: 'stools', x: 160, y: 262, facing: 'b' }, { slot: 'bench', x: 292, y: 320, facing: 'l' },
 ]
+/** Seats that share a table. */
+const PAIRS: Record<number, number> = { 0: 1, 1: 0, 3: 4, 4: 3 }
+/** People come in groups, so whoever shares a table arrives together. */
+const GROUPS = [[0, 1], [5], [2, 6], [3, 4], [7]]
 const GUESTS = 12
+
+interface Guest {
+  image: Phaser.GameObjects.Image
+  look: string
+  facing: Facing
+  seat: number
+  mate?: Guest
+  next: number
+  poses: [string, number][]
+}
 
 /** The shop seen from behind the counter. People stand between the furniture and the counter. */
 export class Room extends Phaser.GameObjects.Container {
@@ -30,7 +44,7 @@ export class Room extends Phaser.GameObjects.Container {
   private street!: Street
   private crowns: { image: Phaser.GameObjects.Image; phase: number }[] = []
   private motes = Array.from({ length: 16 }, (_, i) => ({ x: 120 + ((i * 97) % 420), y: 110 + ((i * 53) % 210), s: 0.4 + ((i * 7) % 5) / 6 }))
-  private guests: { image: Phaser.GameObjects.Image; look: string; facing: Facing; next: number; act: string; words: number }[] = []
+  private guests: Guest[] = []
   private clock = 0
 
   constructor(
@@ -91,8 +105,9 @@ export class Room extends Phaser.GameObjects.Container {
   private seat(box: Phaser.GameObjects.Container, slot: string) {
     if (this.crowd < 0) return
     const busy = this.time === 'morning' ? 4 : this.time === 'noon' ? 7 : 5
+    const taken = GROUPS.map((_, i) => GROUPS[(i + this.crowd) % GROUPS.length]!).flat().slice(0, busy)
     SEATS.forEach((seat, i) => {
-      if (seat.slot !== slot || (i + this.crowd * 3) % SEATS.length >= busy) return
+      if (seat.slot !== slot || !taken.includes(i)) return
       const look = `crowd-${((this.crowd * 5 + i * 7) % GUESTS) + 1}`
       const image = this.scene.add.image(seat.x - 34, seat.y - 68, 'people', `${look}-sit-${seat.facing}`).setOrigin(0)
       if (seat.facing !== 'b') {
@@ -102,32 +117,43 @@ export class Room extends Phaser.GameObjects.Container {
         box.add(this.scene.add.image(feet - 13, seat.y + 26, groundTexture(this.scene, 26, 8, false)).setOrigin(0))
       }
       box.add(image)
-      if (seat.facing !== 'b') this.guests.push({ image, look, facing: seat.facing, next: 1 + i * 0.7, act: '', words: 0 })
+      const guest: Guest = { image, look, facing: seat.facing, seat: i, next: 1 + i * 0.7, poses: [] }
+      const mate = this.guests.find((g) => g.seat === PAIRS[i])
+      if (mate) [guest.mate, mate.mate] = [mate, guest]
+      this.guests.push(guest)
     })
   }
 
-  /** Guests blink, sip and chat, one small pose at a time. */
-  private live(guest: Room['guests'][number], seconds: number) {
+  /** Lines up a few poses for a guest: which one, and for how many seconds. */
+  private plan(guest: Guest) {
+    const { facing, mate } = guest
+    const pause = () => 0.8 + Math.random() * 2.4
+    if (facing === 'b') {
+      guest.poses.push(['nod', 0.5 + Math.random()], ['sit', pause() * 2])
+      return
+    }
+    const roll = Math.random()
+    if (mate && roll < 0.45 && !mate.poses.length) {
+      // One tells a story and opens a hand halfway. The other listens, nods, and drinks to it.
+      const words = 8 + Math.floor(Math.random() * 8)
+      for (let i = 0; i < words; i++) {
+        const arm = i > words * 0.3 && i < words * 0.8 ? 'show' : 'sit'
+        guest.poses.push([`${arm}|talk`, 0.12], [arm, 0.09 + Math.random() * 0.1])
+      }
+      mate.poses.push(['sit', words * 0.09], ['nod', 0.22], ['sit', 0.2], ['nod', 0.22], ['sit', words * 0.09], ['nod', 0.3], ['sit', 0.4])
+    } else if (roll < 0.62) guest.poses.push(['lift', 0.13], ['sip', 1.3], ['lift', 0.15])
+    else guest.poses.push(['sit|blink', 0.12])
+    guest.poses.push(['sit', pause()])
+  }
+
+  private live(guest: Guest, seconds: number) {
     guest.next -= seconds
     if (guest.next > 0) return
-    if (guest.act === 'talk' && guest.words > 0) {
-      guest.words--
-      guest.act = ''
-      guest.next = 0.09 + Math.random() * 0.1
-    } else if (guest.words > 0) {
-      guest.act = 'talk'
-      guest.next = 0.12
-    } else if (guest.act) {
-      guest.act = ''
-      guest.next = 1.2 + Math.random() * 3
-    } else {
-      const roll = Math.random()
-      guest.act = roll < 0.5 ? 'blink' : roll < 0.75 ? 'sip' : 'talk'
-      guest.next = guest.act === 'sip' ? 1.5 : 0.12
-      if (guest.act === 'talk') guest.words = 5 + Math.floor(Math.random() * 7)
-    }
-    const pose = guest.act === 'sip' ? `sip-${guest.facing}` : `sit-${guest.facing}${guest.act && `-${guest.act}`}`
-    guest.image.setFrame(`${guest.look}-${pose}`)
+    if (!guest.poses.length) this.plan(guest)
+    const [name, hold] = guest.poses.shift()!
+    const [act, face] = name.split('|')
+    guest.next = hold
+    guest.image.setFrame(`${guest.look}-${act}-${guest.facing}${face ? `-${face}` : ''}`)
   }
 
   /** Crossfades to another time of day, or to newly placed furniture. */

@@ -25,6 +25,8 @@ export class Person extends Phaser.GameObjects.Container {
   /** Arms resting on the counter, with the shade they cast on it. */
   private shades: Phaser.GameObjects.Image[] = []
   private lean: Phaser.GameObjects.Image | null = null
+  /** Both arms swinging, while the customer walks with empty hands. */
+  private swing: Phaser.GameObjects.Image
   /** Holds the arms once they lie on a counter that is drawn in front of the body. */
   private top: Phaser.GameObjects.Container | null = null
   private cup: CupView | null = null
@@ -46,7 +48,8 @@ export class Person extends Phaser.GameObjects.Container {
     this.head = part('head')
     this.face = part('blink').setVisible(false)
     this.arm = part('arm-rest')
-    this.add([this.body2, this.head, this.face, this.arm])
+    this.swing = part('walk-2').setVisible(false)
+    this.add([this.body2, this.head, this.face, this.swing, this.arm])
     if (scene.textures.get(this.atlas).has(`${look}-arm-lean`)) {
       const lean = (this.lean = part('arm-lean'))
       this.shades = [part('arm-lean'), part('arm-rest')].map((shade) => {
@@ -81,6 +84,14 @@ export class Person extends Phaser.GameObjects.Container {
     for (const arm of [this.lean!, this.arm]) if (on) arm.setCrop(0, 0, WIDTH, HEIGHT)
       else arm.setCrop()
     for (const shade of this.shades) shade.setAlpha(on ? 0 : 0.32)
+  }
+
+  /** Empty hands swing with every step. With a drink, the arms stay as they are. */
+  private stride(step: number | null) {
+    const free = step !== null && !this.cup
+    this.swing.setVisible(free)
+    if (free) this.swing.setFrame(`${this.look}-walk-${[1, 2, 3, 2][step % 4]}`)
+    for (const arm of [this.lean, this.arm]) arm?.setVisible(!free)
   }
 
   setMood(mood: Mood) {
@@ -168,11 +179,15 @@ export class Person extends Phaser.GameObjects.Container {
         ease: 'Sine.inOut',
         onUpdate: (tween) => {
           const t = tween.getValue() ?? 1
-          this.setPosition(Math.round(from + (x - from) * t), floor - Math.round(Math.abs(Math.sin(t * Math.PI * 4)) * 3))
+          // Four poses to a stride, one pixel higher on every other one.
+          const step = Math.floor((Math.abs(x - from) * t) / 17)
+          this.stride(step)
+          this.setPosition(Math.round(from + (x - from) * t), floor - (step % 2))
         },
         onComplete: () => {
           this.setPosition(x, floor)
           this.tuck(false)
+          this.stride(null)
           resolve()
         },
       }),

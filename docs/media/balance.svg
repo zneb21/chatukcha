@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 460" role="img" font-family="ui-rounded, system-ui, sans-serif">
+<title>Line chart of simulated money earned per day over 40 days. On day 40: Steady hands ₱2,023, Average ₱1,690, Still learning ₱1,282. All three own all 39 drinks by the end.</title>
+<rect width="880" height="460" rx="10" fill="#f9efd5"/>
+<text x="28" y="40" font-size="20" font-weight="700" fill="#2e1f2f">Skill earns more, but nobody gets stuck</text>
+<text x="28" y="64" font-size="14" fill="#6b5558">Simulated money earned per day. All three players own all 39 drinks by day 40.</text>
+<path d="M64 400H690" stroke="#b39d94"/><text x="56" y="405" font-size="13" text-anchor="end" fill="#6b5558">₱0</text>
+<path d="M64 339.2H690" stroke="#e4d3b2"/><text x="56" y="344.2" font-size="13" text-anchor="end" fill="#6b5558">₱500</text>
+<path d="M64 278.4H690" stroke="#e4d3b2"/><text x="56" y="283.4" font-size="13" text-anchor="end" fill="#6b5558">₱1,000</text>
+<path d="M64 217.6H690" stroke="#e4d3b2"/><text x="56" y="222.6" font-size="13" text-anchor="end" fill="#6b5558">₱1,500</text>
+<path d="M64 156.79999999999998H690" stroke="#e4d3b2"/><text x="56" y="161.79999999999998" font-size="13" text-anchor="end" fill="#6b5558">₱2,000</text>
+<path d="M64 96H690" stroke="#e4d3b2"/><text x="56" y="101" font-size="13" text-anchor="end" fill="#6b5558">₱2,500</text>
+<text x="64" y="422" font-size="13" text-anchor="middle" fill="#6b5558">Day 1</text>
+<text x="208.46153846153848" y="422" font-size="13" text-anchor="middle" fill="#6b5558">Day 10</text>
+<text x="368.97435897435895" y="422" font-size="13" text-anchor="middle" fill="#6b5558">Day 20</text>
+<text x="529.4871794871794" y="422" font-size="13" text-anchor="middle" fill="#6b5558">Day 30</text>
+<text x="690" y="422" font-size="13" text-anchor="middle" fill="#6b5558">Day 40</text>
+<path d="M64.0 327.5L80.1 324.6L96.1 332.0L112.2 329.7L128.2 332.5L144.3 314.2L160.3 317.3L176.4 322.8L192.4 320.1L208.5 316.1L224.5 299.6L240.6 309.9L256.6 309.2L272.7 285.8L288.7 282.4L304.8 279.1L320.8 276.6L336.9 288.5L352.9 273.2L369.0 283.6L385.0 247.4L401.1 251.0L417.1 261.1L433.2 267.8L449.2 261.4L465.3 220.4L481.3 222.2L497.4 233.5L513.4 213.0L529.5 212.4L545.5 218.3L561.6 196.4L577.6 214.9L593.7 157.3L609.7 188.7L625.8 138.3L641.8 188.5L657.9 144.2L673.9 168.7L690.0 154.0" fill="none" stroke="#008a6c" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M64.0 332.9L80.1 329.5L96.1 337.9L112.2 337.9L128.2 341.9L144.3 326.8L160.3 331.2L176.4 332.9L192.4 331.5L208.5 329.0L224.5 314.9L240.6 320.2L256.6 323.1L272.7 295.5L288.7 289.5L304.8 294.7L320.8 291.2L336.9 306.9L352.9 281.3L369.0 302.2L385.0 268.8L401.1 264.9L417.1 281.2L433.2 292.0L449.2 275.2L465.3 247.0L481.3 245.9L497.4 254.7L513.4 228.5L529.5 240.7L545.5 249.5L561.6 224.0L577.6 239.0L593.7 196.8L609.7 220.5L625.8 176.3L641.8 218.3L657.9 181.8L673.9 195.8L690.0 194.5" fill="none" stroke="#c9521a" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M64.0 347.1L80.1 339.3L96.1 377.6L112.2 351.0L128.2 357.3L144.3 346.3L160.3 368.1L176.4 356.3L192.4 364.4L208.5 362.1L224.5 335.1L240.6 347.0L256.6 354.8L272.7 335.6L288.7 331.1L304.8 335.4L320.8 334.7L336.9 335.2L352.9 315.4L369.0 332.3L385.0 325.9L401.1 328.9L417.1 325.3L433.2 320.7L449.2 333.2L465.3 279.6L481.3 281.2L497.4 298.2L513.4 301.9L529.5 301.3L545.5 306.5L561.6 263.1L577.6 324.2L593.7 270.3L609.7 294.7L625.8 287.3L641.8 287.5L657.9 251.2L673.9 294.9L690.0 244.1" fill="none" stroke="#7f5ba8" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="706" cy="153.0032" r="5" fill="#008a6c"/><text x="718" y="158.0032" font-size="15" font-weight="700" fill="#2e1f2f">Steady hands</text><text x="718" y="175.0032" font-size="12.5" fill="#6b5558">scores 91 to 100</text>
+<circle cx="706" cy="193.49599999999998" r="5" fill="#c9521a"/><text x="718" y="198.49599999999998" font-size="15" font-weight="700" fill="#2e1f2f">Average</text><text x="718" y="215.49599999999998" font-size="12.5" fill="#6b5558">scores 68 to 96</text>
+<circle cx="706" cy="243.1088" r="5" fill="#7f5ba8"/><text x="718" y="248.1088" font-size="15" font-weight="700" fill="#2e1f2f">Still learning</text><text x="718" y="265.1088" font-size="12.5" fill="#6b5558">scores 42 to 74</text>
+</svg>

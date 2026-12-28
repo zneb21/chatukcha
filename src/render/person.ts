@@ -12,8 +12,8 @@ interface Hands {
 export const atlasFor = (scene: Phaser.Scene, look: string) => (scene.textures.get('people').has(`${look}-body`) ? 'people' : 'friends')
 export const hasLook = (scene: Phaser.Scene, look: string) => scene.textures.exists(atlasFor(scene, look)) && scene.textures.get(atlasFor(scene, look)).has(`${look}-body`)
 
-const WIDTH = 140
-const HEIGHT = 184
+const WIDTH = 176
+const HEIGHT = 216
 
 /** A customer. The origin is where they stand, at the middle of the bottom edge. */
 export class Person extends Phaser.GameObjects.Container {
@@ -40,7 +40,7 @@ export class Person extends Phaser.GameObjects.Container {
     this.body2 = part('body')
     this.head = part('head')
     this.face = part('blink').setVisible(false)
-    this.arm = part('arm-hold').setVisible(false)
+    this.arm = part('arm-rest')
     this.add([this.body2, this.head, this.face, this.arm])
     scene.add.existing(this)
   }
@@ -73,14 +73,14 @@ export class Person extends Phaser.GameObjects.Container {
   clearCup() {
     this.cup?.destroy()
     this.cup = null
-    this.arm.setVisible(false)
+    this.arm.setFrame(`${this.look}-arm-rest`)
   }
 
   /** Holds the cup low, or lifts it for a sip. */
   raise(up: boolean) {
     const { hands } = (this.scene.textures.get(this.atlas).customData as { meta: Hands }).meta
-    const [x, y] = hands[this.look]?.[up ? 'sip' : 'hold'] ?? [56, 144]
-    this.arm.setVisible(true).setFrame(`${this.look}-${up ? 'arm-sip' : 'arm-hold'}`)
+    const [x, y] = hands[this.look]?.[up ? 'sip' : 'hold'] ?? [70, 176]
+    this.arm.setFrame(`${this.look}-${up ? 'arm-sip' : 'arm-hold'}`)
     this.cup?.setPosition(x - WIDTH / 2, y - HEIGHT + (up ? 22 : 18))
     this.setMood(up ? 'sip' : 'neutral')
   }

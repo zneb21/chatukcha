@@ -10,9 +10,14 @@ from PIL import Image
 from palette import ALL
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools/art3d"))
+from pixels import RAMPS
+
+# Written by Blender: see tools/art3d/room.py and bench.py.
+RENDERS = ROOT / "notes/3d"
 OUT = ROOT / "public/assets"
 SHADOW = (46, 31, 47, 84)
-KNOWN = {r << 16 | g << 8 | b for r, g, b in ALL}
+KNOWN = {r << 16 | g << 8 | b for r, g, b in ALL} | {int(r) << 16 | int(g) << 8 | int(b) for ramp in RAMPS.values() for r, g, b in ramp}
 
 
 def check(name, im):
@@ -71,21 +76,18 @@ def pack(name, images, width=1024):
 def room_job(time):
     import shop
 
-    c = shop.room(time)
-    shop.counter(c)
-    shop.grade(c, shop.light_beams(c, time), time)
-    im = c.image()
+    im = shop.room(RENDERS, time)
     save(f"room-{time}", im)
     # The counter again on its own, so customers can stand behind it.
     front = im.copy()
-    front.paste((0, 0, 0, 0), (0, 0, shop.W, shop.COUNTER - 2))
+    front.paste((0, 0, 0, 0), (0, 0, im.width, shop.COUNTER - 1))
     images = {"counter": front}
-    for name, _, styles, ground in shop.SLOTS:
+    for name, styles in shop.SLOTS.items():
         for style in styles:
-            layers, _ = shop.layer(name, style, time)
-            if len(layers) == 2:
-                images[f"{name}-{style}-shadow"] = layers[0]
-            images[f"{name}-{style}"] = layers[-1]
+            shadow, piece = shop.layer(RENDERS, name, style, time)
+            if shadow:
+                images[f"{name}-{style}-shadow"] = shadow
+            images[f"{name}-{style}"] = piece
     return f"decor-{time}", pack(f"decor-{time}", images)
 
 
@@ -111,22 +113,31 @@ def front_job(_):
     return "logo", pack("title", {"logo": front.logo().image(), **{f"tuktuk-{k}": front.tuktuk(k).image() for k in (0, 1)}}, 512)
 
 
+def person_job(look, whole):
+    import figure
+
+    folder = RENDERS / "folk"
+    parts, hands = figure.person_images(folder, look) if whole else ({}, {})
+    parts |= figure.sitting_images(folder, look)
+    return {f"{look['name']}-{k}": im for k, im in parts.items()}, {look["name"]: {k: [round(v[0]), round(v[1])] for k, v in hands.items()}} if hands else {}
+
+
 def people_job(_):
-    import people
+    import cast
 
     done = []
-    for name, cast in (("people", people.CAST + people.CROWD), ("friends", people.friends())):
-        if not cast:
-            continue
-        images, hands = {}, {}
-        for look in cast:
-            parts, hand = people.person_images(look)
-            images.update({f"{look['name']}-{k}": im for k, im in parts.items()})
-            hands[look["name"]] = {k: [round(v[0]), round(v[1])] for k, v in hand.items()}
-        done.append((name, pack(name, images, 2048)))
-        data = json.loads((OUT / f"{name}.json").read_text(encoding="utf-8"))
-        data["meta"]["hands"] = hands
-        (OUT / f"{name}.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
+    with ProcessPoolExecutor(6) as pool:
+        for name, group in (("people", [(l, True) for l in cast.CAST] + [(l, False) for l in cast.CROWD]), ("friends", [(l, True) for l in cast.friends()])):
+            if not group:
+                continue
+            images, hands = {}, {}
+            for parts, hand in pool.map(person_job, *zip(*group)):
+                images |= parts
+                hands |= hand
+            done.append((name, pack(name, images, 2048)))
+            data = json.loads((OUT / f"{name}.json").read_text(encoding="utf-8"))
+            data["meta"]["hands"] = hands
+            (OUT / f"{name}.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
     return done
 
 

@@ -34,4 +34,4 @@ export const DECOR: readonly Decor[] = list.flatMap(([slot, day, price, styles])
 )
 
 /** Slots from back to front, the order they are drawn in. */
-export const DECOR_ORDER = ['mural', 'neon', 'sign', 'shelf', 'window', 'tree', 'rug', 'bench', 'planter', 'cat', 'tables', 'chairs', 'stools', 'lamps', 'till', 'cups']
+export const DECOR_ORDER = ['mural', 'neon', 'sign', 'shelf', 'planter', 'window', 'tree', 'rug', 'bench', 'cat', 'chairs', 'tables', 'stools', 'lamps', 'till', 'cups']

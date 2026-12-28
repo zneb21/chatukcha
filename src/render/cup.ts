@@ -26,6 +26,9 @@ export interface CupLook {
   garnish?: 'lemon' | 'strawberry' | 'berries' | 'pearls' | 'brulee' | 'sugar'
   sealed?: boolean
   straw?: Ramp
+  /** How far the sugar on top has turned to caramel, 0 to 1, and whether a flame is on it now. */
+  char?: number
+  hot?: boolean
   /** Moves the surface while pouring or carrying, in pixels. */
   slosh?: number
 }
@@ -81,7 +84,9 @@ export function paintCup(out: Pixels, shape: CupShape, look: CupLook) {
   for (let y = y0; y <= y1; y++) {
     const l = left(y)
     const r = right(y)
-    out.set(l, y, shade('white', 0))
+    for (let x = l + 1; x < r; x++) out.set(x, y, [232, 244, 248], 84)
+    out.set(l, y, shade('white', 1))
+    out.set(l + 1, y, shade('white', 3))
     out.set(r, y, shade('white', 0))
     if (y > y1 - 2) out.row(l, r, y, shade('white', 0))
     if (y > y0 + 3 && y < y1 - 3 && (y - y0) % 23 < 15) out.set(l + 3, y, shade('white', 2))
@@ -201,7 +206,7 @@ export function paintCup(out: Pixels, shape: CupShape, look: CupLook) {
     }
   }
 
-  if (look.garnish) paintGarnish(out, look.garnish, cx, Math.min(crown, y0 + 4), half(y0), big)
+  if (look.garnish) paintGarnish(out, look, cx, Math.min(crown, y0 + 4), half(y0), big)
 
   // The front of the glass: printed stamp, rim and one long highlight.
   const logo = big ? LOGO : LOGO_SMALL
@@ -222,7 +227,7 @@ export function paintCup(out: Pixels, shape: CupShape, look: CupLook) {
     out.row(l + 3, l + Math.round(shape.top * 0.4), y0 - 1, shade('white', 3))
   } else {
     out.row(l - 1, r + 1, y0, shade('white', 2))
-    out.row(l, r, y0 + 1, shade('white', 0))
+    out.row(l, r, y0 + 1, shade('white', 1))
     out.row(l + 2, l + Math.round(shape.top * 0.35), y0, shade('white', 3))
   }
 }
@@ -293,7 +298,8 @@ function paintPiece(out: Pixels, kind: keyof typeof PIECES, x: number, y: number
   if (size > 3) out.set(x + 1, y + 1, shade(use, base + 3))
 }
 
-function paintGarnish(out: Pixels, kind: NonNullable<CupLook['garnish']>, cx: number, y: number, half: number, big: boolean) {
+function paintGarnish(out: Pixels, look: CupLook, cx: number, y: number, half: number, big: boolean) {
+  const kind = look.garnish
   const disc = (px: number, py: number, r: number, paint: (d: number, a: number, dx: number, dy: number) => readonly [number, number, number]) => {
     for (let j = -r; j <= r; j++)
       for (let i = -r; i <= r; i++) {
@@ -322,11 +328,19 @@ function paintGarnish(out: Pixels, kind: NonNullable<CupLook['garnish']>, cx: nu
       const row = i >= (big ? 9 : 5) ? 1 : 0
       paintPiece(out, 'pearls', Math.round(cx - half + 2 + t * (half * 2 - size - 3)) + row * 2, y - 2 - row * (size - 1) + Math.round(hash(i, 4) * 2), size, hash(i, 1))
     }
-  if (kind === 'brulee' || kind === 'sugar')
+  if (kind === 'brulee' || kind === 'sugar') {
+    const char = look.char ?? (kind === 'brulee' ? 1 : 0)
+    const deep = big ? 6 : 3
     for (let x = Math.round(cx - half + 1); x <= cx + half - 1; x++)
-      for (let j = -1; j < (big ? 4 : 2); j++) {
+      for (let j = -1; j < deep; j++) {
         const n = noise(x * 0.25, j * 0.4, 14)
-        if (j === -1 && n < 0.5) continue
-        out.set(x, y + j, kind === 'sugar' ? shade('wall', 3 + n * 3) : shade(n > 0.62 ? 'cocoa' : 'mango', n > 0.62 ? 2 : 1 + n * 3))
+        if ((j === -1 || j === deep - 1) && n < 0.5) continue
+        // Caramel spreads in patches until it closes into one glassy crust.
+        const melted = noise(x * 0.18, j * 0.3, 27) * 0.75 + 0.2 < char
+        if (!melted) out.set(x, y + j, shade('wall', 3 + n * 3))
+        else if (look.hot && n > 0.42 && j > 0) out.set(x, y + j, shade('mango', n > 0.62 ? 4 : 3))
+        else if (j === 0 && x < cx + half * 0.3 && n > 0.35) out.set(x, y + j, shade('mango', 4))
+        else out.set(x, y + j, shade('cha', (n > 0.6 ? 0 : 1) + (j <= 1 ? 1 : 0) - Math.max(0, char - 1.1) * 4))
       }
+  }
 }

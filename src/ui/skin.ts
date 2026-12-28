@@ -243,3 +243,29 @@ export function shelfTexture(scene: Phaser.Scene, width: number): string {
       }
   })
 }
+
+/** Where things stand on the bench: a wooden tray for what you take, a dark slate mat for what you are working on. */
+export function trayTexture(scene: Phaser.Scene, width: number, height: number, kind: 'wood' | 'slate'): string {
+  return cached(scene, `tray-${kind}-${width}x${height}`, width + 5, height + 6, (p) => {
+    const [w, h] = [width - 1, height - 1]
+    dropShade(p, 4, 5, w + 5, h + 6, 6)
+    const slate = kind === 'slate'
+    const tone = (step: number) => (slate ? shade('ink', step) : shade('wood', step))
+    slab(p, 0, 0, w, h + 3, 6, tone(slate ? 0 : 2))
+    slab(p, 0, 0, w, h, 6, tone(slate ? 3 : 6))
+    slab(p, 2, 2, w - 2, h - 2, 5, tone(slate ? 1 : 3))
+    slab(p, 3, 4, w - 3, h - 3, 4, (x, y) => (slate ? shade('ink', 2) : shade('wood', Math.sin(x * 0.03 + y * 1.7 + Math.sin(x * 0.011) * 3) > 0.86 ? 4 : 5)))
+  })
+}
+
+/** The flat, cool shadow of something standing on the bench. It leans away from the window. */
+export function groundTexture(scene: Phaser.Scene, width: number): string {
+  return cached(scene, `ground-${width}`, width + 12, 16, (p) => {
+    for (let k = 0; k <= 10; k++)
+      for (let y = -5; y <= 5; y++) {
+        const half = (width / 2) * Math.sqrt(1 - (y / 5.5) ** 2)
+        for (let x = Math.round(width / 2 - half); x < width / 2 + half; x++) p.set(x + k, y + 5 + Math.round(k * 0.4), GROUND, 110)
+      }
+  })
+}
+const GROUND: RGB = [61, 58, 75]

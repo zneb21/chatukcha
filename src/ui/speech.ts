@@ -2,7 +2,7 @@ import Phaser from 'phaser'
 import { speak } from '../audio/audio'
 import { tint } from '../render/palette'
 import type { StageScene } from '../scenes/stage'
-import { bubbleTexture, buttonTexture } from './skin'
+import { bandTexture, bubbleTexture } from './skin'
 
 const WIDTH = 372
 const HEIGHT = 74
@@ -35,8 +35,8 @@ export class Speech extends Phaser.GameObjects.Container {
     this.tag?.destroy()
     this.tag = null
     if (!name) return
-    const label = this.stage.add.bitmapText(12, 5, 'small', name).setTint(tint('ink', 1))
-    const plate = this.stage.add.image(0, 0, buttonTexture(this.stage, Math.ceil(label.width) + 24, 21, 'mango', 'idle')).setOrigin(0)
+    const label = this.stage.add.bitmapText(14, 6, 'small', name).setTint(tint('wall', 5))
+    const plate = this.stage.add.image(0, 0, bandTexture(this.stage, Math.ceil(label.width) + 28, 20)).setOrigin(0)
     this.tag = this.stage.add.container(12, -12, [plate, label])
     this.add(this.tag)
   }

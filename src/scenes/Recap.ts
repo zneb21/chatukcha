@@ -15,6 +15,7 @@ import { StageScene } from './stage'
 export class Recap extends StageScene {
   private room!: Room
   private fx!: Fx
+  private petals!: Fx
 
   constructor() {
     super('Recap')
@@ -27,6 +28,8 @@ export class Recap extends StageScene {
     const t = session.current.today?.takings ?? noTakings()
     this.room = new Room(this, day >= 16 && day <= 23 ? 'rain' : 'evening', save.placed)
     playMusic('music-title')
+    // Petals fall behind the receipt, so the numbers stay readable.
+    this.petals = new Fx(this, this.add.container())
     const roll = this.add.container(this.view.cx - 112, 448)
     const height = 268
     roll.add(this.add.image(0, 0, paperTexture(this, 224, height, true)).setOrigin(0))
@@ -74,7 +77,7 @@ export class Recap extends StageScene {
       foot.setVisible(true)
       if (t.served && t.bright === t.served) {
         play('fanfare')
-        this.fx.petals(this.view)
+        this.petals.petals(this.view)
         void this.fx.banner('Perfect day!', this.view.cx, top + 236, 'teal', 1600)
       }
       button.setVisible(true)
@@ -93,5 +96,6 @@ export class Recap extends StageScene {
   update(_time: number, delta: number) {
     this.room.update(delta)
     this.fx.update(delta)
+    this.petals.update(delta)
   }
 }

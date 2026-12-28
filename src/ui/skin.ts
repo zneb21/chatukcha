@@ -3,8 +3,8 @@ import { shade, type Ramp, type RGB } from '../render/palette'
 import { hash, Pixels } from '../render/pixels'
 import { upload } from '../render/texture'
 
-/** How far a round corner cuts in, for each row counted from the edge. */
-const cut = (row: number, r: number) => (row >= r ? 0 : Math.round(r - Math.sqrt(Math.max(0, r * r - (r - row - 0.5) ** 2))))
+/** How far a corner cuts in, for each row counted from the edge. Small corners step in once, like cut card. Large ones are round. */
+const cut = (row: number, r: number) => (row >= r ? 0 : r <= 5 ? Math.max(0, r - 1 - row * 2 + (row ? 0 : 1)) : Math.round(r - Math.sqrt(Math.max(0, r * r - (r - row - 0.5) ** 2))))
 
 /** A rectangle with true pixel-round corners, or a pill when the radius is half its height. */
 function slab(p: Pixels, x0: number, y0: number, x1: number, y1: number, r: number, paint: RGB | ((x: number, y: number) => RGB)) {
@@ -30,34 +30,25 @@ function cached(scene: Phaser.Scene, key: string, width: number, height: number,
 
 export type ButtonState = 'idle' | 'down' | 'off'
 
-/** Colours of an enamel face: its edge, the lip below, the face and the light along its top. */
-const ENAMEL: Partial<Record<Ramp, [RGB, RGB, RGB, RGB]>> = {
-  wall: [shade('wood', 2), shade('wood', 5), shade('wall', 4), shade('wall', 5)],
+/** Colours of a button: its outline, the thick side below, the face and the light along its top. */
+const FACES: Partial<Record<Ramp, [RGB, RGB, RGB, RGB]>> = {
+  wall: [shade('teal', 1), shade('teal', 3), shade('wall', 5), shade('white', 3)],
   mango: [shade('mango', 0), shade('mango', 1), shade('mango', 3), shade('mango', 4)],
   stone: [shade('wall', 0), shade('wall', 1), shade('wall', 2), shade('wall', 3)],
 }
-const enamel = (ramp: Ramp) => ENAMEL[ramp] ?? [shade(ramp, 0), shade(ramp, 1), shade(ramp, 2), shade(ramp, 3)]
+const faces = (ramp: Ramp) => FACES[ramp] ?? [shade(ramp, 0), shade(ramp, 0), shade(ramp, 2), shade(ramp, 3)]
 
-/** A glossy enamel button with a lip. Pressing it sinks the face onto the lip. */
+/** A thick key, cut from one piece. Pressing it sinks the face onto its side. */
 export function buttonTexture(scene: Phaser.Scene, width: number, height: number, ramp: Ramp, state: ButtonState): string {
   return cached(scene, `button-${ramp}-${width}x${height}-${state}`, width, height, (p) => {
-    const [edge, lip, face, light] = enamel(state === 'off' ? 'stone' : ramp)
+    const [edge, side, face, light] = faces(state === 'off' ? 'stone' : ramp)
     const w = width - 1
     const h = height - 1
-    const r = Math.min(10, Math.floor(height / 2.4))
-    const sink = state === 'down' ? 2 : 0
-    slab(p, 0, sink, w, h, r, edge)
-    slab(p, 1, sink + 1, w - 1, h - 1, r - 1, lip)
-    slab(p, 1, sink + 1, w - 1, h - 4 + sink, r - 1, light)
-    slab(p, 1, sink + 2, w - 1, h - 4 + sink, r - 1, face)
-    if (state === 'off') return
-    // The gloss: a short stroke and a dot at the top left.
-    const shine = ramp === 'wall' ? shade('wall', 5) : shade('wall', 5)
-    if (width > 24) {
-      p.row(r - 1, r + 4, sink + 3, shine)
-      p.set(r - 3, sink + 4, shine)
-      p.set(r + 7, sink + 3, shine)
-    }
+    const sink = state === 'down' ? 3 : 0
+    slab(p, 0, sink, w, h, 4, edge)
+    slab(p, 1, sink + 1, w - 1, h - 1, 3, side)
+    slab(p, 1, sink + 1, w - 1, h - 5 + sink, 3, light)
+    slab(p, 1, sink + 2, w - 1, h - 5 + sink, 3, face)
   })
 }
 
@@ -81,64 +72,113 @@ export function paperTexture(scene: Phaser.Scene, width: number, height: number,
       }
       return
     }
-    const r = height <= 36 ? Math.floor(height / 2.4) : 8
-    slab(p, 0, 0, w, h, r, shade('wood', 2))
-    slab(p, 1, 1, w - 1, h - 1, r - 1, shade('wood', 5))
-    slab(p, 1, 1, w - 1, h - 3, r - 1, shade('wall', 5))
-    slab(p, 1, 2, w - 1, h - 3, r - 1, shade('wall', 4))
+    if (height <= 36) {
+      // A ticket, with a bite out of each end and a row of holes where it tears.
+      slab(p, 0, 0, w, h, 3, shade('teal', 1))
+      slab(p, 1, 1, w - 1, h - 1, 2, shade('wall', 3))
+      slab(p, 1, 1, w - 1, h - 3, 2, shade('wall', 5))
+      const mid = Math.floor(h / 2)
+      for (let dy = -4; dy <= 4; dy++) {
+        const deep = Math.round(Math.sqrt(20 - dy * dy)) - 1
+        for (const side of [0, 1]) {
+          for (let x = 0; x < deep; x++) p.data[((mid + dy) * width + (side ? w - x : x)) * 4 + 3] = 0
+          p.set(side ? w - Math.max(0, deep) : Math.max(0, deep), mid + dy, shade('teal', 1))
+        }
+      }
+      return
+    }
+    // A sheet from the menu: a printed orange edge on top and a thin line inside.
+    slab(p, 0, 0, w, h, 4, shade('teal', 1))
+    slab(p, 1, 1, w - 1, h - 1, 3, shade('wall', 3))
+    slab(p, 1, 1, w - 1, h - 3, 3, shade('wall', 5))
+    for (let y = 1; y < 5; y++) p.row(1 + cut(y - 1, 3), w - 1 - cut(y - 1, 3), y, shade('mango', y === 1 ? 4 : 3))
+    p.row(1, w - 1, 5, shade('mango', 1))
   })
 }
 
-/** Width of the frame that runs round a panel, outside its measured size. */
-const FRAME = 9
+/** The board round a panel, outside its measured size, and how far its awning stands above it. */
+const FRAME = 6
+const AWNING = 22
+const STRIPE = 16
 
-/** The big orange frame with round holes, like the columns in the shop. Its paper has exactly the size asked for. */
-export function panel(scene: Phaser.Scene, x: number, y: number, width: number, height: number, align = 0) {
-  const key = cached(scene, `panel-${width}x${height}`, width + FRAME * 2 + 3, height + FRAME * 2 + 6, (p) => {
-    const w = width + FRAME * 2 - 1
-    const h = height + FRAME * 2 + 1
-    dropShade(p, 3, 5, w + 3, h + 4, 14)
-    slab(p, 0, 0, w, h, 14, shade('mango', 0))
-    slab(p, 1, 1, w - 1, h - 1, 13, shade('mango', 1))
-    slab(p, 1, 1, w - 1, h - 4, 13, shade('mango', 4))
-    slab(p, 1, 2, w - 1, h - 4, 13, shade('mango', 2))
-    const hole = (hx: number, hy: number) => {
-      hx = Math.round(hx)
-      hy = Math.round(hy)
-      for (let j = 0; j < 4; j++) p.row(hx + (j % 3 ? 0 : 1), hx + (j % 3 ? 3 : 2), hy + j, shade('mango', j === 3 ? 4 : 0))
+/** The striped awning of a street stall. Each stripe ends in a round flap. */
+function awning(p: Pixels, x0: number, x1: number, y0: number, deep: number) {
+  const count = Math.round((x1 - x0 + 1) / STRIPE / 2) * 2 + 1
+  const wide = (x1 - x0 + 1) / count
+  for (let x = x0; x <= x1; x++) {
+    const i = Math.floor((x - x0) / wide)
+    const u = ((x - x0) / wide - i) * 2 - 1
+    const end = deep - 7 + Math.round(7 * Math.sqrt(Math.max(0, 1 - u * u)))
+    const pale = i % 2 === 1
+    for (let y = 0; y <= end; y++) {
+      const flap = y > deep - 9
+      const color = y === end || Math.abs(u) > 0.99 && flap ? shade(pale ? 'wall' : 'mango', pale ? 1 : 0)
+        : y === 0 ? shade(pale ? 'white' : 'mango', pale ? 3 : 4)
+        : flap ? shade(pale ? 'wall' : 'mango', pale ? 3 : 2)
+        : shade(pale ? 'wall' : 'mango', pale ? 5 : 3)
+      p.set(x, y0 + y, color)
     }
-    const across = Math.round((w - 34) / 15)
-    for (let i = 0; i <= across; i++) for (const hy of [3, h - 8 - 1]) hole(15 + ((w - 34) * i) / across, hy)
-    const down = Math.round((h - 38) / 15)
-    for (let i = 0; i <= down; i++) for (const hx of [3, w - 6]) hole(hx, 16 + ((h - 38) * i) / down)
-    slab(p, FRAME - 1, FRAME - 1, FRAME + width, FRAME + height, 8, shade('mango', 0))
-    slab(p, FRAME, FRAME, FRAME + width - 1, FRAME + height - 1, 7, shade('wall', 3))
-    slab(p, FRAME, FRAME + 2, FRAME + width - 1, FRAME + height - 1, 7, shade('wall', 4))
+    // The flaps shade the paper behind them.
+    for (let y = end + 1; y <= end + 3; y++) if (p.filled(x, y0 + y)) p.set(x, y0 + y, shade('ink', 1), 60)
+  }
+  p.row(x0, x1, y0 + deep - 9, shade('mango', 1))
+}
+
+/** A board with a sheet of paper on it. Tall ones carry an awning. The paper has exactly the size asked for. */
+export function panel(scene: Phaser.Scene, x: number, y: number, width: number, height: number, align = 0) {
+  const roof = height >= 100 ? AWNING : FRAME
+  const side = FRAME + 5
+  const key = cached(scene, `panel-${width}x${height}`, width + side * 2 + 4, height + roof + FRAME + 9, (p) => {
+    const [x0, x1] = [5, width + side * 2 - 6]
+    const y0 = roof - FRAME
+    const y1 = roof + height + FRAME + 2
+    dropShade(p, x0 + 6, y0 + 6, x1 + 6, y1 + 6, 4)
+    slab(p, x0, y0, x1, y1, 4, shade('ink', 0))
+    slab(p, x0 + 1, y0 + 1, x1 - 1, y1 - 1, 3, shade('teal', 0))
+    slab(p, x0 + 1, y0 + 1, x1 - 1, y1 - 4, 3, shade('teal', 2))
+    slab(p, x0 + 2, y0 + 2, x1 - 2, y1 - 4, 3, shade('teal', 1))
+    slab(p, side, roof, side + width - 1, roof + height - 1, 2, shade('wall', 3))
+    slab(p, side, roof + 1, side + width - 1, roof + height - 1, 2, shade('wall', 5))
+    if (roof === AWNING) {
+      // A printed line runs round the paper and steps in at the corners.
+      const [l, r, b] = [side + 4, side + width - 5, roof + height - 5]
+      p.row(l + 5, r - 5, b, shade('mango', 3))
+      for (let py = roof + 6; py <= b - 5; py++) for (const px of [l, r]) p.set(px, py, shade('mango', 3))
+      for (const [px, dir] of [[l, 1], [r, -1]] as const) for (let i = 0; i <= 5; i++) {
+        p.set(px + dir * i, b - 5, shade('mango', 3))
+        p.set(px + dir * 5, b - 5 + i, shade('mango', 3))
+      }
+      awning(p, 0, width + side * 2 - 1, 0, AWNING + 7)
+    } else for (let py = 0; py < 3; py++) p.row(side, side + width - 1, roof + py, shade('mango', py === 2 ? 1 : 3))
   })
   const image = scene.add.image(Math.round(x), Math.round(y), key)
-  return image.setDisplayOrigin(FRAME + Math.round(width * align), FRAME)
+  return image.setDisplayOrigin(side + Math.round(width * align), roof)
 }
 
-/** A lit alcove for a drink or a face, like the shelves in the shop. */
+/** A dark strip with a short title, as on the printed menu. */
+export function bandTexture(scene: Phaser.Scene, width: number, height = 17): string {
+  return cached(scene, `band-${width}x${height}`, width, height, (p) => {
+    slab(p, 0, 0, width - 1, height - 1, 3, shade('teal', 1))
+    p.row(3, width - 4, height - 1, shade('teal', 0))
+    for (const x of [5, width - 8]) for (let i = 0; i < 3; i++) p.row(x + (i % 2 ? 0 : 1), x + (i % 2 ? 2 : 1), Math.floor(height / 2) - 1 + i, shade('mango', 3))
+  })
+}
+
+/** A photo for a drink or a face: bright paper behind it, a table in front, and a white edge. */
 export function nicheTexture(scene: Phaser.Scene, width: number, height: number): string {
   return cached(scene, `niche-${width}x${height}`, width, height, (p) => {
     const w = width - 1
     const h = height - 1
-    slab(p, 0, 0, w, h, 9, shade('wood', 2))
-    slab(p, 1, 1, w - 1, h - 1, 8, shade('wall', 5))
-    slab(p, 3, 3, w - 3, h - 3, 7, shade('mango', 3))
-    slab(p, 4, 4, w - 4, h - 4, 6, shade('mango', 4))
-    const cx = w / 2
-    for (let y = 4; y <= h - 9; y++) {
-      const half = Math.sqrt(Math.max(0, 1 - ((y - h * 0.46) / (h * 0.36)) ** 2)) * width * 0.36
-      if (half > 1) p.row(cx - half, cx + half, y, shade('wall', 4))
-    }
-    for (let y = h - 8; y <= h - 3; y++) for (let x = 3; x <= w - 3; x++) if (p.filled(x, y)) p.set(x, y, shade('wood', y === h - 8 ? 6 : y > h - 5 ? 3 : 4))
-    for (let y = h - 6; y <= h; y++) {
-      const inset = cut(h - y, 9)
-      for (let x = 0; x < 4; x++) for (const at of [x + inset, w - inset - x]) if (x < 3) p.set(at, y, x === 0 ? shade('wood', 2) : shade('wall', 5))
-    }
-    p.row(9, w - 9, h, shade('wood', 2))
+    slab(p, 0, 0, w, h, 4, shade('teal', 1))
+    slab(p, 1, 1, w - 1, h - 1, 3, shade('white', 3))
+    const table = h - Math.max(8, Math.round(h * 0.1))
+    const [cx, cy] = [w / 2, table]
+    for (let y = 3; y <= h - 3; y++)
+      for (let x = 3; x <= w - 3; x++) {
+        // Rays spread from behind whoever is in the picture.
+        const ray = Math.floor(((Math.atan2(cy - y, x - cx) / Math.PI) * 14 + 28) % 2)
+        p.set(x, y, y >= table ? shade('teal', y === table ? 4 : 3) : shade('mango', ray ? 4 : 3))
+      }
   })
 }
 
@@ -148,69 +188,66 @@ export function bubbleTexture(scene: Phaser.Scene, width: number, height: number
     const top = 10
     const w = width - 1
     const h = top + height - 1
-    dropShade(p, 3, top + 4, w + 3, h + 5, 12)
-    slab(p, 0, top, w, h + 1, 12, shade('wood', 2))
-    slab(p, 1, top + 1, w - 1, h, 11, shade('wood', 5))
-    slab(p, 1, top + 1, w - 1, h - 2, 11, shade('wall', 5))
+    dropShade(p, 4, top + 5, w + 3, h + 5, 5)
+    slab(p, 0, top, w, h + 1, 5, shade('teal', 0))
+    slab(p, 2, top + 2, w - 2, h - 1, 4, shade('wall', 3))
+    slab(p, 2, top + 2, w - 2, h - 3, 4, shade('white', 3))
     for (let y = 0; y <= top + 1; y++) {
       const x0 = tail + Math.round((top - y) * 0.9)
       const x1 = tail + 16 - Math.round((top - y) * 0.45)
       if (x1 < x0) continue
-      p.row(x0, x1, y, shade('wood', 2))
-      if (x1 - x0 > 2) p.row(x0 + 1, x1 - 1, y, shade('wall', 5))
+      p.row(x0, x1, y, shade('teal', 0))
+      if (x1 - x0 > 4) p.row(x0 + 2, x1 - 2, y, shade('white', 3))
     }
   })
 }
 
-/** An enamel sign with a string of little bulbs round it. */
+/** An enamel street sign: one colour, a thin white line inside, and two screws. */
 export function signTexture(scene: Phaser.Scene, width: number, ramp: Ramp): string {
   return cached(scene, `sign-${ramp}-${width}`, width, 40, (p) => {
-    const y0 = 4
-    const y1 = 35
-    const w = width - 1
-    const [edge, lip, face, light] = [shade(ramp, 0), shade(ramp, ramp === 'teal' ? 1 : 1), shade(ramp, ramp === 'teal' ? 2 : 2), shade(ramp, 3)]
-    slab(p, 0, y0, w, y1, 15, edge)
-    slab(p, 1, y0 + 1, w - 1, y1 - 1, 14, lip)
-    slab(p, 1, y0 + 1, w - 1, y1 - 3, 14, light)
-    slab(p, 1, y0 + 2, w - 1, y1 - 3, 14, face)
-    const bulb = (x: number, y: number, i: number) => {
-      const on = i % 2 === 0
-      p.row(x, x + 1, y, shade('wall', 5))
-      p.row(x, x + 1, y + 1, on ? shade('mango', 4) : shade('mango', 3))
-    }
-    const count = Math.round((w - 28) / 10)
-    for (let i = 0; i <= count; i++) for (const y of [y0 + 3, y1 - 7]) bulb(Math.round(14 + ((w - 29) * i) / count), y, i + (y > 20 ? 1 : 0))
-    for (const [x, y] of [[6, 11], [3, 18], [6, 24]] as const) {
-      bulb(x, y, y)
-      bulb(w - 1 - x, y, y + 1)
-    }
+    const [y0, y1, w] = [5, 34, width - 1]
+    slab(p, 0, y0, w, y1, 5, shade('ink', 0))
+    slab(p, 1, y0 + 1, w - 1, y1 - 1, 4, shade(ramp, 0))
+    slab(p, 1, y0 + 1, w - 1, y1 - 4, 4, shade(ramp, 3))
+    slab(p, 1, y0 + 2, w - 1, y1 - 4, 4, shade(ramp, ramp === 'teal' ? 1 : 2))
+    const line = shade('wall', 5)
+    p.row(6, w - 6, y0 + 4, line)
+    p.row(6, w - 6, y1 - 7, line)
+    for (let y = y0 + 6; y <= y1 - 9; y++) for (const x of [4, w - 4]) p.set(x, y, line)
+    for (const x of [5, w - 5]) for (const y of [y0 + 5, y1 - 8]) p.set(x, y, line)
+    for (const x of [9, w - 10]) for (let i = 0; i < 2; i++) p.row(x, x + 1, 18 + i, shade(i ? 'mango' : 'wall', i ? 2 : 5))
   })
 }
 
-/** The groove of a slider with its filled part, and the round knob that sits on it. */
+/** A glass straw that fills with tea and pearls. */
 export function trackTexture(scene: Phaser.Scene, width: number, part: number): string {
   return cached(scene, `track-${width}-${part}`, width, 12, (p) => {
-    slab(p, 0, 0, width - 1, 11, 6, shade('wood', 2))
-    slab(p, 1, 1, width - 2, 10, 5, shade('wall', 2))
-    slab(p, 1, 3, width - 2, 10, 5, shade('wall', 3))
+    slab(p, 0, 0, width - 1, 11, 6, shade('teal', 1))
+    slab(p, 1, 1, width - 2, 10, 5, shade('blue', 5))
     const end = Math.round((width - 2) * part)
-    if (end < 10) return
-    slab(p, 1, 1, end, 10, 5, shade('mango', 2))
-    slab(p, 1, 1, end, 8, 5, shade('mango', 3))
-    p.row(5, end - 5, 2, shade('mango', 4))
+    if (end >= 10) {
+      slab(p, 1, 1, end, 10, 5, shade('cha', 2))
+      slab(p, 1, 1, end, 7, 5, shade('cha', 3))
+      for (let x = 10; x < end - 8; x += 13) {
+        const y = 4 + Math.round(hash(x, 1) * 2)
+        slab(p, x, y, x + 3, y + 3, 2, shade('ink', 1))
+        p.set(x + 1, y + 1, shade('cocoa', 4))
+      }
+    }
+    p.row(6, width - 7, 2, shade('white', 3))
   })
 }
 
-export function knobTexture(scene: Phaser.Scene, ramp: Ramp = 'wall'): string {
-  return cached(scene, `knob-${ramp}`, 20, 20, (p) => {
-    const [edge, lip, face, light] = enamel(ramp)
-    const inside = (x: number, y: number, cy: number, r: number) => Math.hypot(x - 9.5, y - cy) < r
-    for (let y = 0; y < 20; y++)
-      for (let x = 0; x < 20; x++) {
-        if (!inside(x, y, 9.5, 10)) continue
-        // The face floats above its lip, with light along the top.
-        const raised = inside(x, y, 8, 8.4)
-        p.set(x, y, !inside(x, y, 9.5, 9) ? edge : !raised ? lip : inside(x, y, 9.5, 8.4) ? face : light)
+/** A slice of orange, to pull along the straw. */
+export function knobTexture(scene: Phaser.Scene): string {
+  return cached(scene, 'knob', 21, 21, (p) => {
+    for (let y = 0; y < 21; y++)
+      for (let x = 0; x < 21; x++) {
+        const [dx, dy] = [x - 10, y - 10]
+        const r = Math.hypot(dx, dy)
+        if (r > 10.4) continue
+        const slice = Math.abs((((Math.atan2(dy, dx) / Math.PI) * 4 + 8.5) % 1) - 0.5) < 0.42 && r > 2
+        p.set(x, y, r > 9.3 ? shade('mango', 0) : r > 7.6 ? shade('mango', 2) : r > 6.5 ? shade('wall', 5) : slice ? shade('mango', dx + dy < -4 ? 4 : 3) : shade('wall', 5))
       }
   })
 }
@@ -218,7 +255,7 @@ export function knobTexture(scene: Phaser.Scene, ramp: Ramp = 'wall'): string {
 /** Marks a place in the room: a tick where something stands, a plus where nothing does yet. */
 export function pinTexture(scene: Phaser.Scene, on: boolean, full: boolean): string {
   return cached(scene, `pin-${on}-${full}`, 19, 23, (p) => {
-    const [edge, lip, face, light] = enamel(on ? 'mango' : 'wall')
+    const [edge, lip, face, light] = faces(on ? 'mango' : 'wall')
     const inside = (x: number, y: number, r: number) => Math.hypot(x - 9, y - 9) < r || (y > 9 && Math.abs(x - 9) < (r + 12 - y) * 0.62)
     for (let y = 0; y < 23; y++)
       for (let x = 0; x < 19; x++) {
@@ -233,21 +270,22 @@ export function pinTexture(scene: Phaser.Scene, on: boolean, full: boolean): str
 /** An on and off switch. */
 export function switchTexture(scene: Phaser.Scene, on: boolean): string {
   return cached(scene, `switch-${on}`, 36, 22, (p) => {
-    slab(p, 0, 1, 35, 20, 10, on ? shade('moss', 0) : shade('wood', 2))
-    slab(p, 1, 2, 34, 19, 9, on ? shade('moss', 1) : shade('wall', 1))
-    slab(p, 1, 4, 34, 19, 9, on ? shade('moss', 2) : shade('wall', 2))
-    const x = on ? 16 : 1
-    slab(p, x, 2, x + 18, 20, 9, on ? shade('moss', 0) : shade('wood', 2))
-    slab(p, x + 1, 3, x + 17, 19, 8, shade('wood', 5))
-    slab(p, x + 1, 3, x + 17, 17, 8, shade('wall', 5))
+    slab(p, 0, 1, 35, 20, 4, on ? shade('moss', 0) : shade('teal', 1))
+    slab(p, 1, 2, 34, 19, 3, on ? shade('moss', 1) : shade('wall', 1))
+    slab(p, 1, 4, 34, 19, 3, on ? shade('moss', 2) : shade('wall', 2))
+    const x = on ? 17 : 0
+    slab(p, x, 0, x + 18, 21, 4, on ? shade('moss', 0) : shade('teal', 1))
+    slab(p, x + 1, 1, x + 17, 20, 3, shade('wall', 3))
+    slab(p, x + 1, 1, x + 17, 16, 3, shade('white', 3))
+    for (let i = 0; i < 3; i++) for (let y = 6; y < 12; y++) p.set(x + 6 + i * 3, y, shade('wall', 2))
   })
 }
 
 /** A small empty ring beside something that is still to do. */
 export function ringTexture(scene: Phaser.Scene): string {
   return cached(scene, 'ring', 9, 9, (p) => {
-    slab(p, 0, 0, 8, 8, 4, shade('wood', 4))
-    slab(p, 1, 1, 7, 7, 3, shade('wall', 5))
+    slab(p, 0, 0, 8, 8, 2, shade('teal', 2))
+    slab(p, 1, 1, 7, 7, 1, shade('white', 3))
   })
 }
 

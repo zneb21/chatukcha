@@ -1,6 +1,6 @@
 import type Phaser from 'phaser'
 import { play } from '../audio/audio'
-import { drinkById } from '../content/menu'
+import { drinkById, MENU } from '../content/menu'
 import { upgradeById, UPGRADES, type UpgradeId } from '../content/upgrades'
 import type { Drink } from '../core/drinks'
 import type { Size } from '../core/drinks'
@@ -51,15 +51,16 @@ export class Supplier extends StageScene {
     this.add.image(0, 0, 'bench-evening').setOrigin(0)
     heading(this, 176, view.top + 24, { recipes: 'New recipes', tools: 'Better tools', board: "Today's menu" }[tab])
     purse(this, 638, view.top + 11, save.money)
-
-    const cards = { recipes: () => this.recipes(save), tools: () => this.tools(save), board: () => this.board(save) }[tab]()
+    const cards = { recipes: () => this.recipes(save).concat(this.soon(save).slice(0, Math.max(0, PER_PAGE - recipesForSale(save).length))), tools: () => this.tools(save), board: () => this.board(save) }[tab]()
     const pages = Math.max(1, Math.ceil(cards.length / PER_PAGE))
     this.page = Math.min(page, pages - 1)
     const top = view.top + 48
-    const gap = Math.min(82, Math.floor((408 - top) / 3))
+    // Cards grow to fill taller screens.
+    const gap = Math.min(100, Math.floor((410 - top) / 3))
+    const spare = Math.max(0, Math.floor((gap - 8 - HEIGHT) / 2))
     cards.slice(this.page * PER_PAGE, (this.page + 1) * PER_PAGE).forEach((draw, i) => {
-      const box = this.add.container(66 + (i % 2) * (WIDTH + 8), top + Math.floor(i / 2) * gap)
-      box.add(this.add.image(0, 0, paperTexture(this, WIDTH, HEIGHT)).setOrigin(0))
+      const box = this.add.container(66 + (i % 2) * (WIDTH + 8), top + spare + Math.floor(i / 2) * gap)
+      box.add(this.add.image(0, -spare, paperTexture(this, WIDTH, HEIGHT + spare * 2)).setOrigin(0))
       draw(box)
     })
     if (!cards.length) this.add.image(view.cx, 236, paperTexture(this, 420, 36)).setOrigin(0.5, 0)
@@ -96,6 +97,16 @@ export class Supplier extends StageScene {
       const sells = Math.min(...Object.values(drink.prices))
       box.add(label(this, 62, 56, `Sells for ${pesos(sells)}`, { ramp: 'teal', step: 1 }))
       box.add(new Button(this, WIDTH - 72, 40, pesos(price), { width: 64, height: 26, font: 'small', sound: null, onTap: () => this.bought(buyRecipe(session.save, drink.id), box) }).setEnabled(save.money >= price))
+    })
+  }
+
+  /** What the supplier brings later, so there is always something to look forward to. */
+  private soon(save: Save) {
+    return MENU.filter((d) => d.day > save.day).sort((a, b) => a.day - b.day).map((drink) => (box: Phaser.GameObjects.Container) => {
+      box.add([this.add.image(6, 6, nicheTexture(this, 52, 62)).setOrigin(0), drinkPicture(this, 32, 60, drink)])
+      box.add(this.add.rectangle(7, 7, 50, 60, tint('teal', 1), 0.55).setOrigin(0))
+      box.add(label(this, 66, 12, drink.name, { width: 204, ramp: 'teal', step: 1 }))
+      box.add(label(this, 66, 52, `Arrives on day ${drink.day}`, { ramp: 'stone', step: 1 }))
     })
   }
 

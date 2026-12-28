@@ -53,7 +53,8 @@ export class Splash extends Phaser.Scene {
   private fetchEverything() {
     this.failed = false
     this.load.off('progress').off('loaderror').off('complete')
-    this.load.on('progress', (value: number) => (this.target = value))
+    // A failed file counts as progress too, so only a complete delivery may fill the cup.
+    this.load.on('progress', (value: number) => (this.target = Math.min(0.96, value)))
     this.load.on('loaderror', () => (this.failed = true))
     this.load.once('complete', () => (this.failed ? this.offerRetry() : (this.target = 1)))
     loadShop(this)

@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/hero.png">
-    <img src="docs/media/hero.gif" width="100%" alt="A pixel-art tea shop at sunset. A teal tuk-tuk drives past the glowing windows under the title Cha Tuk Chak.">
+    <img src="docs/media/hero.gif" width="100%" alt="A pixel-art tea shop on a sunny street corner, with orange columns and plants on the roof. A teal tuk-tuk drives past, under the title Cha Tuk Chak.">
   </picture>
 </p>
 
@@ -17,13 +17,13 @@
 
 <h2><img src="docs/media/sign-play.png" height="44" alt="How it plays"></h2>
 
-<img src="docs/media/pull.gif" width="100%" alt="Gameplay: a steel pitcher rises and falls while purple taro tea stretches between it and a second pitcher.">
+<img src="docs/media/pull.gif" width="100%" alt="Gameplay: a steel pitcher rises and falls while milk tea stretches between it and a second pitcher.">
 
 Thai tea is *pulled*: poured from high up, back and forth, until it froths. You do that with your finger. A smooth, tall pull makes a better drink.
 
 Around that sits a whole shop. You brew leaves in a cloth filter, mix, shake, whisk, blend and torch, then build the cup layer by layer: pearls, ice, tea, foam. Some customers name their drink. Others just say "the pink one that is not tea", and you work it out.
 
-<img src="docs/media/serve.gif" width="100%" alt="Gameplay: a customer sips a red lemonade, a paper sunburst opens behind him and a banner reads Brightened.">
+<img src="docs/media/serve.gif" width="100%" alt="Gameplay: a customer takes a drink at the counter while other guests sit at the tables behind.">
 
 There are 39 drinks, 40 days, a festival at the end, and an empty room that slowly becomes yours. The default pace has no timers at all.
 
@@ -76,10 +76,10 @@ Built with [Phaser 4](https://phaser.io), TypeScript, Vite and Capacitor. The lo
 | What | How |
 |---|---|
 | 65 unit tests | Scoring, recipes, tips, saves, stories, and 40 simulated days |
-| 5 browser tests, at 2 tablet sizes | A robot welcomes itself in, opens a shop, makes a drink with real gestures, reloads and finds its save. Run in Chromium and in WebKit, the engine behind Safari |
+| 7 browser tests, at 2 tablet sizes | A robot welcomes itself in, opens a shop, makes drinks with real gestures, reloads and finds its save. Run in Chromium and in WebKit, the engine behind Safari |
 | Damaged saves | A test breaks a save on purpose and expects the spare copy to take over |
 | Speed | On a desktop processor slowed to a quarter, half of all frames are ready within 4 ms and 95 in 100 within 8 ms. Smooth play at 60 frames a second allows 16.7 ms |
-| Size | About 7 MB for the whole game, offline copy included |
+| Size | About 8 MB for the whole game, offline copy included |
 
 Every push runs all of it before the site updates.
 

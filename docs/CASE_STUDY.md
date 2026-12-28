@@ -53,8 +53,8 @@ Every object is a small 3D model that a Python script builds in Blender, and one
 ## Where it stands
 
 - 39 drinks, 40 story days, then an open-ended shop with weekly goals.
-- 65 unit tests, and 5 browser tests run at two tablet sizes in two engines.
-- About 7 MB, playable offline after the first visit.
+- 65 unit tests, and 7 browser tests run at two tablet sizes in two engines.
+- About 8 MB, playable offline after the first visit.
 - Median frame work of about 4 ms on a desktop processor slowed to a quarter.
 
 Those speed numbers come from a computer that imitates a slow tablet. Long sessions on the real tablets are the next thing to measure.

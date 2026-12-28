@@ -1,0 +1,137 @@
+import Phaser from 'phaser'
+import type { CupLook } from './cup'
+import { CupView } from './cupView'
+import { tint, type Ramp } from './palette'
+
+export type Mood = 'neutral' | 'talk' | 'happy' | 'laugh' | 'unsure' | 'sad' | 'wow' | 'sip'
+
+interface Hands {
+  hands: Record<string, { hold: [number, number]; sip: [number, number] }>
+}
+
+export const atlasFor = (scene: Phaser.Scene, look: string) => (scene.textures.get('people').has(`${look}-body`) ? 'people' : 'friends')
+export const hasLook = (scene: Phaser.Scene, look: string) => scene.textures.exists(atlasFor(scene, look)) && scene.textures.get(atlasFor(scene, look)).has(`${look}-body`)
+
+const WIDTH = 140
+const HEIGHT = 184
+
+/** A customer. The origin is where they stand, at the middle of the bottom edge. */
+export class Person extends Phaser.GameObjects.Container {
+  private atlas: string
+  private body2: Phaser.GameObjects.Image
+  private head: Phaser.GameObjects.Image
+  private face: Phaser.GameObjects.Image
+  private arm: Phaser.GameObjects.Image
+  private cup: CupView | null = null
+  private mood: Mood = 'neutral'
+  private clock = Math.random() * 5
+  private blinkAt = 2
+  private talking = 0
+
+  constructor(
+    scene: Phaser.Scene,
+    x: number,
+    y: number,
+    readonly look: string,
+  ) {
+    super(scene, x, y)
+    this.atlas = atlasFor(scene, look)
+    const part = (name: string) => scene.add.image(-WIDTH / 2, -HEIGHT, this.atlas, `${look}-${name}`).setOrigin(0)
+    this.body2 = part('body')
+    this.head = part('head')
+    this.face = part('blink').setVisible(false)
+    this.arm = part('arm-hold').setVisible(false)
+    this.add([this.body2, this.head, this.face, this.arm])
+    scene.add.existing(this)
+  }
+
+  setMood(mood: Mood) {
+    this.mood = mood
+    this.showFace(mood)
+    return this
+  }
+
+  private showFace(face: Mood | 'blink') {
+    this.face.setVisible(face !== 'neutral')
+    if (face !== 'neutral') this.face.setFrame(`${this.look}-${face}`)
+  }
+
+  /** Opens the mouth for a moment, once per spoken syllable. */
+  syllable() {
+    this.talking = 0.09
+    if (this.mood === 'neutral' || this.mood === 'happy') this.showFace(this.mood === 'happy' ? 'laugh' : 'talk')
+  }
+
+  /** Puts a small cup in the customer's hand. */
+  give(shape: 'smallR' | 'smallL' | 'smallT', look: CupLook) {
+    this.cup?.destroy()
+    this.cup = new CupView(this.scene, 0, 0, shape, { ...look, sealed: false, straw: look.straw ?? 'mango' })
+    this.addAt(this.cup, this.getIndex(this.arm))
+    this.raise(false)
+  }
+
+  clearCup() {
+    this.cup?.destroy()
+    this.cup = null
+    this.arm.setVisible(false)
+  }
+
+  /** Holds the cup low, or lifts it for a sip. */
+  raise(up: boolean) {
+    const { hands } = (this.scene.textures.get(this.atlas).customData as { meta: Hands }).meta
+    const [x, y] = hands[this.look]?.[up ? 'sip' : 'hold'] ?? [56, 144]
+    this.arm.setVisible(true).setFrame(`${this.look}-${up ? 'arm-sip' : 'arm-hold'}`)
+    this.cup?.setPosition(x - WIDTH / 2, y - HEIGHT + (up ? 22 : 18))
+    this.setMood(up ? 'sip' : 'neutral')
+  }
+
+  /** Paints the whole figure one flat colour, for impact frames. */
+  flash(ramp: Ramp | null, step = 0) {
+    for (const part of this.list as Phaser.GameObjects.Image[]) {
+      if (ramp) part.setTint(tint(ramp, step)).setTintMode(Phaser.TintModes.FILL)
+      else part.clearTint().setTintMode(Phaser.TintModes.MULTIPLY)
+    }
+  }
+
+  update(delta: number) {
+    const s = delta / 1000
+    this.clock += s
+    const breath = Math.sin(this.clock * 2) > 0.2 ? 1 : 0
+    for (const part of [this.head, this.face]) part.y = -HEIGHT + breath
+    if (this.talking > 0) {
+      this.talking -= s
+      if (this.talking <= 0) this.showFace(this.mood)
+      return
+    }
+    if (this.mood !== 'neutral') return
+    this.blinkAt -= s
+    if (this.blinkAt < 0) this.showFace('blink')
+    if (this.blinkAt < -0.12) {
+      this.showFace('neutral')
+      this.blinkAt = 1.6 + Math.random() * 3
+    }
+  }
+
+  /** Walks in or out with a small bounce at every step. */
+  walkTo(x: number, seconds = 0.9) {
+    const from = this.x
+    const floor = this.y
+    this.setMood('neutral')
+    return new Promise<void>((resolve) =>
+      this.scene.tweens.addCounter({
+        from: 0,
+        to: 1,
+        duration: seconds * 1000,
+        ease: 'Sine.inOut',
+        onUpdate: (tween) => {
+          const t = tween.getValue() ?? 1
+          this.setPosition(Math.round(from + (x - from) * t), floor - Math.round(Math.abs(Math.sin(t * Math.PI * 4)) * 3))
+        },
+        onComplete: () => {
+          this.setPosition(x, floor)
+          resolve()
+        },
+      }),
+    )
+  }
+}

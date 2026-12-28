@@ -70,7 +70,7 @@ describe('forty days', () => {
 
   it('still leaves an expert something to want', () => {
     const { save } = play(96, 5)
-    expect(save.money).toBeLessThan(6000)
+    expect(save.decor.length).toBeLessThan(DECOR.length)
   })
 
   it('shows every story beat by the last night', () => {

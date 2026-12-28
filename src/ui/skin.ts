@@ -49,3 +49,17 @@ export function paperTexture(scene: Phaser.Scene, width: number, height: number,
     }
   return upload(scene, key, p)
 }
+
+/** A wooden shelf with a lit front edge and two brackets. */
+export function shelfTexture(scene: Phaser.Scene, width: number): string {
+  const key = `shelf-${width}`
+  if (scene.textures.exists(key)) return key
+  const p = new Pixels(width, 16)
+  for (const x of [14, width - 20]) for (let y = 5; y < 15; y++) p.row(x + (y > 11 ? y - 11 : 0), x + 5 - (y > 11 ? y - 11 : 0), y, shade('ink', 1))
+  for (let y = 0; y < 7; y++)
+    for (let x = 0; x < width; x++) {
+      const grain = hash(x >> 4, y, 11) > 0.72 ? 1 : 0
+      p.set(x, y, y === 0 || y === 6 || x === 0 || x === width - 1 ? shade('ink', 1) : shade('wood', y === 1 ? 5 : y < 4 ? 3 + grain : 2))
+    }
+  return upload(scene, key, p)
+}

@@ -1,39 +1,41 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openGame, playShop, press, seconds, served } from './player'
 
-const scene = (page: Page, name: string) => expect(page.locator('html')).toHaveAttribute('data-scene', name, { timeout: 15_000 })
+const scene = (page: Page, name: string) => expect(page.locator('html')).toHaveAttribute('data-scene', name, { timeout: 20 * seconds })
 
-async function open(page: Page) {
-  await page.goto('./')
-  await scene(page, 'ready')
-  const { width, height } = page.viewportSize()!
-  await page.mouse.click(width / 2, height / 2)
-  await scene(page, 'check')
-}
-
-async function dragCup(page: Page) {
-  const { width, height } = page.viewportSize()!
-  await page.mouse.move(width * 0.4, height * 0.82)
-  await page.mouse.down()
-  await page.mouse.move(width * 0.55, height * 0.7, { steps: 6 })
-  await page.mouse.move(width * 0.7, height * 0.82, { steps: 6 })
-  await page.mouse.up()
-}
-
-test('a drink can be served, and the count survives a reload', async ({ page }) => {
+test('a new owner is welcomed once, opens a shop and serves someone, and the shop is still there after a reload', async ({ page }) => {
+  test.setTimeout(300 * seconds)
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
-  await open(page)
-  await expect(page.locator('html')).toHaveAttribute('data-served', '0')
-  await dragCup(page)
-  await expect(page.locator('html')).toHaveAttribute('data-served', '1')
-  await page.waitForTimeout(300)
-  await open(page)
-  await expect(page.locator('html')).toHaveAttribute('data-served', '1')
+  await openGame(page)
+  await scene(page, 'welcome')
+  await press(page, 'Next')
+  await press(page, 'Next')
+  await press(page, 'Start')
+  await scene(page, 'title')
+  await press(page, 'Open a shop')
+  await page.locator('.name-box').first().fill('Tester')
+  await press(page, 'Open the shop')
+  await scene(page, 'morning')
+  await press(page, 'Open shop')
+  await scene(page, 'shop')
+  while ((await served(page)) < 1) {
+    let clicks = 0
+    await playShop(page, () => ++clicks > 5, 240 * seconds)
+  }
+  await page.waitForTimeout(500)
+
+  await openGame(page)
+  await scene(page, 'title')
+  await press(page, 'Continue')
+  await scene(page, 'shop')
+  await expect.poll(() => served(page)).toBe(1)
   expect(errors).toEqual([])
 })
 
 test('every art pixel covers a whole number of screen pixels', async ({ page }) => {
-  await open(page)
+  await openGame(page)
+  await scene(page, 'welcome')
   const ratio = await page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => (canvas.getBoundingClientRect().width * devicePixelRatio) / canvas.width)
   expect(Math.abs(ratio - Math.round(ratio))).toBeLessThan(0.001)
   expect(ratio).toBeGreaterThanOrEqual(3)
@@ -45,13 +47,13 @@ test.describe('on a first visit', () => {
 
   test('a failed download offers another try and then recovers', async ({ page }) => {
     let broken = true
-    await page.route('**/counter.png', (route) => (broken ? route.abort() : route.continue()))
+    await page.route('**/props.png', (route) => (broken ? route.abort() : route.continue()))
     await page.goto('./')
-    await page.waitForTimeout(2500)
+    await page.waitForTimeout(3 * seconds)
     await expect(page.locator('html')).not.toHaveAttribute('data-scene', 'ready')
     broken = false
     const { width, height } = page.viewportSize()!
-    await page.mouse.click(width / 2, height * 0.86)
+    await page.mouse.click(width / 2, height * 0.9)
     await scene(page, 'ready')
   })
 })

@@ -1,4 +1,4 @@
-import type { Base, Flavour } from '../core/drinks'
+import type { Base, Bottom, Flavour, Foam, Swirl, Top } from '../core/drinks'
 import type { Made, Mix } from '../core/scoring'
 import type { CupLook, Layer } from './cup'
 import type { Ramp } from './palette'
@@ -8,7 +8,7 @@ const t = (ramp: Ramp, tone: number): Tone => ({ ramp, tone })
 
 /** Tea on its own, and after milk goes in. */
 export const TEA_TONES: Record<Base, { plain: Tone; milky: Tone }> = {
-  thai: { plain: t('red', 1.6), milky: t('cha', 2.3) },
+  thai: { plain: t('cha', 0.7), milky: t('cha', 2.3) },
   green: { plain: t('moss', 3), milky: t('matcha', 3) },
   black: { plain: t('cocoa', 1.4), milky: t('wood', 4.6) },
   tuki: { plain: t('berry', 1), milky: t('ube', 3) },
@@ -37,6 +37,12 @@ export function mixTone(mix: Mix): Tone {
 const SWIRLS: Record<NonNullable<Made['swirl']>['kind'], Tone> = { cheesecake: t('wall', 4.2), oreo: t('white', 1.8), ube: t('ube', 3), ichigo: t('pink', 2.8), brown: t('cocoa', 1), shell: t('cocoa', 1) }
 const FOAMS: Record<NonNullable<Made['foam']>['kind'], Tone> = { seasalt: t('white', 2.2), teacream: t('cha', 3.6), cheesesalt: t('lemon', 3), whipped: t('white', 3), pistachiocream: t('matcha', 2.7) }
 const DUSTS = { biscoff: t('cha', 1.6), pistachio: t('moss', 2.6), cookiebits: t('ink', 1.6), kataifi: t('mango', 2.8), sugar: t('mango', 3.6) }
+
+/** The main colour of every topping, for flying pieces and streams. */
+export const EXTRA_TONES: Record<Bottom | Swirl | Foam | Top, Tone> = {
+  pearls: t('ink', 2), small: t('cocoa', 2), jelly: t('wood', 2), grass: t('ink', 1), pudding: t('mango', 3), bomb: t('red', 3), mochi: t('white', 2),
+  ...SWIRLS, ...FOAMS, ...DUSTS, lemon: t('lemon', 2), berries: t('berry', 1), strawberry: t('red', 2),
+}
 
 /** Turns the rules' cup into something the painter can draw. */
 export function lookOf(cup: Made): CupLook {

@@ -2,8 +2,19 @@ import Phaser from 'phaser'
 import { startAudio } from './audio/audio'
 import { startPwa } from './platform/pwa'
 import { followWindow, measure, zoomFor } from './render/screen'
-import { Check } from './scenes/Check'
+import { Credits } from './scenes/Credits'
+import { Curtain } from './scenes/Curtain'
+import { Decorate } from './scenes/Decorate'
+import { Morning } from './scenes/Morning'
+import { Names } from './scenes/Names'
+import { Book, Pause, Settings } from './scenes/Overlays'
+import { Recap } from './scenes/Recap'
+import { Shop } from './scenes/Shop'
+import { Shops } from './scenes/Shops'
 import { Splash } from './scenes/Splash'
+import { Supplier } from './scenes/Supplier'
+import { Title } from './scenes/Title'
+import { Welcome } from './scenes/Welcome'
 
 startPwa()
 const view = measure()
@@ -17,7 +28,9 @@ const game = new Phaser.Game({
   // Two fingers at most: one for each hand.
   input: { activePointers: 2 },
   banner: false,
-  scene: [Splash, Check],
+  scene: [Splash, Welcome, Title, Names, Shops, Morning, Shop, Recap, Supplier, Decorate, Credits, Pause, Settings, Book, Curtain],
 })
 startAudio(game)
 followWindow(game)
+// Automatic play-tests ask for this. It changes nothing in the game.
+if (new URLSearchParams(location.search).has('test')) Object.assign(window, { game })

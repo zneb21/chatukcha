@@ -1,0 +1,76 @@
+import { play, playMusic } from '../audio/audio'
+import { CHAPTERS, chapterFor } from '../content/chapters'
+import { drinkById } from '../content/menu'
+import { customersOn } from '../core/day'
+import { session } from '../game/session'
+import { Fx } from '../render/fx'
+import { Room } from '../render/room'
+import { tint } from '../render/palette'
+import { Button } from '../ui/button'
+import { heading, label, pesos } from '../ui/kit'
+import { paperTexture } from '../ui/skin'
+import { StageScene } from './stage'
+
+const THOUGHTS = [
+  'Rinse the filter. Hum something.', 'The arcade smells like rain and toast.', 'Somebody left a good luck coin on the counter.', 'New day. Same recipe for being kind.',
+  'The kettle is already singing.', 'You found a tiny umbrella in the ice bucket.', 'The neighbours waved this morning.', 'It is going to be an orange day.',
+]
+
+/** The card that opens a day, or a whole chapter. */
+export class Morning extends StageScene {
+  private room!: Room
+  private fx!: Fx
+
+  constructor() {
+    super('Morning')
+  }
+
+  create() {
+    this.fresh()
+    const { save } = session
+    const chapter = chapterFor(save.day)
+    const opening = CHAPTERS.find((c) => c.from === save.day)
+    playMusic(chapter.music)
+    this.room = new Room(this, save.day >= 16 && save.day <= 23 ? 'rain' : 'morning', save.placed)
+    const { cx, top } = this.view
+    const width = 316
+    const height = opening ? 214 : 158
+    const y = top + Math.round((this.view.height - height) / 2) - 14
+    const card = this.add.container(cx, y)
+    card.add(this.add.image(0, 0, paperTexture(this, width, height)).setOrigin(0.5, 0))
+    card.add(heading(this, 0, 4, opening ? `Chapter ${chapter.number}` : `Day ${save.day}`, opening ? 'red' : 'teal'))
+    let line = 32
+    const write = (text: string, options: Parameters<typeof label>[4] = {}) => {
+      const t = label(this, 0, line, text, { align: 0.5, width: width - 44, ...options })
+      card.add(t)
+      line += t.height + 8
+    }
+    if (opening) {
+      write(chapter.title, { font: 'big', ramp: 'red', step: 1 })
+      for (const news of chapter.news) write(news)
+    } else write(THOUGHTS[save.day % THOUGHTS.length]!)
+    const fresh = save.board.filter((id) => !(id in save.stats.best))
+    if (fresh.length && save.day > 1) write(`New on the menu: ${fresh.map((id) => drinkById(id).name).join(', ')}`, { ramp: 'teal', step: 1 })
+    card.add(this.add.rectangle(-width / 2 + 20, height - 62, width - 40, 1, tint('wood', 4)).setOrigin(0))
+    card.add(label(this, -width / 2 + 22, height - 52, `${customersOn(save.day)} customers`))
+    card.add(label(this, width / 2 - 22, height - 52, pesos(save.money), { align: 1 }))
+    const open = new Button(this, -60, height - 18, 'Open shop', { width: 120, height: 34, ramp: 'mango', onTap: () => this.goTo('Shop') })
+    card.add(open)
+    // The shop may have been left before the evening's shopping.
+    if (save.day > 1) card.add(new Button(this, 78, height - 13, 'Supplier', { font: 'small', ramp: 'wall', width: 66, onTap: () => this.goTo('Supplier', { tab: 'recipes' }) }))
+    card.setY(448)
+    this.fx = new Fx(this, this.add.container())
+    void (async () => {
+      await this.wait(350)
+      if (opening) play('fanfare')
+      else play('page')
+      await this.move({ targets: card, y, duration: 420, ease: 'Back.out' })
+      if (opening) this.fx.petals(this.view)
+    })()
+  }
+
+  update(_time: number, delta: number) {
+    this.room.update(delta)
+    this.fx.update(delta)
+  }
+}

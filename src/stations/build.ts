@@ -1,0 +1,589 @@
+import Phaser from 'phaser'
+import { hum, play, playNote } from '../audio/audio'
+import type { Step } from '../core/bench'
+import type { Bottom, Foam, Liquid, Size, Swirl, Top } from '../core/drinks'
+import { CUPS } from '../render/cup'
+import { CupView } from '../render/cupView'
+import { stream } from '../render/fx'
+import { EXTRA_TONES, lookOf, mixTone, TEA_TONES } from '../render/look'
+import { tint } from '../render/palette'
+import { Glass } from '../render/pitcher'
+import { Button } from '../ui/button'
+import { shelfTexture } from '../ui/skin'
+import { EXTRA_NAMES, reach, spout, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
+
+const CUP = { x: 350, y: 398 }
+const ICE = { x: 460, y: 398 }
+const TORCH = { x: 500, y: 316 }
+const SEALER = { x: 585, y: 400 }
+const SOURCES: Record<Liquid, { x: number; y: number }> = { lemonade: { x: 96, y: 396 }, milk: { x: 146, y: 396 }, mix: { x: 220, y: 396 } }
+const ICE_NAMES = ['No ice', 'Less ice', 'Regular ice']
+type Extra = Bottom | Swirl | Foam | Top
+
+/** Station 3: the cup. Everything is added in full view, and layers stay where they were poured. */
+export class BuildStation extends Phaser.GameObjects.Container implements Station {
+  private sizes = new Map<Size, CupView>()
+  private tubs = new Map<string, Phaser.GameObjects.Image>()
+  private pages: Phaser.GameObjects.Container[] = []
+  private pageButtons: Button[] = []
+  private page = 0
+  private sources = new Map<Liquid, { box: Phaser.GameObjects.Container; glass?: Glass }>()
+  private cup: CupView | null = null
+  private cupSpot: Phaser.GameObjects.Graphics
+  private flow: Phaser.GameObjects.Graphics
+  private lines: Phaser.GameObjects.Graphics
+  private torch: Phaser.GameObjects.Image | null = null
+  private sealer: Phaser.GameObjects.Image
+  private iceNote: Phaser.GameObjects.BitmapText
+  private serveButton: Button
+  private tubNote: Phaser.GameObjects.BitmapText
+  private pouring: { liquid: Liquid; sound: ReturnType<typeof hum>; flying: Phaser.GameObjects.Image } | null = null
+  private piping: { kind: Foam; tub: Phaser.GameObjects.Image; home: { x: number; y: number }; sound: ReturnType<typeof hum> } | null = null
+  private tool: { kind: 'swirl'; swirl: Swirl; image: Phaser.GameObjects.Image } | { kind: 'torch'; image: Phaser.GameObjects.Image } | null = null
+  private flame: Phaser.GameObjects.Sprite | null = null
+  private roar: ReturnType<typeof hum> | null = null
+  private rub: { x: number; y: number } | null = null
+  private clock = 0
+  private dirty = false
+  private busy = false
+
+  constructor(private kitchen: Kitchen) {
+    const { scene, stock } = kitchen
+    super(scene, 0, 0)
+    const add = <T extends Phaser.GameObjects.GameObject>(o: T) => (this.add(o), o)
+
+    if (!stock.bottoms.length && !stock.swirls.length && !stock.foams.length && !stock.tops.length) wallShelf(kitchen, this, ['cup', 'cup', 'cup', 'cup', 'tin'], 250)
+    const inside: Extra[] = [...stock.swirls, ...stock.bottoms]
+    const above: Extra[] = [...stock.foams, ...stock.tops]
+    const groups = [inside, above]
+    if (inside.length + above.length)
+      groups.forEach((list, page) => {
+        const box = add(scene.add.container())
+        const rows = Math.max(1, Math.ceil(Math.max(inside.length, above.length) / 7))
+        for (let r = 0; r < rows; r++) box.add(scene.add.image(236, (rows === 1 ? 222 : 168 + r * 56) - 2, shelfTexture(scene, 342)).setOrigin(0))
+        list.forEach((extra, i) => {
+          const row = Math.floor(i / 7)
+          const tub = scene.add.image(262 + (i % 7) * 48, rows === 1 ? 222 : 168 + row * 56, 'props', `tub-${extra}`).setOrigin(0.5, 1)
+          box.add(tub)
+          this.tubs.set(`${page}:${extra}`, tub)
+          if (page === 0 && (stock.swirls as Extra[]).includes(extra)) reach(tub, { down: () => this.pickSwirl(extra as Swirl) }, 0)
+          else if (page === 0) reach(tub, { tap: () => this.dropBottom(extra as Bottom, tub) }, 0)
+          else if ((stock.foams as Extra[]).includes(extra)) reach(tub, { down: () => this.startFoam(extra as Foam, tub), up: () => this.stopFoam() }, 0)
+          else reach(tub, { tap: () => this.sprinkle(extra as Top, tub) }, 0)
+        })
+        this.pages.push(box)
+      })
+    if (inside.length && above.length)
+      ['In the cup', 'On top'].forEach((text, i) => {
+        const button = new Button(scene, 240 + i * 84, 236, text, { font: 'small', width: 80, height: 24, onTap: () => this.showPage(i) })
+        this.pageButtons.push(add(button))
+      })
+    this.tubNote = add(scene.add.bitmapText(572, 238, 'small', '').setOrigin(1, 0).setTint(tint('ink', 1)))
+
+    stock.sizes.forEach((size, i) => {
+      const view = new CupView(scene, 92 + i * 46, 318, `small${size}`, { layers: [] })
+      add(view)
+      reach(view, { tap: () => this.choose(size) }, 4)
+      add(scene.add.bitmapText(view.x, 320, 'small', { R: 'Regular', L: 'Large', T: 'Titan' }[size]).setOrigin(0.5, 0).setTint(tint('wall', 5)))
+      this.sizes.set(size, view)
+    })
+
+    for (const liquid of ['lemonade', 'milk', 'mix'] as const) {
+      if (liquid !== 'mix' && !stock.liquids.includes(liquid)) continue
+      const { x, y } = SOURCES[liquid]
+      const box = add(scene.add.container(x, y))
+      if (liquid === 'mix') {
+        const glass = new Glass(scene, 0, 0, 'pitcher')
+        box.add(glass)
+        reach(glass.glass, { down: () => this.startPour('mix'), up: () => this.stopPour() }, 6)
+        this.sources.set('mix', { box, glass })
+      } else {
+        const carton = scene.add.image(0, 0, 'props', `carton-${liquid}`).setOrigin(0.5, 1)
+        reach(carton, { down: () => this.startPour(liquid), up: () => this.stopPour() }, 4)
+        box.add(carton)
+        this.sources.set(liquid, { box })
+      }
+    }
+
+    const bucket = add(scene.add.image(ICE.x, ICE.y, 'props', 'ice').setOrigin(0.5, 1))
+    reach(bucket, { tap: () => this.addIce() })
+    this.iceNote = add(scene.add.bitmapText(ICE.x, ICE.y + 1, 'small', '').setOrigin(0.5, 0).setTint(tint('wall', 5)))
+    if (stock.torch) {
+      this.torch = add(scene.add.image(TORCH.x, TORCH.y, 'props', 'torch').setOrigin(0.5, 1))
+      reach(this.torch, { down: () => this.pickTorch() })
+    }
+    this.sealer = add(scene.add.image(SEALER.x, SEALER.y, 'props', 'sealer').setOrigin(0.5, 1))
+    reach(this.sealer, { tap: () => this.seal() })
+    this.cupSpot = add(scene.add.graphics())
+    this.flow = add(scene.add.graphics())
+    this.lines = add(scene.add.graphics())
+    this.serveButton = add(new Button(scene, 420, 330, 'Serve!', { ramp: 'mango', width: 84, height: 34, onTap: () => this.serve() }))
+    this.serveButton.setVisible(false)
+    scene.input.on('pointerup', this.release, this)
+    this.showPage(0)
+    this.refresh()
+  }
+
+  private release() {
+    this.stopPour()
+    this.stopFoam()
+    this.rub = null
+  }
+
+  destroy(fromScene?: boolean) {
+    this.pouring?.sound.stop()
+    this.piping?.sound.stop()
+    this.roar?.stop()
+    this.kitchen.scene.input.off('pointerup', this.release, this)
+    super.destroy(fromScene)
+  }
+
+  private offset() {
+    return this.getWorldTransformMatrix().tx
+  }
+
+  private no(target: Phaser.GameObjects.Components.Transform & Phaser.GameObjects.GameObject, why = '') {
+    play('tap', { pitch: 0.7 })
+    if (why) this.say(why)
+    if (this.scene.tweens.isTweening(target)) return
+    const x = target.x
+    this.scene.tweens.add({ targets: target, x: x + 2, duration: 45, yoyo: true, repeat: 1, onComplete: () => (target.x = x) })
+  }
+
+  private say(text: string) {
+    this.tubNote.setText(text)
+  }
+
+  private showPage(page: number) {
+    this.page = page
+    this.pages.forEach((p, i) => p.setVisible(i === page))
+    this.pageButtons.forEach((b, i) => b.setRamp(i === page ? 'mango' : 'wall'))
+  }
+
+  /** The cup's inside, in station coordinates: the height of a fill level. */
+  private levelY(level: number) {
+    const { size } = this.kitchen.bench.cup
+    return Math.round(CUP.y - 1 - level * (CUPS[size ?? 'R'].height - 7))
+  }
+  private get rim() {
+    return CUP.y - CUPS[this.kitchen.bench.cup.size ?? 'R'].height
+  }
+
+  private choose(size: Size) {
+    const { bench, fx } = this.kitchen
+    if (this.busy || !bench.chooseSize(size)) return
+    play('place')
+    this.cup?.destroy()
+    this.cup = null
+    this.refresh()
+    const cup = this.cup as CupView | null
+    if (cup) {
+      cup.setY(CUP.y - 46)
+      this.scene.tweens.add({ targets: cup, y: CUP.y, duration: 150, ease: 'Quad.in', onComplete: () => fx.show('dust', CUP.x + this.offset(), CUP.y - 2, { fps: 16 }) })
+    }
+    this.kitchen.changed('size')
+  }
+
+  /** Pieces hop from their tub into the cup. */
+  private toss(tub: Phaser.GameObjects.Image, extra: Extra, land: () => void) {
+    const tone = EXTRA_TONES[extra]
+    const to = { x: CUP.x, y: this.rim + 12 }
+    const from = { x: tub.x, y: tub.y - 30 }
+    const g = this.scene.add.graphics()
+    this.add(g)
+    const pieces = Array.from({ length: 9 }, () => ({ dx: (Math.random() - 0.5) * 22, late: Math.random() * 0.25, step: tone.tone + (Math.random() - 0.3) * 1.6 }))
+    this.scene.tweens.addCounter({
+      from: 0, to: 1.25, duration: 320,
+      onUpdate: (tween) => {
+        g.clear()
+        for (const p of pieces) {
+          const t = Phaser.Math.Clamp((tween.getValue() ?? 1) - p.late, 0, 1)
+          if (t <= 0 || t >= 1) continue
+          const x = from.x + (to.x - from.x) * t + p.dx * (1 - t * 0.6)
+          const y = from.y + (to.y - from.y) * t - Math.sin(t * Math.PI) * 26
+          g.fillStyle(tint('ink', 1)).fillRect(Math.round(x) - 2, Math.round(y) - 2, 5, 5)
+          g.fillStyle(tint(tone.ramp, p.step)).fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3)
+        }
+      },
+      onComplete: () => (g.destroy(), land()),
+    })
+  }
+
+  private needsCup() {
+    if (this.kitchen.bench.open) return false
+    if (!this.kitchen.bench.cup.size) for (const view of this.sizes.values()) this.no(view, 'Pick a cup first')
+    return true
+  }
+
+  private dropBottom(kind: Bottom, tub: Phaser.GameObjects.Image) {
+    const { bench, fx } = this.kitchen
+    this.dropTool()
+    if (this.busy || this.needsCup()) return
+    if (!bench.addBottom(kind)) return this.no(tub, 'That is plenty')
+    this.say(EXTRA_NAMES[kind])
+    playNote('scoop', 2, 0.6)
+    this.toss(tub, kind, () => {
+      for (let i = 0; i < 3; i++) this.scene.time.delayedCall(i * 55, () => playNote('plop', i * 2, 0.8))
+      if (bench.level > 0) fx.show('splash', CUP.x + this.offset(), this.levelY(bench.level) - 12, { fps: 18 })
+      this.refresh()
+      this.kitchen.changed('bottom')
+    })
+  }
+
+  private sprinkle(top: Top, tub: Phaser.GameObjects.Image) {
+    const { bench } = this.kitchen
+    this.dropTool()
+    if (this.busy || this.needsCup()) return
+    if (!bench.addTop(top)) return this.no(tub)
+    this.say(EXTRA_NAMES[top])
+    this.toss(tub, top, () => {
+      playNote('scoop', 4, 0.7)
+      this.refresh()
+      this.kitchen.changed('top')
+    })
+  }
+
+  // Swirls and torch: tools that stay in the hand --------------------------------------------------------------
+  private pickSwirl(swirl: Swirl) {
+    this.dropTool()
+    if (this.busy || this.needsCup()) return
+    this.say(`${EXTRA_NAMES[swirl]}: rub it on the cup`)
+    play('tap')
+    this.kitchen.bench.startStroke()
+    const image = this.scene.add.image(CUP.x + 40, this.rim + 10, 'props', 'scoop')
+    this.add(image)
+    this.tool = { kind: 'swirl', swirl, image }
+  }
+
+  private pickTorch() {
+    const { bench } = this.kitchen
+    if (this.busy || !this.torch) return
+    if (this.tool?.kind === 'torch') return this.dropTool()
+    this.dropTool()
+    if (!bench.cup.tops.includes('sugar')) return this.no(this.torch, 'Sugar goes on first')
+    this.say('Sweep the flame over the sugar')
+    bench.startStroke()
+    this.torch.setVisible(false)
+    const image = this.scene.add.image(CUP.x + 64, this.rim - 16, 'props', 'torch-25')
+    this.add(image)
+    this.tool = { kind: 'torch', image }
+  }
+
+  private dropTool() {
+    this.tool?.image.destroy()
+    this.tool = null
+    this.torch?.setVisible(true)
+    this.flame?.destroy()
+    this.flame = null
+    this.roar?.stop()
+    this.roar = null
+  }
+
+  private useTool(seconds: number) {
+    const { bench, fx, scene } = this.kitchen
+    const p = scene.input.activePointer
+    const at = { x: p.worldX - this.offset(), y: p.worldY }
+    const near = p.isDown && Math.abs(at.x - CUP.x) < 62 && at.y > this.rim - 60 && at.y < CUP.y + 16
+    if (this.tool?.kind === 'swirl') {
+      const { swirl, image } = this.tool
+      if (!near) return (this.rub = null)
+      image.setPosition(Math.round(at.x + 14), Math.round(at.y))
+      if (this.rub) {
+        const distance = Math.hypot(at.x - this.rub.x, at.y - this.rub.y)
+        const before = bench.cup.swirl?.amount ?? 0
+        bench.swirl(swirl, (distance / 330) * this.kitchen.gear.swirlSpeed)
+        const now = bench.cup.swirl?.amount ?? 0
+        if (Math.floor(now * 6) > Math.floor(before * 6)) {
+          playNote('smear', Math.floor(now * 6) % 5)
+          fx.spray(at.x + this.offset(), at.y, EXTRA_TONES[swirl].ramp, EXTRA_TONES[swirl].tone, 3, { spread: 20, up: 20 })
+        }
+        if (now >= 0.98 && before < 0.98) {
+          fx.show('flick', CUP.x + this.offset(), this.rim + 20)
+          this.dropTool()
+          this.kitchen.changed('swirl')
+        } else if (now !== before) this.dirty = true
+      }
+      this.rub = at
+      return
+    }
+    if (this.tool?.kind !== 'torch') return
+    const before = bench.cup.torch
+    if (near) {
+      this.tool.image.setPosition(Math.round(Phaser.Math.Clamp(at.x, CUP.x - 26, CUP.x + 26) + 58), this.rim - 14)
+      this.roar ??= hum('torch')
+      this.flame ??= fx.show('flame', 0, 0, { loop: true, parent: this, flip: false })
+      this.flame.setPosition(this.tool.image.x - 58, this.rim - 6)
+      const moving = this.rub ? Math.abs(at.x - this.rub.x) > 0.4 : false
+      bench.torch(seconds * (moving ? 0.34 : 0.62))
+      this.rub = at
+      this.dirty = true
+      if (Math.random() < 0.3) fx.spray(this.flame.x + this.offset(), this.rim, 'mango', 3, 1, { spread: 30, up: 70, size: 1, gravity: 60 })
+      if (before < 0.9 && bench.cup.torch >= 0.9) {
+        play('ready')
+        fx.show('flick', CUP.x + this.offset(), this.rim - 8)
+        this.kitchen.changed('torch')
+      }
+      if (before < 1.05 && bench.cup.torch >= 1.05) this.say('Careful, it is burning!')
+    } else {
+      this.flame?.destroy()
+      this.flame = null
+      this.roar?.stop()
+      this.roar = null
+      this.rub = null
+    }
+  }
+
+  // Pouring ---------------------------------------------------------------------------------------------------
+  private startPour(liquid: Liquid) {
+    const { bench, scene } = this.kitchen
+    this.dropTool()
+    if (this.busy) return
+    if (this.pouring) return this.stopPour(true)
+    const { box } = this.sources.get(liquid)!
+    if (this.needsCup()) return
+    if (liquid === 'mix' && !bench.mixed) {
+      this.no(box)
+      return this.kitchen.go('mix')
+    }
+    if (bench.level >= 1) return this.no(box, 'The cup is full')
+    bench.startStroke()
+    const kind = liquid === 'mix' ? 'pitcher' : 'carton'
+    const tip = spout(kind, 60)
+    const flying = scene.add.image(Math.round(CUP.x - tip.x), Math.round(this.rim - 22 - tip.y), 'props', liquid === 'mix' ? 'pitcher-60' : `carton-${liquid}-60`)
+    this.add(flying)
+    box.setVisible(false)
+    this.pouring = { liquid, sound: hum('pour'), flying }
+  }
+
+  private stopPour(force = false) {
+    if (!this.pouring || (this.kitchen.tapToPour && !force)) return
+    const { liquid, sound, flying } = this.pouring
+    this.pouring = null
+    sound.stop()
+    flying.destroy()
+    this.flow.clear()
+    this.sources.get(liquid)!.box.setVisible(true)
+    this.dirty = true
+    this.kitchen.changed('pour')
+    if (this.kitchen.bench.level > 0.75 && this.pages.length) this.showPage(1)
+  }
+
+  private startFoam(kind: Foam, tub: Phaser.GameObjects.Image) {
+    this.dropTool()
+    if (this.piping) return this.stopFoam(true)
+    if (this.busy || this.needsCup()) return
+    if (this.kitchen.bench.level < 0.3) return this.no(tub, 'Pour the drink first')
+    this.say(EXTRA_NAMES[kind])
+    this.kitchen.bench.startStroke()
+    const sound = hum('pour', 0.4)
+    sound.rate(0.55)
+    this.piping = { kind, tub, home: { x: tub.x, y: tub.y }, sound }
+    tub.setPosition(CUP.x + 26, this.rim - 22)
+  }
+
+  private stopFoam(force = false) {
+    if (!this.piping || (this.kitchen.tapToPour && !force)) return
+    const { tub, home, sound } = this.piping
+    this.piping = null
+    sound.stop()
+    tub.setPosition(home.x, home.y)
+    this.flow.clear()
+    this.dirty = true
+    this.kitchen.changed('foam')
+  }
+
+  private addIce() {
+    const { bench, fx } = this.kitchen
+    this.dropTool()
+    if (this.busy || this.needsCup()) return
+    const level = (bench.cup.ice + 1) % 3
+    bench.setIce(level)
+    if (level) {
+      play('ice')
+      fx.spray(CUP.x + this.offset(), this.rim + 6, 'blue', 4, 10, { spread: 40, up: 70 })
+      if (this.cup) this.scene.tweens.add({ targets: this.cup, y: CUP.y + 1, duration: 50, yoyo: true })
+    } else play('slide', { volume: 0.5 })
+    this.refresh()
+    this.kitchen.changed('ice')
+  }
+
+  /** The cup glides under the press, gets its lid and comes back ready to serve. */
+  private seal() {
+    const { bench, fx, scene } = this.kitchen
+    this.dropTool()
+    if (this.busy) return
+    if (!bench.seal()) return this.no(this.sealer, bench.cup.size ? 'The cup is empty' : 'Pick a cup first')
+    this.busy = true
+    this.lines.clear()
+    const size = bench.cup.size!
+    const small = new CupView(scene, CUP.x + 60, CUP.y, `small${size}`, lookOf({ ...bench.cup, sealed: false }))
+    this.add(small)
+    this.cup?.setVisible(false)
+    play('slide')
+    const plate = SEALER.x - 26
+    scene.tweens.chain({
+      targets: small,
+      tweens: [
+        { x: plate, y: SEALER.y - 14, duration: 200, ease: 'Quad.inOut' },
+        { x: plate, duration: 90, onComplete: () => {
+          this.sealer.setFrame('sealer-down')
+          play('seal')
+          fx.freeze(60)
+          small.look = lookOf(bench.cup)
+          small.repaint()
+          fx.show('dust', plate + this.offset(), SEALER.y - 16, { fps: 16 })
+          fx.show('steam', plate + this.offset() - 16, SEALER.y - 70, { fps: 14 })
+          fx.show('steam', plate + this.offset() + 16, SEALER.y - 76, { fps: 12 })
+        } },
+        { x: plate, duration: 190, onComplete: () => this.sealer.setFrame('sealer') },
+        { x: CUP.x + 60, y: CUP.y, duration: 190, ease: 'Quad.inOut' },
+      ],
+      onComplete: () => {
+        small.destroy()
+        this.busy = false
+        this.cup?.setVisible(true)
+        this.refresh()
+        fx.show('flick', CUP.x + this.offset(), this.rim, { fps: 13 })
+        this.kitchen.changed('seal')
+      },
+    })
+  }
+
+  private serve() {
+    if (this.busy || !this.kitchen.bench.cup.sealed || !this.cup) return
+    this.busy = true
+    play('slide')
+    this.serveButton.setVisible(false)
+    this.scene.tweens.add({ targets: this.cup, y: -20, duration: 260, ease: 'Quad.in', onComplete: () => this.kitchen.serve() })
+  }
+
+  /** Clears the bench for a new cup. */
+  reset() {
+    this.busy = false
+    this.dropTool()
+    this.cup?.destroy()
+    this.cup = null
+    this.say('')
+    this.showPage(0)
+    this.refresh()
+  }
+
+  refresh() {
+    const { bench } = this.kitchen
+    const { cup } = bench
+    if (this.cup && this.cup.shape !== cup.size) {
+      this.cup.destroy()
+      this.cup = null
+    }
+    if (cup.size && !this.cup) {
+      this.cup = new CupView(this.scene, CUP.x, CUP.y, cup.size, lookOf(cup))
+      this.addAt(this.cup, this.getIndex(this.flow))
+    }
+    if (this.cup) {
+      this.cup.look = lookOf(cup)
+      this.cup.repaint()
+    }
+    const mix = this.sources.get('mix')
+    if (mix?.glass) {
+      const tone = bench.mixed ? mixTone(bench.mix) : TEA_TONES.thai.plain
+      const left = 1 - cup.pours.filter((p) => p.liquid === 'mix').reduce((s, p) => s + p.amount, 0)
+      mix.glass.fill(bench.mixed ? Math.max(0.06, left * 0.75) : 0, tone.ramp, tone.tone, 0, bench.mix.quality * 0.6)
+    }
+    this.iceNote.setText(ICE_NAMES[cup.ice] ?? '')
+    this.serveButton.setVisible(cup.sealed && !this.busy)
+    this.cupSpot.clear()
+    if (!cup.size) for (let i = 0; i < 24; i++) this.cupSpot.fillStyle(tint('wall', 5)).fillRect(Math.round(CUP.x + Math.cos((i / 24) * Math.PI * 2) * 24) - 1, Math.round(CUP.y - 5 + Math.sin((i / 24) * Math.PI * 2) * 6), 2, 1)
+    this.drawLines()
+  }
+
+  /** Dotted marks for the pinned recipe, or only the full line when no recipe is pinned. */
+  private drawLines() {
+    const g = this.lines.clear()
+    const { bench, pinned } = this.kitchen
+    if (!bench.cup.size || bench.cup.sealed) return
+    let level = 0
+    const marks = (pinned?.recipe.pours ?? [{ amount: 0.92 }]).map((p) => (level += p.amount))
+    const half = (y: number) => {
+      const shape = CUPS[bench.cup.size!]
+      const t = (y - (CUP.y - shape.height)) / shape.height
+      return Math.round((shape.top + (shape.bottom - shape.top) * t) / 2)
+    }
+    marks.forEach((mark, i) => {
+      if (bench.level > mark - 0.02) return
+      const y = this.levelY(mark)
+      const w = half(y)
+      const color = i === marks.length - 1 ? tint('red', 1.6) : tint('teal', 2)
+      for (let x = -w + 2; x < w - 2; x += 5) g.fillStyle(color).fillRect(CUP.x + x, y, 3, 1)
+      g.fillStyle(color).fillTriangle(CUP.x + w + 3, y, CUP.x + w + 9, y - 4, CUP.x + w + 9, y + 4)
+    })
+    const foam = pinned?.recipe.foam
+    if (foam && bench.level > 0.6 && (bench.cup.foam?.amount ?? 0) < 0.76) g.fillStyle(tint('berry', 2)).fillTriangle(CUP.x + 31, this.rim - 2, CUP.x + 37, this.rim - 6, CUP.x + 37, this.rim + 2)
+  }
+
+  tick(seconds: number) {
+    this.clock += seconds
+    const { bench, fx } = this.kitchen
+    if (this.tool) this.useTool(seconds)
+    if (this.pouring) {
+      const { liquid, sound } = this.pouring
+      const tone = liquid === 'mix' ? mixTone(bench.mix) : TEA_TONES[liquid].plain
+      if (!bench.pour(liquid, seconds * 0.4)) {
+        play('spill')
+        fx.spray(CUP.x + this.offset(), this.rim + 4, tone.ramp, tone.tone, 22, { spread: 90, up: 60 })
+        this.stopPour(true)
+      } else {
+        sound.rate(0.75 + bench.level * 0.75)
+        this.flow.clear()
+        stream(this.flow, CUP.x, this.rim - 20, this.levelY(bench.level), tone.ramp, tone.tone, 6, this.clock)
+        this.dirty = true
+      }
+    }
+    if (this.piping) {
+      const tone = EXTRA_TONES[this.piping.kind]
+      bench.addFoam(this.piping.kind, seconds * 0.55)
+      this.flow.clear()
+      stream(this.flow, CUP.x + 4, this.rim - 24, this.rim - (bench.cup.foam?.amount ?? 0) * 6, tone.ramp, tone.tone, 8, this.clock * 0.3)
+      this.dirty = true
+    }
+    if (this.dirty && this.cup) {
+      this.dirty = false
+      this.cup.look = { ...lookOf(bench.cup), slosh: this.pouring ? 2.5 * Math.sin(this.clock * 12) : 0 }
+      this.cup.repaint()
+      this.drawLines()
+    }
+  }
+
+  gesture(step: Step): Gesture {
+    if (this.busy) return { kind: 'wait' }
+    const tub = (page: number, extra: string) => {
+      if (this.page !== page && this.pageButtons[page]) {
+        const button = this.pageButtons[page]
+        return { x: button.x + 40, y: button.y + 12, turn: true }
+      }
+      const image = this.tubs.get(`${page}:${extra}`)!
+      return { x: image.x, y: image.y - 18, turn: false }
+    }
+    switch (step.do) {
+      case 'size': {
+        const view = this.sizes.get(step.target)!
+        return { kind: 'tap', x: view.x, y: view.y - 18 }
+      }
+      case 'bottom': return { kind: 'tap', ...tub(0, step.target) }
+      case 'swirl': return this.tool?.kind === 'swirl' && this.tool.swirl === step.target ? { kind: 'rub', x: CUP.x, y: CUP.y - 36, size: 24 } : { kind: 'tap', ...tub(0, step.target) }
+      case 'pour': {
+        const { x, y } = SOURCES[step.target]
+        return { kind: 'hold', x: x - 2, y: y - 28 }
+      }
+      case 'ice': return { kind: 'tap', x: ICE.x, y: ICE.y - 22 }
+      case 'foam': {
+        const { turn, ...at } = tub(1, step.target)
+        return { kind: turn ? 'tap' : 'hold', ...at }
+      }
+      case 'top': return { kind: 'tap', ...tub(1, step.target) }
+      case 'torch': return this.tool?.kind === 'torch' ? { kind: 'rub', x: CUP.x, y: this.rim, size: 22 } : { kind: 'tap', x: TORCH.x, y: TORCH.y - 28 }
+      case 'seal': return { kind: 'tap', x: SEALER.x, y: SEALER.y - 60 }
+      case 'serve': return { kind: 'tap', x: this.serveButton.x + 42, y: this.serveButton.y + 16 }
+      default: return { kind: 'wait' }
+    }
+  }
+}

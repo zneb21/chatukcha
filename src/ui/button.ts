@@ -6,34 +6,54 @@ import { buttonTexture, type ButtonState } from './skin'
 /** Smallest comfortable touch target, about 9 mm on both tablets. */
 export const TOUCH = 24
 
+interface Options {
+  width?: number
+  height?: number
+  ramp?: Ramp
+  font?: 'big' | 'small'
+  /** Picture from the props sheet, drawn before the label. */
+  icon?: string
+  /** Sound for a tap, or null for buttons that make their own. */
+  sound?: string | null
+  onTap: () => void
+}
+
 export class Button extends Phaser.GameObjects.Container {
   private face: Phaser.GameObjects.Image
   private label: Phaser.GameObjects.BitmapText
+  private icon: Phaser.GameObjects.Image | null = null
   private state2: ButtonState = 'idle'
+  private ramp: Ramp
 
   constructor(
     scene: Phaser.Scene,
     x: number,
     y: number,
     text: string,
-    private options: { width?: number; height?: number; ramp?: Ramp; font?: 'big' | 'small'; onTap: () => void },
+    private options: Options,
   ) {
-    super(scene, x, y)
+    super(scene, Math.round(x), Math.round(y))
+    this.ramp = options.ramp ?? 'mango'
     const font = options.font ?? 'big'
     this.label = scene.add.bitmapText(0, 0, font, text).setTint(tint('ink', 1))
-    const width = options.width ?? Math.max(TOUCH, Math.ceil(this.label.width) + 20)
+    const iconWidth = options.icon ? 12 : 0
+    const width = options.width ?? Math.max(TOUCH, Math.ceil(this.label.width) + (text ? 20 : 12) + iconWidth)
     const height = Math.max(TOUCH, options.height ?? 26)
     this.setSize(width, height)
-    this.face = scene.add.image(0, 0, buttonTexture(scene, width, height, options.ramp ?? 'mango', 'idle')).setOrigin(0)
+    this.face = scene.add.image(0, 0, buttonTexture(scene, width, height, this.ramp, 'idle')).setOrigin(0)
     this.add([this.face, this.label])
-    this.setName(`button:${text}`)
+    if (options.icon) {
+      this.icon = scene.add.image(0, 0, 'props', options.icon)
+      this.add(this.icon)
+    }
+    this.setName(`button:${text || options.icon}`)
     this.paint('idle')
     // The hit area reaches a little past the artwork, so a near miss still counts.
     this.face.setInteractive(new Phaser.Geom.Rectangle(-3, -3, width + 6, height + 6), Phaser.Geom.Rectangle.Contains)
     this.face.on('pointerdown', () => {
       if (this.state2 === 'off') return
       this.paint('down')
-      play('tap')
+      if (options.sound !== null) play(options.sound ?? 'tap')
     })
     this.face.on('pointerout', () => this.state2 === 'down' && this.paint('idle'))
     this.face.on('pointerup', () => {
@@ -51,16 +71,34 @@ export class Button extends Phaser.GameObjects.Container {
     return this
   }
 
-  setEnabled(enabled: boolean) {
-    this.paint(enabled ? 'idle' : 'off')
+  setRamp(ramp: Ramp) {
+    if (ramp !== this.ramp) {
+      this.ramp = ramp
+      this.paint(this.state2)
+    }
     return this
+  }
+
+  setEnabled(enabled: boolean) {
+    if (enabled === (this.state2 === 'off')) this.paint(enabled ? 'idle' : 'off')
+    return this
+  }
+
+  get enabled() {
+    return this.state2 !== 'off'
   }
 
   private paint(state: ButtonState) {
     this.state2 = state
-    this.face.setTexture(buttonTexture(this.scene, this.width, this.height, this.options.ramp ?? 'mango', state))
+    this.face.setTexture(buttonTexture(this.scene, this.width, this.height, this.ramp, state))
     const big = (this.options.font ?? 'big') === 'big'
-    this.label.setPosition(Math.round((this.width - this.label.width) / 2), Math.round((this.height - (big ? 12 : 8)) / 2) - (big ? 2 : 3) + (state === 'down' ? 2 : 0))
-    this.label.setAlpha(1).setTint(tint('ink', state === 'off' ? 2 : 1))
+    const sink = state === 'down' ? 2 : 0
+    const gap = this.icon && this.label.text ? 4 : 0
+    const wide = this.label.width + (this.icon ? 10 + gap : 0)
+    const x = Math.round((this.width - wide) / 2)
+    this.icon?.setPosition(x + 5, Math.round(this.height / 2) - 1 + sink).setAlpha(state === 'off' ? 0.5 : 1)
+    this.label.setPosition(x + (this.icon ? 10 + gap : 0), Math.round((this.height - (big ? 12 : 8)) / 2) - (big ? 2 : 1) + sink)
+    const pale = state !== 'off' && ['teal', 'berry', 'red', 'cocoa', 'blue', 'ube'].includes(this.ramp)
+    this.label.setTint(pale ? tint('wall', 5) : tint('ink', state === 'off' ? 2 : 1))
   }
 }

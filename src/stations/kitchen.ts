@@ -1,0 +1,124 @@
+import Phaser from 'phaser'
+import type { Bench, Step } from '../core/bench'
+import type { Base, Bottom, Drink, Flavour, Foam, Liquid, Size, Swirl, Tea, Technique, Top } from '../core/drinks'
+import type { Mix } from '../core/scoring'
+import type { equipment } from '../core/progress'
+import { isTea } from '../core/drinks'
+import type { Fx } from '../render/fx'
+import type { StageScene } from '../scenes/stage'
+import { shelfTexture } from '../ui/skin'
+import { CupView } from '../render/cupView'
+
+/** Only what today's recipes need is on the workbench. */
+export interface Stock {
+  teas: Tea[]
+  bases: Base[]
+  flavours: Flavour[]
+  techniques: Technique[]
+  sizes: Size[]
+  liquids: Liquid[]
+  bottoms: Bottom[]
+  swirls: Swirl[]
+  foams: Foam[]
+  tops: Top[]
+  torch: boolean
+}
+
+export function stockFor(drinks: readonly Drink[], addons: readonly Bottom[]): Stock {
+  const all = <T>(pick: (d: Drink) => readonly T[]) => [...new Set(drinks.flatMap(pick))]
+  const order = <T extends string>(list: T[], by: readonly T[]) => by.filter((x) => list.includes(x))
+  const bases = all((d) => (d.recipe.pours.some((p) => p.liquid === 'mix') ? [d.recipe.base] : []))
+  return {
+    bases: order<Base>(bases, ['thai', 'green', 'black', 'tuki', 'milk', 'lemonade']),
+    teas: bases.filter(isTea),
+    flavours: all((d) => d.recipe.flavours),
+    techniques: order<Technique>(all((d) => [d.recipe.technique]), ['none', 'pull', 'shake', 'whisk', 'blend']),
+    sizes: order<Size>(all((d) => Object.keys(d.prices) as Size[]), ['R', 'L', 'T']),
+    liquids: all((d) => d.recipe.pours.map((p) => p.liquid)),
+    bottoms: [...new Set([...all((d) => Object.keys(d.recipe.bottoms) as Bottom[]), ...addons])],
+    swirls: all((d) => (d.recipe.swirl ? [d.recipe.swirl] : [])),
+    foams: all((d) => (d.recipe.foam ? [d.recipe.foam] : [])),
+    tops: all((d) => d.recipe.tops),
+    torch: drinks.some((d) => d.recipe.torch),
+  }
+}
+
+/** What the stations share. */
+export interface Kitchen {
+  scene: StageScene
+  bench: Bench
+  fx: Fx
+  stock: Stock
+  gear: ReturnType<typeof equipment>
+  /** Holding is replaced by one tap to start and one to stop. */
+  readonly tapToPour: boolean
+  /** The recipe card on the slip. Its lines are drawn on the cup. */
+  readonly pinned: Drink | null
+  /** Call after any step, so slip, guide and stations stay in step. */
+  changed(done?: Step['do']): void
+  go(station: Step['station']): void
+  serve(): void
+}
+
+/** How the guide shows a step. Positions are on the station's sheet. */
+export type Gesture =
+  | { kind: 'tap' | 'hold'; x: number; y: number }
+  | { kind: 'drag'; x: number; y: number; to: { x: number; y: number } }
+  | { kind: 'rub' | 'pull' | 'shake' | 'whisk'; x: number; y: number; size: number }
+  | { kind: 'wait' }
+
+export interface Station extends Phaser.GameObjects.Container {
+  refresh(): void
+  tick(seconds: number): void
+  gesture(step: Step): Gesture
+}
+
+/** Where liquid leaves a container that is tilted to the left, measured from its middle. */
+export function spout(kind: 'kettle' | 'pitcher' | 'steel' | 'carton' | 'tin', angle: 0 | 30 | 60 | 90) {
+  const tip = { kettle: [-33, -18], pitcher: [-33, -29], steel: [-34, -29], carton: [-16, -27], tin: [-12, -19] }[kind]
+  const a = (angle * Math.PI) / 180
+  const [x, y] = tip as [number, number]
+  return { x: x * Math.cos(a) + y * Math.sin(a), y: -x * Math.sin(a) + y * Math.cos(a) }
+}
+
+/** An object on the bench that reacts to fingers. */
+export function reach(target: Phaser.GameObjects.Image, on: { tap?: () => void; down?: (pointer: Phaser.Input.Pointer) => void; up?: () => void }, pad = 4) {
+  const { width, height } = target
+  target.setInteractive(new Phaser.Geom.Rectangle(-pad, -pad, width + pad * 2, height + pad * 2), Phaser.Geom.Rectangle.Contains)
+  target.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+    on.down?.(pointer)
+    on.tap?.()
+  })
+  if (on.up) target.on('pointerup', on.up)
+  return target
+}
+
+export const BASE_NAMES: Record<Base, string> = { thai: 'Thai tea', green: 'Jasmine green', black: 'Black tea', tuki: 'Tuki tea', milk: 'Milk', lemonade: 'Lemonade' }
+export const FLAVOUR_NAMES: Record<Flavour, string> = {
+  pink: 'Sala pink', cocoa: 'Cocoa', okinawa: 'Okinawa', banana: 'Banana', matcha: 'Matcha', rabbit: 'White Rabbit', hazelnut: 'Hazelnut', pistachio: 'Pistachio',
+  yuzu: 'Yuzu', blueberry: 'Blueberry', lychee: 'Lychee', peach: 'Peach', strawberry: 'Strawberry', mulberry: 'Mulberry', sakura: 'Sakura',
+}
+export const TOOL_NAMES: Record<Technique, string> = { none: 'Stir', pull: 'Pull', shake: 'Shake', whisk: 'Whisk', blend: 'Blend' }
+export const EXTRA_NAMES: Record<Bottom | Swirl | Foam | Top, string> = {
+  pearls: 'Pearls', small: 'Mini pearls', jelly: 'Sugar jelly', grass: 'Grass jelly', pudding: 'Pudding', bomb: 'Berry bombs', mochi: 'Mochi',
+  cheesecake: 'Cheesecake', oreo: 'Oreo cream', ube: 'Ube cream', ichigo: 'Ichigo cream', brown: 'Brown sugar', shell: 'Choco shell',
+  seasalt: 'Sea salt foam', teacream: 'Tea cream', cheesesalt: 'Cheese foam', whipped: 'Whipped cream', pistachiocream: 'Pistachio cream',
+  sugar: 'Sugar', biscoff: 'Biscoff', pistachio: 'Pistachio', cookiebits: 'Cookie bits', kataifi: 'Kataifi', lemon: 'Lemon', berries: 'Berries', strawberry: 'Strawberry',
+}
+export const mixName = (mix: Mix) => [mix.base ? BASE_NAMES[mix.base] : '', ...mix.flavours.map((f) => FLAVOUR_NAMES[f])].filter(Boolean).join(' + ')
+
+/** A shelf of spare things, so the wall looks lived in before the shop has much to put there. */
+export function wallShelf({ scene }: Kitchen, parent: Phaser.GameObjects.Container, things: readonly string[], x: number) {
+  const y = 196
+  parent.add(scene.add.image(x, y - 2, shelfTexture(scene, 20 + things.length * 54)).setOrigin(0))
+  things.forEach((thing, i) => {
+    const at = x + 36 + i * 54
+    if (thing !== 'cup') return parent.add(scene.add.image(at, y, 'props', thing).setOrigin(0.5, 1))
+    // Cups are stacked upside down, one a little higher than the other.
+    for (let k = 0; k < 3; k++) {
+      const cup = new CupView(scene, at, y - 34 - k * 5, 'smallR', { layers: [] })
+      parent.add(cup.setFlipY(true).setOrigin(0.5, 1 - cup.originY))
+    }
+    return parent
+  })
+}

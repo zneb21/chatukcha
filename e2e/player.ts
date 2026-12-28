@@ -1,0 +1,142 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- the game is only reachable through the window here */
+import type { Page } from '@playwright/test'
+
+type Point = { x: number; y: number }
+interface State {
+  scene: string
+  step?: string
+  kind?: string
+  at?: Point
+  to?: Point
+  size?: number
+  button?: Point | undefined
+}
+
+/** Reads what a person would look at: the open screen, any answer buttons, and where the guide points. Positions are in CSS pixels. */
+function read(page: Page): Promise<State> {
+  return page.evaluate(() => {
+    const game = (window as any).game
+    const scene = document.documentElement.dataset.scene ?? ''
+    const canvas = game.canvas.getBoundingClientRect()
+    const shop = game.scene.getScene('Shop')
+    if (!game.scene.isActive('Shop')) return { scene }
+    const k = canvas.width / shop.view.width
+    const css = (x: number, y: number) => ({ x: canvas.left + (x - shop.view.left) * k, y: canvas.top + (y - shop.view.top) * k })
+    const choice = shop.choices.list[0]
+    const button = choice ? css(choice.x + choice.width / 2, choice.y + choice.height / 2) : undefined
+    const hint = shop.hint()
+    if (!hint) return { scene, button }
+    const g = hint.gesture
+    return { scene, button, step: `${hint.step.do}:${hint.step.target ?? ''}`, kind: g.kind, at: 'x' in g ? css(g.x, g.y) : undefined, to: g.to && css(g.to.x, g.to.y), size: (g.size ?? 0) * k }
+  })
+}
+
+/** Plays the shop with a real mouse, the way the ghost hand shows. Stops when `until` says so. */
+export async function playShop(page: Page, until: (state: State) => boolean, limit = 180_000) {
+  const { mouse } = page
+  const start = Date.now()
+  const pause = (ms: number) => page.waitForTimeout(ms)
+  while (Date.now() - start < limit) {
+    const s = await read(page)
+    if (until(s)) return s
+    if (s.button) {
+      await mouse.click(s.button.x, s.button.y)
+      await pause(120)
+      continue
+    }
+    if (!s.kind) {
+      // Someone is talking or walking: tap to go on.
+      const { width, height } = page.viewportSize()!
+      if (s.scene === 'shop') await mouse.click(width * 0.3, height * 0.93)
+      await pause(90)
+      continue
+    }
+    if (s.kind === 'wait' || !s.at) {
+      await pause(60)
+      continue
+    }
+    const { x, y } = s.at
+    if (s.kind === 'tap') {
+      await mouse.click(x, y)
+      await pause(140)
+    } else if (s.kind === 'drag') {
+      await mouse.move(x, y)
+      await mouse.down()
+      await mouse.move((x + s.to!.x) / 2, y - 40, { steps: 3 })
+      await mouse.move(s.to!.x, s.to!.y, { steps: 3 })
+      await mouse.up()
+      await pause(220)
+    } else if (s.kind === 'hold') {
+      await mouse.move(x, y)
+      await mouse.down()
+      if (s.step!.startsWith('technique')) {
+        await page.waitForFunction(() => (window as any).game.scene.getScene('Shop').blending?.() ?? true, undefined, { polling: 'raf' })
+      } else await page.waitForFunction((step) => { const h = (window as any).game.scene.getScene('Shop').hint(); return !h || `${h.step.do}:${h.step.target ?? ''}` !== step }, s.step, { polling: 'raf', timeout: 60_000 })
+      await mouse.up()
+      await pause(120)
+    } else {
+      const reach = s.size ?? 40
+      await mouse.move(x, y + (s.kind === 'pull' ? reach / 2 : 0))
+      await mouse.down()
+      const from = Date.now()
+      for (;;) {
+        const t = (Date.now() - from) / 1000
+        if (s.kind === 'pull') await mouse.move(x, y + (Math.cos(t * 4) * reach) / 2)
+        else if (s.kind === 'shake') await mouse.move(x + Math.sin(t * 11) * reach, y)
+        else await mouse.move(x + Math.cos(t * 13) * reach, y + Math.sin(t * 13) * reach * 0.5)
+        const now = await read(page)
+        if (now.kind !== s.kind || now.step !== s.step || t > 60) break
+      }
+      await mouse.up()
+      await pause(120)
+    }
+  }
+  throw new Error('The shop took too long')
+}
+
+export const seconds = 1000
+
+/** Waits for a button with this text on any open screen, then clicks it. */
+export async function press(page: Page, text: string) {
+  const spot = await page.waitForFunction(
+    (name) => {
+      const win = window as any
+      const { game } = win
+      if (game.scene.isActive('Curtain') || game.scene.getScenes(true).some((s: any) => s.leaving)) return null
+      const find = (list: any[]): any => {
+        for (const child of list) {
+          const found = child.name === `button:${name}` ? child : child.list && find(child.list)
+          if (found) return found
+        }
+      }
+      for (const scene of game.scene.getScenes(true).reverse()) {
+        const button = scene.view && find(scene.children.list)
+        if (!button) continue
+        const canvas = game.canvas.getBoundingClientRect()
+        const k = canvas.width / scene.view.width
+        const at = button.getWorldTransformMatrix()
+        const spot = { x: canvas.left + (at.tx + button.width / 2 - scene.view.left) * k, y: canvas.top + (at.ty + button.height / 2 - scene.view.top) * k }
+        // Cards slide in, so the button has to be in the same place twice.
+        const still = win.lastSpot?.x === spot.x && win.lastSpot?.y === spot.y
+        win.lastSpot = spot
+        return still ? spot : null
+      }
+      return null
+    },
+    text,
+    { timeout: 20 * seconds, polling: 100 },
+  )
+  const { x, y } = (await spot.jsonValue())!
+  await page.mouse.click(x, y)
+  // Leaves time for the next screen to start, so the same button is not found again.
+  await page.waitForTimeout(400)
+}
+
+export async function openGame(page: Page) {
+  await page.goto('./?test')
+  await page.locator('html[data-scene=ready]').waitFor({ timeout: 30 * seconds })
+  const { width, height } = page.viewportSize()!
+  await page.mouse.click(width / 2, height / 2)
+}
+
+export const served = (page: Page): Promise<number> => page.evaluate(() => (window as any).game.scene.getScene('Shop').today?.takings.served ?? 0)

@@ -1,5 +1,6 @@
 import Phaser from 'phaser'
-import { BRAND } from '../brand'
+import { loadShop } from '../game/assets'
+import { session } from '../game/session'
 import { CupView } from '../render/cupView'
 import { shade, tint } from '../render/palette'
 import { hash, Pixels } from '../render/pixels'
@@ -13,6 +14,7 @@ const FULL = 0.92
 export class Splash extends Phaser.Scene {
   private cup!: CupView
   private hint!: Phaser.GameObjects.BitmapText
+  private tuktuk!: Phaser.GameObjects.Image
   private shown = 0
   private target = 0
   private failed = false
@@ -26,14 +28,16 @@ export class Splash extends Phaser.Scene {
   preload() {
     this.load.bitmapFont('big', 'assets/big.png', 'assets/big.xml')
     this.load.bitmapFont('small', 'assets/small.png', 'assets/small.xml')
+    this.load.atlas('title', 'assets/title.png', 'assets/title.json')
   }
 
   create() {
     this.paintSky()
     const { width, height } = this.scale
     this.cup = new CupView(this, Math.round(width / 2), Math.round(height * 0.66), 'L', this.fill(0))
-    this.add.bitmapText(Math.round(width / 2), Math.round(height * 0.14), 'big', BRAND.title).setOrigin(0.5, 0).setTint(tint('wall', 4))
-    this.hint = this.add.bitmapText(Math.round(width / 2), Math.round(height * 0.76), 'small', LINES[0]).setOrigin(0.5, 0).setTint(tint('pink', 4))
+    this.add.image(Math.round(width / 2), Math.round(height * 0.2), 'title', 'logo')
+    this.tuktuk = this.add.image(0, Math.round(height * 0.7), 'title', 'tuktuk-0').setOrigin(1, 1)
+    this.hint = this.add.bitmapText(Math.round(width / 2), Math.round(height * 0.8), 'small', LINES[0]).setOrigin(0.5, 0).setTint(tint('pink', 4))
     this.time.addEvent({ delay: 1400, loop: true, callback: () => !this.opened && !this.failed && this.target < 1 && this.hint.setText(Phaser.Utils.Array.GetRandom(LINES)) })
     this.scale.on('resize', this.redraw, this)
     this.events.once('shutdown', () => this.scale.off('resize', this.redraw, this))
@@ -50,8 +54,7 @@ export class Splash extends Phaser.Scene {
     this.load.on('progress', (value: number) => (this.target = value))
     this.load.on('loaderror', () => (this.failed = true))
     this.load.once('complete', () => (this.failed ? this.offerRetry() : (this.target = 1)))
-    this.load.image('counter', 'assets/counter.png')
-    for (const key of ['tap', 'place', 'perfect', 'music-title']) if (!this.cache.audio.exists(key)) this.load.audio(key, `assets/audio/${key}.m4a`)
+    loadShop(this)
     this.load.start()
   }
 
@@ -65,7 +68,7 @@ export class Splash extends Phaser.Scene {
         this.fetchEverything()
       },
     })
-    this.again.setPosition(Math.round((width - this.again.width) / 2), Math.round(height * 0.83))
+    this.again.setPosition(Math.round((width - this.again.width) / 2), Math.round(height * 0.87))
   }
 
   private fill(level: number) {
@@ -80,13 +83,16 @@ export class Splash extends Phaser.Scene {
     }
   }
 
-  update(_time: number, delta: number) {
+  update(time: number, delta: number) {
+    const { width } = this.scale
+    // The tuk-tuk brings the shop: it crosses the street as the loading goes on.
+    this.tuktuk.setX(Math.round(-10 + (width + 140) * this.shown)).setFrame(`tuktuk-${Math.floor(time / 110) % 2}`)
     if (this.opened || this.shown >= 1) return
     // Follows the real progress, with a pace that keeps a fast start readable for about a second.
     this.shown = Math.min(this.target, this.shown + delta / 900)
     this.cup.look = this.fill(this.shown)
     this.cup.repaint()
-    if (this.shown >= 1) this.ready()
+    if (this.shown >= 1) void session.start().then(() => this.ready())
   }
 
   private ready() {
@@ -95,7 +101,7 @@ export class Splash extends Phaser.Scene {
     this.time.addEvent({ delay: 550, loop: true, callback: () => this.hint.setVisible(!this.hint.visible || this.opened) })
     this.input.once('pointerup', () => {
       this.opened = true
-      this.scene.start('Check')
+      this.scene.start(session.welcomed ? 'Title' : 'Welcome')
     })
   }
 

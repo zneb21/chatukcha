@@ -1,20 +1,12 @@
 import type { Slot } from '../game/session'
+import { giveFile } from './files'
 
 const KIND = 'cha-tuk-chak-save'
 
-/** Offers the shop as a file, through the tablet's share sheet where there is one. */
-export async function exportShop(slot: Slot) {
+/** Offers the shop as a file, so it can move to another tablet. */
+export function exportShop(slot: Slot) {
   const name = `${slot.save.shop.replace(/[^\w ]/g, '').trim() || 'shop'}-day-${slot.save.day}.json`
-  const file = new File([JSON.stringify({ kind: KIND, ...slot })], name, { type: 'application/json' })
-  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
-    await navigator.share({ files: [file] }).catch(() => {})
-    return
-  }
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(file)
-  link.download = name
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 5000)
+  return giveFile(name, new Blob([JSON.stringify({ kind: KIND, ...slot })], { type: 'application/json' }))
 }
 
 /** Checks that a value really is a shop, and returns it without anything extra. */

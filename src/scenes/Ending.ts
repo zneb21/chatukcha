@@ -3,6 +3,7 @@ import { play, playMusic, playNote } from '../audio/audio'
 import { BRAND } from '../brand'
 import { allCharacters } from '../core/day'
 import { session } from '../game/session'
+import { giveFile } from '../platform/files'
 import { Fx } from '../render/fx'
 import { tint } from '../render/palette'
 import { hasLook, Person } from '../render/person'
@@ -107,10 +108,9 @@ export class Ending extends StageScene {
         const pen = big.getContext('2d')!
         pen.imageSmoothingEnabled = false
         pen.drawImage(image, 0, 0, big.width, big.height)
-        const link = document.createElement('a')
-        link.download = 'last-night.png'
-        link.href = big.toDataURL('image/png')
-        link.click()
+        big.toBlob((picture) => {
+          if (picture) void giveFile('last-night.png', picture)
+        })
         play('buy')
       }),
     )

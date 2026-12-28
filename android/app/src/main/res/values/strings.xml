@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Cha Tuk Chak</string>
+    <string name="title_activity_main">Cha Tuk Chak</string>
+    <string name="package_name">io.github.zneb21.chatukcha</string>
+    <string name="custom_url_scheme">io.github.zneb21.chatukcha</string>
+</resources>

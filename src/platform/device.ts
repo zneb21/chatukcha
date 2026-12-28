@@ -6,8 +6,12 @@ export function detectTablet(nav: { userAgent: string; maxTouchPoints: number })
   return /Android/.test(nav.userAgent) ? 'android' : 'computer'
 }
 
+/** True inside the Android app, which is the same game packed into an APK. */
+export const isAndroidApp = import.meta.env.MODE === 'android'
+
 /** True when the game was opened from its icon and not in a browser tab. */
 export const isInstalled = () =>
+  isAndroidApp ||
   ['standalone', 'fullscreen'].some((mode) => matchMedia(`(display-mode: ${mode})`).matches) ||
   (navigator as { standalone?: boolean }).standalone === true
 

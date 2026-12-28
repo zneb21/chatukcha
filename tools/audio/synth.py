@@ -57,56 +57,86 @@ def bend(x, semitones, seconds):
 
 
 def phin(freq, seconds=0.9, slide=0.0):
-    """The lead: an electric Isan lute, driven hard."""
-    x = string(freq, seconds, 0.75, 0.995)
+    """The lead: an Isan lute, plucked with the thumb. Round and warm, never sharp."""
+    x = string(freq, seconds, 0.35, 0.996)
     if slide:
-        x = bend(x, slide, 0.07)
-    return drive(x * env(len(x), 0.001, seconds * 0.7), 3.2) * 0.6
+        x = bend(x, slide, 0.09)
+    return lowpass(drive(x * env(len(x), 0.003, seconds * 0.7), 1.3), 3600) * 1.1
 
 
-def khaen(freq, seconds, attack=0.015):
-    """A bamboo mouth organ: two slightly unequal reeds with a fast breath flutter."""
+def ranat(freq, seconds=0.6):
+    """A wooden bar under a soft mallet, like the Thai xylophone."""
+    x = tone(freq, seconds, [(1, 0.9, 1), (2, 0.12, 0.5), (3.93, 0.16, 0.22), (9.1, 0.04, 0.08)], 0.17, 0.003)
+    knock = tone(freq * 0.5, 0.05, [(1, 0.3, 1)], 0.012, 0.002)
+    x[: len(knock)] += knock
+    return x
+
+
+def pop(freq, seconds=0.09):
+    """A round little pop, like a bubble or a cork."""
     n = int(seconds * RATE)
     t = np.arange(n) / RATE
-    flutter = 1 + 0.13 * np.sin(2 * np.pi * 6.1 * t)
+    return np.sin(2 * np.pi * np.cumsum(freq * (1 + 1.1 * t / seconds)) / RATE) * env(n, 0.004, seconds * 0.3)
+
+
+def toot(freq, seconds):
+    """A toy tuk-tuk's horn: two friendly pipes a third apart."""
+    n = int(seconds * RATE)
+    t = np.arange(n) / RATE
+    shape = np.minimum(1, t / 0.018) * np.minimum(1, (seconds - t) / 0.05)
+    wave = lambda f: np.sin(2 * np.pi * f * t) + 0.22 * np.sin(4 * np.pi * f * t) + 0.09 * np.sin(6 * np.pi * f * t)
+    return (wave(freq) + 0.8 * wave(freq * 1.26)) * shape * 0.35
+
+
+def brush(seconds=0.12):
+    """A wire brush on a drum skin."""
+    n = int(seconds * RATE)
+    return bandpass(noise(seconds), 900, 4200) * np.minimum(1, np.arange(n) / RATE / 0.012) * np.exp(-np.arange(n) / RATE / (seconds * 0.3)) * 0.5
+
+
+def khaen(freq, seconds, attack=0.045):
+    """A bamboo mouth organ breathed into gently: two slightly unequal reeds."""
+    n = int(seconds * RATE)
+    t = np.arange(n) / RATE
+    flutter = 1 + 0.07 * np.sin(2 * np.pi * 5.2 * t)
     x = np.zeros(n)
-    for k in range(1, 13):
-        if freq * k > 9000:
-            break
-        level = (1.0 if k % 2 else 0.65) / k**0.85
-        x += level * (np.sin(2 * np.pi * freq * k * t) + 0.7 * np.sin(2 * np.pi * freq * 1.004 * k * t + k))
-    shape = np.minimum(1, t / attack) * np.minimum(1, (seconds - t) / 0.03)
-    return x * flutter * shape * 0.16
+    for k in range(1, 8):
+        level = (1.0 if k % 2 else 0.5) / k**1.5
+        x += level * (np.sin(2 * np.pi * freq * k * t) + 0.7 * np.sin(2 * np.pi * freq * 1.003 * k * t + k))
+    shape = np.minimum(1, t / min(attack, seconds / 3)) * np.minimum(1, (seconds - t) / min(0.07, seconds / 3))
+    return x * flutter * shape * 0.2
 
 
 def bass(freq, seconds=0.4):
     n = int(seconds * RATE)
-    x = string(freq, seconds, 0.25, 0.998, 0.3) * 0.7 + tone(freq, seconds, [(1, 1, 1), (2, 0.35, 0.5)], seconds * 0.8, 0.004)
-    return drive(x * np.minimum(1, (n - np.arange(n)) / 500), 1.6) * 0.7
+    x = string(freq, seconds, 0.12, 0.998, 0.3) * 0.5 + tone(freq, seconds, [(1, 0.75, 1), (2, 0.55, 0.8), (3, 0.14, 0.5)], seconds * 0.8, 0.008)
+    return lowpass(x * np.minimum(1, (n - np.arange(n)) / 900), 1400) * 0.75
 
 
 def kick():
     n = int(0.28 * RATE)
     t = np.arange(n) / RATE
-    x = np.sin(2 * np.pi * np.cumsum(48 + 150 * np.exp(-t / 0.018)) / RATE) * env(n, 0.001, 0.09)
-    x[:200] += rng.normal(0, 0.35, 200) * np.linspace(1, 0, 200)
-    return drive(x, 2) * 0.8
+    return np.sin(2 * np.pi * np.cumsum(50 + 70 * np.exp(-t / 0.025)) / RATE) * env(n, 0.004, 0.085)
 
 
 def snare():
-    n = int(0.22 * RATE)
-    return drive(bandpass(noise(0.22), 700, 7000) * env(n, 0.001, 0.05) * 1.1 + tone(196, 0.22, [(1, 0.7, 1), (1.6, 0.4, 0.6)], 0.05), 1.8) * 0.6
+    """A brush and a wood block rather than a crack."""
+    x = brush(0.2)
+    knock = tone(420, 0.08, [(1, 0.35, 1), (2.4, 0.12, 0.5)], 0.02, 0.002)
+    x[: len(knock)] += knock
+    return x
 
 
 def hat(open_=False):
-    s = 0.22 if open_ else 0.06
-    return bandpass(noise(s), 6500, 14000) * env(int(s * RATE), 0.001, 0.07 if open_ else 0.014) * 0.5
+    s = 0.16 if open_ else 0.07
+    n = int(s * RATE)
+    return bandpass(noise(s), 3500, 8000) * env(n, 0.005, 0.05 if open_ else 0.018) * 0.35
 
 
 def ching(ring=True):
-    """Small thick finger cymbals: left ringing, or pressed shut."""
-    parts = [(1, 0.6, 1), (1.012, 0.5, 0.9), (2.71, 0.35, 0.6), (5.15, 0.2, 0.3)]
-    return tone(2350, 0.9 if ring else 0.09, parts, 0.32 if ring else 0.018, 0.0005) * 0.4
+    """Small thick finger cymbals, touched rather than struck."""
+    parts = [(1, 0.6, 1), (1.008, 0.4, 0.9), (2.71, 0.1, 0.4)]
+    return tone(1760, 0.8 if ring else 0.09, parts, 0.24 if ring else 0.02, 0.003) * 0.32
 
 
 def thap(low=False):
@@ -115,19 +145,6 @@ def thap(low=False):
     t = np.arange(n) / RATE
     f = 105 if low else 250
     return (np.sin(2 * np.pi * np.cumsum(f * (1 + 0.6 * np.exp(-t / 0.02))) / RATE) * env(n, 0.001, 0.08 if low else 0.045)) * 0.7
-
-
-def gong(freq=98, seconds=2.6):
-    parts = [(1, 0.8, 1), (1.02, 0.5, 0.9), (1.52, 0.4, 0.7), (2.03, 0.35, 0.5), (2.9, 0.25, 0.35), (4.2, 0.12, 0.2)]
-    return tone(freq, seconds, parts, 0.8, 0.006)
-
-
-def horn(freq, seconds):
-    """A tuk-tuk's little two-reed horn."""
-    n = int(seconds * RATE)
-    t = np.arange(n) / RATE
-    x = sum(np.sign(np.sin(2 * np.pi * f * t)) * 0.5 + np.sin(2 * np.pi * f * 3 * t) * 0.3 for f in (freq, freq * 1.26))
-    return bandpass(drive(x, 1.5), 380, 3400) * np.minimum(1, t / 0.006) * np.minimum(1, (seconds - t) / 0.02) * 0.6
 
 
 def wah(x, wave, low=420, high=2300, width=0.55, block=1024):

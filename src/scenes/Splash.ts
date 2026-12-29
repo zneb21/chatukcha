@@ -3,29 +3,35 @@ import { loadShop, street } from '../game/assets'
 import { file } from '../game/files'
 import { session } from '../game/session'
 import { canFillScreen, detectTablet, fillScreen } from '../platform/device'
-import { bitTexture } from '../render/bits'
-import type { CupLook } from '../render/cup'
-import { CupView } from '../render/cupView'
-import { Fx, stream } from '../render/fx'
+import { BASE, Drink, type Pour } from '../render/drink'
+import { Fx } from '../render/fx'
+import { cubeTexture } from '../render/ice'
 import { tint } from '../render/palette'
-import { hash } from '../render/pixels'
+import { Pixels } from '../render/pixels'
 import { spouts } from '../render/stall.json'
+import { upload } from '../render/texture'
 import { Button } from '../ui/button'
 import { label } from '../ui/kit'
 import { chipTexture } from '../ui/skin'
 import { StageScene } from './stage'
 
 const FONTS = ['huge', 'big', 'small']
-/** The drink is iced up to the first number, has tea up to the second, and milk up to the third. */
-const [ICED, TEA, MILK] = [0.27, 0.76, 0.97]
-const STAGES: [[number, string], ...[number, string][]] = [[0, 'Ice first...'], [ICED, 'Pulling the tea...'], [TEA, 'A little milk...']]
-/** The least time the show takes, in milliseconds. */
-const SHOW = 3400
-const CUBES = 7
+/** The drink is iced up to the first number, has tea up to the second, and milk up to the third. Then it is stirred. */
+const [ICED, TEA, MILK] = [0.2, 0.64, 0.86]
+const STAGES: [[number, string], ...[number, string][]] = [[0, 'Ice first...'], [ICED, 'Pulling the tea...'], [TEA, 'A little milk...'], [MILK, 'And a stir...']]
+/** The least time the show takes, in milliseconds. A tap makes the rest of it go faster once everything is here. */
+const SHOW = 6400
+const HURRY = 3
+const CUBES = 8
+/** How long a cube is in the air, in seconds. */
+const FLIGHT = 0.62
+/** Heights of the arm with the tea; the frames after them tip the milk jug. */
+const PULLS = 10
+const TIPS = spouts.length - PULLS
 
 // Where things are in the picture of the stall.
 const HER = { x: 412, y: 326 }
-const GLASS = { x: 304, y: 363, height: 111 }
+const GLASS = { x: 304, y: 368 }
 const BUCKET = { x: 620, y: 338 }
 const KETTLE = { x: 478, y: 290 }
 const FILTER = { x: 126, from: 289, to: 305 }
@@ -37,15 +43,17 @@ const TAIL = [0, 0, 1, 2, 3, 3, 2, 1]
 
 /** Loads everything while P'Nok pulls a giant Cha Yen. The level in the glass is the real progress. */
 export class Splash extends StageScene {
-  private cup!: CupView
+  private drink!: Drink
+  private picture!: Pixels
+  private cup!: Phaser.GameObjects.Image
   private her!: Phaser.GameObjects.Container
   private face!: Phaser.GameObjects.Image
   private hip!: Phaser.GameObjects.Image
   private arm!: Phaser.GameObjects.Image
   private cat!: Phaser.GameObjects.Image
-  private cubes: Phaser.GameObjects.Image[] = []
+  private cubes: { image: Phaser.GameObjects.Image; age: number; from: { x: number; y: number }; to: { x: number; z: number } }[] = []
+  private thrown = 0
   private glints!: Phaser.GameObjects.Graphics
-  private pour!: Phaser.GameObjects.Graphics
   private words!: Phaser.GameObjects.Container
   private letters: Phaser.GameObjects.BitmapText[] = []
   private finger: Phaser.GameObjects.Image | null = null
@@ -53,7 +61,12 @@ export class Splash extends StageScene {
   private said = ''
   private wobble = 0
   private due = 0
-  private drawn = ''
+  /** What one picture of the drink costs here, in milliseconds. */
+  private cost = 0
+  /** Seconds since she began to pull, and since the straw went in. */
+  private pulling = 0
+  private stirring = 0
+  private hurry = false
   private last = 0
   private shown = 0
   private target = 0
@@ -98,10 +111,14 @@ export class Splash extends StageScene {
     this.finger = null
     this.opened = false
     this.shown = 0
-    this.drawn = ''
     this.said = ''
     this.wobble = 0
     this.readyAt = 0
+    this.pulling = 0
+    this.stirring = 0
+    this.hurry = false
+    this.thrown = 0
+    this.cubes = []
     this.last = performance.now()
     this.add.image(0, 0, 'stall').setOrigin(0)
     this.glints = this.add.graphics()
@@ -114,17 +131,22 @@ export class Splash extends StageScene {
     this.cat = this.add.image(CAT.x - 30, CAT.y + 14, 'title', 'cat-0').setOrigin(0, 1)
     this.hip = this.add.image(HER.x - 88, HER.y - 216, 'title', 'pnok-arm-rest').setOrigin(0)
     this.arm = this.add.image(HER.x - 150, HER.y + 26, 'title', 'pull-0').setOrigin(0, 1).setVisible(false)
-    this.pour = this.add.graphics()
-    this.cup = new CupView(this, GLASS.x, GLASS.y, 'giant', this.fill(0))
-    this.cubes = Array.from({ length: CUBES }, () => this.add.image(0, 0, bitTexture(this, 'ice')).setVisible(false))
+    this.drink = new Drink()
+    this.picture = new Pixels(this.drink.width, this.drink.height)
+    this.drink.paint(this.picture)
+    this.cup = this.add.image(GLASS.x - this.drink.foot.x, GLASS.y - this.drink.foot.y, upload(this, 'drink', this.picture)).setOrigin(0)
     // Low screens have no room above her, but they are wide.
     const low = view.height < 385
-    const logo = this.add.image(low ? view.left + 176 : view.cx, view.top + (low ? 50 : 52), 'title', 'logo')
+    const logo = this.add.image(low ? view.left + 176 : view.cx, view.top + (low ? 50 : 57), 'title', 'logo')
     this.tweens.add({ targets: logo, y: { from: logo.y - 120, to: logo.y }, duration: 620, ease: 'Back.out' })
     this.words = this.add.container(view.cx, WORDS)
     this.say(STAGES[0][1])
     // Something to do while waiting: a tap shakes the glass and makes the cat blink.
-    this.input.on('pointerdown', () => (this.wobble = 1))
+    this.input.on('pointerdown', () => {
+      this.wobble = 1
+      this.hurry = this.target === 1
+      this.drink.bump(70)
+    })
     this.fetchEverything()
   }
 
@@ -172,50 +194,40 @@ export class Splash extends StageScene {
     })
   }
 
-  /** The level in the glass is the real progress: ice first, then tea, then milk. */
-  private fill(level: number): CupLook {
-    const part = (from: number, to: number) => Phaser.Math.Clamp((level - from) / (to - from), 0, 1)
-    const tea = part(ICED, TEA) * 0.62
-    const milk = part(TEA, MILK) * 0.24
-    return {
-      layers: [...(tea > 0.01 ? [{ ramp: 'cha' as const, tone: 2.4, amount: tea }] : []), ...(milk > 0.01 ? [{ ramp: 'cha' as const, tone: 4.6, amount: milk }] : [])],
-      ice: Math.floor(part(0, ICED) * CUBES),
-      slosh: (level > ICED && level < 1 ? 5 : 0) + this.wobble * 12,
-      ...(this.readyAt ? { straw: 'red' as const } : {}),
-    }
-  }
-
   update(time: number) {
     // Real time: Phaser shortens its own on slow devices, and they are the ones that have waited longest.
     const now = performance.now()
     const delta = Math.min(400, now - this.last)
     this.last = now
     this.wobble = Math.max(0, this.wobble - delta / 700)
-    this.cup.setX(GLASS.x + Math.round(Math.sin(time / 38) * this.wobble * 3))
+    this.cup.setX(GLASS.x - this.drink.foot.x + Math.round(Math.sin(time / 38) * this.wobble * 3))
     this.fx?.update(delta)
     if (this.shown < 1) {
       // Follows the real progress, with a pace that lets everyone see the drink being made.
-      this.shown = Math.min(this.target, this.shown + delta / SHOW)
+      this.shown = Math.min(this.target, this.shown + (delta / SHOW) * (this.hurry ? HURRY : 1))
       if (!this.failed) this.say(STAGES.findLast(([from]) => this.shown >= from)![1])
       if (this.shown >= 1) void session.start().then(() => this.ready())
     }
-    // Thirty times a second is plenty for a drink.
+    // Thirty pictures a second are plenty for a drink, and twenty on a slow device.
     this.due -= delta
     if (this.due > 0) return
-    this.due = 33
-    const look = this.fill(this.shown)
-    const state = JSON.stringify(look)
-    if (state !== this.drawn) {
-      this.drawn = state
-      this.cup.look = look
-      this.cup.repaint()
-    }
+    const wait = this.cost > 13 ? 50 : 33
+    const spent = (wait - this.due) / 1000
+    this.due = wait
     const t = time / 1000
     this.glints.clear()
-    this.pour.clear()
     this.stall(t)
-    this.ice()
-    this.pull(t)
+    this.ice(spent)
+    const pour = this.pull(t, spent)
+    this.straw(spent)
+    const part = (from: number, to: number) => Phaser.Math.Clamp((this.shown - from) / (to - from), 0, 1)
+    // The stream needs a moment to come down, and the last of it lands after she has stopped.
+    this.drink.hold(part(ICED + 0.03, TEA) * 0.72, part(TEA + 0.07, MILK) * 0.2)
+    const before = performance.now()
+    this.drink.step(spent, pour)
+    this.drink.paint(this.picture)
+    upload(this, 'drink', this.picture)
+    this.cost += (performance.now() - before - this.cost) * 0.1
     const waved = this.readyAt ? t - this.readyAt : 0
     this.letters.forEach((letter, i) => letter.setY(4 + (this.readyAt && Math.sin(waved * 5 - i * 0.45) > 0.72 ? -2 : 0)))
     this.finger?.setFrame(waved % 1.1 > 0.75 ? 'hand-1' : 'hand-0').setY(waved % 1.1 > 0.75 ? 1 : -2)
@@ -250,46 +262,63 @@ export class Splash extends StageScene {
     this.cat.setFrame(`cat-${nap ? 4 : TAIL[Math.floor(t * 7) % TAIL.length]}`)
   }
 
-  /** Every cube jumps out of the bucket in turn. */
-  private ice() {
-    const each = ICED / CUBES
-    this.cubes.forEach((cube, i) => {
-      // Three are in the air at once.
-      const p = (this.shown - (i - 2) * each) / (each * 3)
-      cube.setVisible(p > 0 && p < 1 && this.shown > 0)
-      const end = { x: GLASS.x + ((i % 3) - 1) * 14, y: GLASS.y - 74 }
-      cube.setPosition(Math.round(BUCKET.x + (end.x - BUCKET.x) * p), Math.round(BUCKET.y + (end.y - BUCKET.y) * p - Math.sin(p * Math.PI) * 96)).setAngle(Math.floor(p * 6) * 90)
+  /** Every cube jumps out of the bucket in turn, and the glass takes over when it reaches the rim. */
+  private ice(dt: number) {
+    while (this.thrown < CUBES && this.shown > 0 && this.shown >= (this.thrown / CUBES) * (ICED - 0.04)) {
+      const i = this.thrown++
+      const from = { x: BUCKET.x + ((i * 7) % 5) * 5 - 10, y: BUCKET.y }
+      this.cubes.push({ image: this.add.image(from.x, from.y, cubeTexture(this, 0)), age: 0, from, to: { x: (((i * 3) % 5) - 2) * 8, z: (((i * 4) % 5) - 2) * 7 } })
+    }
+    this.cubes = this.cubes.filter((cube) => {
+      cube.age += dt
+      const p = cube.age / FLIGHT
+      const { from, image } = cube
+      const to = { x: GLASS.x + cube.to.x, y: GLASS.y - this.drink.shape.height - 4 }
+      if (p >= 1) {
+        this.drink.drop(cube.to.x, cube.to.z, (to.x - from.x) * 0.18, -150)
+        image.destroy()
+        return false
+      }
+      image.setTexture(cubeTexture(this, Math.floor(cube.age * 22) + from.x))
+      image.setPosition(Math.round(from.x + (to.x - from.x) * p), Math.round(from.y + (to.y - from.y) * p - Math.sin(p * Math.PI) * 150))
+      return true
     })
   }
 
-  /** The show itself: the higher she pulls, the more froth, or so they say. */
-  private pull(t: number) {
-    const pouring = this.shown > ICED - 0.03 && this.shown < 1
-    const high = pouring ? (1 - Math.cos((t * Math.PI) / 0.85)) / 2 : 0
-    const at = Math.round(high * (spouts.length - 1))
+  /** The show itself: the higher she pulls, the more froth, or so they say. Returns the stream, if there is one. */
+  private pull(t: number, dt: number): Pour | null {
+    const tea = this.shown >= ICED && this.shown < TEA
+    // She puts the pitcher down and takes the jug.
+    const milk = this.shown >= TEA + 0.035 && this.shown < MILK
+    this.pulling = tea ? this.pulling + dt : 0
+    const high = tea ? (1 - Math.cos((this.pulling * Math.PI) / 0.8)) / 2 : 0
+    const tipped = Phaser.Math.Clamp(Math.min(this.shown - TEA - 0.035, MILK - this.shown) / 0.035, 0, 1)
+    const at = milk ? PULLS + Math.round(tipped * (TIPS - 1)) : Math.round(high * (PULLS - 1))
     // She stands on her toes for the last bit, and breathes when she rests.
-    const rise = pouring ? Math.round(high * 5) : Math.sin(t * 2.2) > 0 ? 1 : 0
+    const rise = tea ? Math.round(high * 5) : Math.sin(t * 2.2) > 0 ? 1 : 0
     const cheer = this.readyAt ? Math.round(Math.abs(Math.sin((t - this.readyAt) * 5)) * Math.max(0, 5 - (t - this.readyAt) * 3)) : 0
+    const busy = tea || milk
     this.her.setY(HER.y - rise - cheer)
-    this.hip.setVisible(!pouring && !this.readyAt).setY(HER.y - 216 - rise)
-    this.arm.setVisible(pouring || this.readyAt > 0).setY(HER.y + 26 - rise - cheer)
-    this.arm.setFrame(this.readyAt ? `wave-${Math.floor(t * 5) % 2}` : `pull-${at}`)
-    const face = this.readyAt ? 'laugh' : t % 3.1 > 2.97 ? 'blink' : pouring && high > 0.55 ? 'happy' : null
+    this.hip.setVisible(!busy && !this.readyAt).setY(HER.y - 216 - rise)
+    this.arm.setVisible(busy || this.readyAt > 0).setY(HER.y + 26 - rise - cheer)
+    if (busy) this.arm.setFrame(milk ? `milk-${at - PULLS}` : `pull-${at}`)
+    else if (this.readyAt) this.arm.setFrame(`wave-${Math.floor(t * 5) % 2}`)
+    const face = this.readyAt ? 'laugh' : t % 3.1 > 2.97 ? 'blink' : (tea && high > 0.55) || this.shown > MILK ? 'happy' : null
     this.face.setVisible(face !== null)
     if (face) this.face.setFrame(`pnok-${face}`)
-    if (!pouring || this.shown < ICED) return
+    if (!busy || (milk && tipped < 0.7) || (tea && this.pulling < 0.12)) return null
     const [sx, sy] = spouts[at]!
-    const x = HER.x + sx!
-    const level = GLASS.y - 4 - (Phaser.Math.Clamp((this.shown - ICED) / (TEA - ICED), 0, 1) * 0.62 + Phaser.Math.Clamp((this.shown - TEA) / (MILK - TEA), 0, 1) * 0.24) * GLASS.height
-    if (this.shown > MILK) return
-    const tone = this.shown > TEA ? 5 : 2.6
-    stream(this.pour, x, HER.y - sy! - rise, level, 'cha', tone, 8 - high * 2, t)
-    // Drops jump up where it lands.
-    for (let i = 0; i < 7; i++) {
-      const age = (t * 2.6 + i / 7) % 1
-      const way = (hash(i, Math.floor(t * 2.6 + i / 7)) - 0.5) * 46
-      this.pour.fillStyle(tint('cha', tone + 1)).fillRect(Math.round(x + way * age), Math.round(level - Math.sin(age * Math.PI) * (8 + (i % 3) * 5)), 2, 2)
-    }
+    return { x: HER.x + sx! - GLASS.x, y: GLASS.y - BASE - (HER.y - sy! - rise), width: milk ? 6 : 8, milk }
+  }
+
+  /** The straw comes down with a hop, goes round a few times and stays. */
+  private straw(dt: number) {
+    if (this.shown < MILK + 0.02) return
+    this.stirring += dt
+    const s = this.stirring
+    const down = Math.min(1, (s / 0.26) ** 2) - (s > 0.26 && s < 0.46 ? Math.sin(((s - 0.26) / 0.2) * Math.PI) * 0.07 : 0)
+    const round = s > 0.46 && s < 2.3 ? Math.sin(((s - 0.46) / 1.84) * Math.PI) : 0
+    this.drink.straw = { down, x: 9 + Math.sin((s - 0.46) * 10.5) * 16 * round, z: 5 + Math.cos((s - 0.46) * 10.5) * 13 * round }
   }
 
   private ready() {
@@ -301,11 +330,11 @@ export class Splash extends StageScene {
     this.words.add(this.finger)
     this.words.setScale(1).setY(WORDS + 44)
     this.tweens.add({ targets: this.words, y: WORDS, duration: 420, ease: 'Back.out', onUpdate: () => this.words.setY(Math.round(this.words.y)) })
-    this.tweens.add({ targets: this.cup, y: GLASS.y - 9, duration: 130, yoyo: true, ease: 'Quad.out' })
+    this.tweens.add({ targets: this.cup, y: this.cup.y - 9, duration: 130, yoyo: true, ease: 'Quad.out' })
     this.tweens.add({ targets: this.cat, y: this.cat.y - 10, duration: 140, yoyo: true, repeat: 1, ease: 'Quad.out' })
     this.fx = new Fx(this, this.add.container())
     this.fx.petals(this.view, 34)
-    this.fx.show('burst', GLASS.x, GLASS.y - 112, { fps: 14 })
+    this.fx.show('flick', GLASS.x, GLASS.y - 112, { fps: 13 })
     this.input.once('pointerup', () => {
       this.opened = true
       // Android's browser bars take a fifth of the height, so the first tap hides them.

@@ -1,12 +1,11 @@
 import { play } from '../audio/audio'
-import { chapterFor } from '../content/chapters'
-import { street } from '../game/assets'
 import { session, SLOTS } from '../game/session'
 import { exportShop, pickFile, readShop } from '../platform/backup'
 import { storageStatus } from '../platform/storage'
+import { tint } from '../render/palette'
 import { Button } from '../ui/button'
-import { heading, label, pesos } from '../ui/kit'
-import { panel, paperTexture } from '../ui/skin'
+import { label, pesos } from '../ui/kit'
+import { leaseTexture, panel } from '../ui/skin'
 import { StageScene } from './stage'
 
 /** Three shops, each with its own save, and a way to keep a copy somewhere else. */
@@ -18,35 +17,43 @@ export class Shops extends StageScene {
   create({ message = '' }: { message?: string }) {
     this.fresh()
     const { view } = this
-    this.add.image(0, 0, street()).setOrigin(0)
-    heading(this, view.cx, view.top + 34, 'Your shops', 'teal')
-    for (let i = 0; i < SLOTS; i++) this.card(i, view.cx - 282 + i * 191, view.top + 66)
-    this.add.image(view.cx, view.top + 274, paperTexture(this, 500, 28)).setOrigin(0.5, 0)
-    label(this, view.cx, view.top + 284, message || (storageStatus.working ? 'A backup is a small file. Keep one if the shop matters to you.' : 'This browser is not letting the game save. Try leaving private mode.'), { align: 0.5, width: 480 })
+    this.add.image(0, 0, 'front-night').setOrigin(0)
+    // The rest of the street goes to sleep, so the three fronts stand out.
+    this.add.rectangle(view.left, view.top, view.width, view.height, tint('ink', 0), 0.5).setOrigin(0)
+    label(this, view.cx, view.top + 14, 'Your shops', { font: 'huge', align: 0.5, ramp: 'wall', step: 5 })
+    const top = view.top + 44 + Math.max(0, Math.round((view.height - 360) / 3))
+    for (let i = 0; i < SLOTS; i++) this.front(i, view.cx - 288 + i * 194, top)
+    label(this, view.cx, top + (view.height > 380 ? 300 : 290), message || (storageStatus.working ? 'A backup is a small file. Keep one if the shop matters to you.' : 'This browser is not letting the game save. Try leaving private mode.'), { align: 0.5, width: 540, ramp: 'wall', step: 5 })
     new Button(this, view.left + 12, view.top + 10, 'Back', { font: 'small', ramp: 'wall', onTap: () => this.goTo('Title') })
   }
 
-  private card(index: number, x: number, y: number) {
+  /** One of the three places in the street: lit when it is yours, dark and to let when it is not. */
+  private front(index: number, x: number, y: number) {
     const slot = session.slots[index]
-    this.add.image(x, y, paperTexture(this, 182, 200)).setOrigin(0)
-    const restore = () => void this.restore(index)
+    const colour = ['mango', 'teal', 'pink'][index]!
+    this.add.image(x, y, 'title', `shop-${slot ? 'open' : 'lease'}-${colour}`).setOrigin(0)
+    const cx = x + 94
+    const under = y + 208
     if (!slot) {
-      label(this, x + 91, y + 48, 'For lease', { font: 'big', align: 0.5, ramp: 'stone', step: 1 })
-      new Button(this, x + 21, y + 92, 'Open a shop', { width: 140, height: 32, onTap: () => this.goTo('Names', { slot: index }) })
-      new Button(this, x + 21, y + 134, 'Use a backup', { width: 140, font: 'small', ramp: 'wall', onTap: restore })
+      label(this, cx, y + 30, 'For lease', { font: 'big', align: 0.5, ramp: 'stone', step: 1 })
+      this.add.image(x + 65, y + 122, leaseTexture(this)).setOrigin(0.5)
+      new Button(this, x + 12, under, 'Open a shop', { width: 164, height: 34, onTap: () => this.goTo('Names', { slot: index }) })
+      new Button(this, x + 12, under + 40, 'Use a backup', { width: 164, height: 28, font: 'small', ramp: 'wall', onTap: () => void this.restore(index) })
       return
     }
     const { save } = slot
-    label(this, x + 91, y + 12, save.shop, { font: 'big', align: 0.5, ramp: 'red', step: 1, width: 164 })
-    label(this, x + 91, y + 36, `Run by ${save.name}`, { align: 0.5 })
-    label(this, x + 91, y + 52, `Day ${save.day}, ${chapterFor(save.day).title}`, { align: 0.5, ramp: 'teal', step: 1 })
-    label(this, x + 91, y + 68, `${pesos(save.money)}   ${save.recipes.length} recipe${save.recipes.length === 1 ? '' : 's'}`, { align: 0.5 })
-    new Button(this, x + 21, y + 88, 'Play', { width: 140, height: 32, onTap: () => {
+    // A long name is set in smaller letters, so that it stays on its board.
+    const long = save.shop.length > 13
+    label(this, cx, y + (long ? 33 : 30), save.shop, { font: long ? 'small' : 'big', align: 0.5, ramp: 'red', step: 1 })
+    // Tapping the shop itself opens it too.
+    const enter = () => {
       session.slot = index
       this.goTo(slot.today?.day === save.day ? 'Shop' : 'Morning')
-    } })
-    new Button(this, x + 21, y + 126, 'Save a backup', { width: 140, font: 'small', ramp: 'wall', onTap: () => void exportShop(slot) })
-    new Button(this, x + 21, y + 160, 'Close for good', { width: 140, font: 'small', ramp: 'wall', onTap: () => this.confirm(index, `Close ${save.shop} and delete its save? This cannot be undone.`, async () => {
+    }
+    this.add.zone(x + 6, y + 50, 176, 150).setOrigin(0).setInteractive().on('pointerup', enter)
+    new Button(this, x + 12, under, `Day ${save.day}`, { width: 164, height: 44, note: `${save.name}, ${pesos(save.money)}`, onTap: enter })
+    new Button(this, x + 12, under + 49, 'Back up', { width: 80, height: 28, font: 'small', ramp: 'wall', onTap: () => void exportShop(slot) })
+    new Button(this, x + 96, under + 49, 'Close', { width: 80, height: 28, font: 'small', ramp: 'wall', onTap: () => this.confirm(index, `Close ${save.shop} and delete its save? This cannot be undone.`, async () => {
       await session.remove(index)
       this.scene.restart({ message: 'The shop is closed and its save is gone.' })
     }) })

@@ -29,7 +29,7 @@ test('a new owner is welcomed once, opens a shop and serves someone, and the sho
   await openGame(page)
   await scene(page, 'title')
   // The menu says which day the last shop is on.
-  await press(page, 'Day 1')
+  await press(page, 'Continue')
   await scene(page, 'shop')
   await expect.poll(() => served(page)).toBe(1)
   expect(errors).toEqual([])

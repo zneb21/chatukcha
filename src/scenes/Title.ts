@@ -67,7 +67,7 @@ export class Title extends StageScene {
   }
 
   /**
-   * Under the logo, a lit board on two chains: the shop as you left it, and below it the smaller choices.
+   * A lit board on two chains under the logo: the shop as you left it, and below it the smaller choices.
    * It hangs close to the viewer and touches nothing in the street, so the tuk-tuk can pass behind it.
    */
   private menu(logo: Phaser.GameObjects.Image) {
@@ -79,7 +79,13 @@ export class Title extends StageScene {
     const height = slot ? 162 : 128
     const [x, y] = [LEFT + 11, Math.min(view.top + 130, 418 - height)]
     lightbox(this, x, y, width, height)
-    for (const at of [x + 8, x + width - 14]) this.children.moveBelow(this.add.image(at, view.top, chainTexture(this, y - view.top)).setOrigin(0), logo)
+    // The chains start behind the letters and come down together with them.
+    const from = view.top + 66
+    for (const at of [x + 8, x + width - 14]) {
+      const chain = this.add.image(at, from, chainTexture(this, y - from)).setOrigin(0)
+      this.children.moveBelow(chain, logo)
+      if (!settings.calm) this.tweens.add({ targets: chain, y: { from: from - 122, to: from }, duration: 620, ease: 'Bounce.out', delay: 250 })
+    }
     const wide = width - 24
     const stars = slot ? starsOf(slot.save) : 0
     // The last drink you learned stands on the board like the special of the day, taller than its frame. Tap it and it swirls.

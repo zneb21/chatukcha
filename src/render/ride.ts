@@ -41,6 +41,12 @@ export class Ride extends Phaser.GameObjects.Container {
     this.car.setFrame(`tuktuk-${Math.floor(this.rolled / 7) % 2}`).setY(moving ? -(Math.floor(this.rolled / 16) % 2) : -(Math.floor(clock * 5) % 2))
   }
 
+  /** Standing at the door, the driver says hello now and then. */
+  wait(clock: number) {
+    this.to(STOP, clock)
+    if (clock % 6 < 2.6) this.car.setFrame(`hello-${Math.floor(clock * 4) % 2}`)
+  }
+
   /** From the left edge to its stop. `t` runs from 0 to 1. */
   arrive(t: number, clock: number) {
     const from = this.stage.view.left - WIDTH - 20
@@ -52,7 +58,7 @@ export class Ride extends Phaser.GameObjects.Container {
     const t = clock % 17
     const out = this.stage.view.right + 90
     if (t < 3.2) this.arrive(t / 3.2, clock)
-    else if (t < 11) this.to(STOP, clock)
+    else if (t < 11) this.wait(clock)
     else if (t < 14) this.to(STOP + (out - STOP) * ((t - 11) / 3) ** 2, clock)
     else this.to(this.stage.view.left - WIDTH - 20, clock)
   }

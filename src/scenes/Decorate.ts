@@ -6,7 +6,7 @@ import { session, settings } from '../game/session'
 import { Fx } from '../render/fx'
 import { Room } from '../render/room'
 import { Button } from '../ui/button'
-import { eveningBar, label, pesos, purse } from '../ui/kit'
+import { Chip, eveningBar, label, pesos, purse } from '../ui/kit'
 import { panel, pinTexture } from '../ui/skin'
 import { StageScene } from './stage'
 
@@ -28,7 +28,7 @@ export class Decorate extends StageScene {
   private fx!: Fx
   private panel!: Phaser.GameObjects.Container
   private markers!: Phaser.GameObjects.Container
-  private purse!: Phaser.GameObjects.BitmapText
+  private purse!: Chip
   private slot = 'stools'
   /** How far the room has slid up. */
   private lift = 0
@@ -65,7 +65,7 @@ export class Decorate extends StageScene {
 
   private draw(trying?: Decor) {
     const { save } = session
-    this.purse.setText(pesos(save.money)).setX(627 - this.purse.width)
+    this.purse.setText(pesos(save.money))
     this.markers.removeAll(true)
     for (const [slot, [x, y]] of Object.entries(SPOTS)) {
       const day = Math.min(...DECOR.filter((d) => d.slot === slot).map((d) => d.day))

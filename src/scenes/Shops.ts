@@ -40,7 +40,7 @@ export class Shops extends StageScene {
     label(this, x + 91, y + 12, save.shop, { font: 'big', align: 0.5, ramp: 'red', step: 1, width: 164 })
     label(this, x + 91, y + 36, `Run by ${save.name}`, { align: 0.5 })
     label(this, x + 91, y + 52, `Day ${save.day}, ${chapterFor(save.day).title}`, { align: 0.5, ramp: 'teal', step: 1 })
-    label(this, x + 91, y + 68, `${pesos(save.money)}   ${save.recipes.length} recipes`, { align: 0.5 })
+    label(this, x + 91, y + 68, `${pesos(save.money)}   ${save.recipes.length} recipe${save.recipes.length === 1 ? '' : 's'}`, { align: 0.5 })
     new Button(this, x + 21, y + 88, 'Play', { width: 140, height: 32, onTap: () => {
       session.slot = index
       this.goTo(slot.today?.day === save.day ? 'Shop' : 'Morning')

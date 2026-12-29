@@ -1,7 +1,7 @@
 import Phaser from 'phaser'
-import { startAudio } from './audio/audio'
+import { nowPlaying, startAudio } from './audio/audio'
 import { onUpdate, startPwa } from './platform/pwa'
-import { followWindow, measure, zoomFor } from './render/screen'
+import { followWindow, measure, spareBattery, zoomFor } from './render/screen'
 import { Credits } from './scenes/Credits'
 import { session } from './game/session'
 import { Curtain } from './scenes/Curtain'
@@ -25,7 +25,7 @@ const view = measure()
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
-  backgroundColor: '#2e1f2f',
+  backgroundColor: '#28404e',
   pixelArt: true,
   roundPixels: true,
   scale: { mode: Phaser.Scale.NONE, width: view.width, height: view.height, zoom: zoomFor(view) },
@@ -35,10 +35,11 @@ const game = new Phaser.Game({
   scene: [Splash, Welcome, Title, Names, Shops, Morning, Shop, Recap, Supplier, Decorate, Signature, Ending, Credits, Pause, Settings, Book, News, Curtain],
 })
 startAudio(game)
+spareBattery(game)
 onUpdate(() => game.scene.run('News'))
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) void session.keepNow()
 })
 followWindow(game)
 // Automatic play-tests ask for this. It changes nothing in the game.
-if (new URLSearchParams(location.search).has('test')) Object.assign(window, { game, session })
+if (new URLSearchParams(location.search).has('test')) Object.assign(window, { game, session, nowPlaying })

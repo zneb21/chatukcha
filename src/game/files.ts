@@ -10,3 +10,5 @@ export function file(name: string) {
   if (!url) throw new Error(`There is no file called ${name}`)
   return url
 }
+
+export const hasFile = (name: string) => `../assets/${name}` in found

@@ -71,6 +71,42 @@ test.describe('on a first visit', () => {
 })
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- the game is only reachable through the window here */
+/** The tune, and whether the sound's clock is really moving. */
+const heard = (page: Page) =>
+  page.evaluate(async () => {
+    const { nowPlaying } = window as any
+    const before = nowPlaying()
+    await new Promise((done) => setTimeout(done, 400))
+    const after = nowPlaying()
+    return after.state === 'running' && after.clock > before.clock && after.key
+  })
+
+test('the music comes back after an interruption, even when the tablet lost its sound for good', async ({ page }) => {
+  test.skip(process.env.ENGINE === 'webkit', 'the WebKit that Playwright installs on Windows has no Web Audio')
+  await openGame(page)
+  await scene(page, 'welcome')
+  const { width, height } = page.viewportSize()!
+  const touch = () => page.mouse.click(width - 4, height / 2)
+  await touch()
+  await expect.poll(() => heard(page), { timeout: 15 * seconds }).toBe('music-title')
+
+  await page.evaluate(() => (window as any).game.sound.context.suspend())
+  await touch()
+  await expect.poll(() => heard(page)).toBe('music-title')
+
+  // After a call some tablets refuse to wake the old sound, whatever you do.
+  await page.evaluate(async () => {
+    const { context } = (window as any).game.sound
+    context.resume = () => Promise.reject(new Error('interrupted'))
+    await context.suspend()
+  })
+  expect(await heard(page)).toBe(false)
+  await touch()
+  await page.waitForTimeout(1.8 * seconds)
+  await touch()
+  await expect.poll(() => heard(page)).toBe('music-title')
+})
+
 for (const [drink, carton] of [['ruby', 'lemonade in the cup'], ['nom-yen', 'milk in the jug']] as const)
   test(`a drink with ${carton} can be poured and served`, async ({ page }) => {
     test.setTimeout(240 * seconds)

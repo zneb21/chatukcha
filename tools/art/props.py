@@ -1,4 +1,4 @@
-"""Interface icons, the patience sun and the guiding hand. Everything that stands on the bench is modelled in tools/art3d/tools.py."""
+"""Small marks, the patience sun and the guiding hand. Everything that stands on the bench is modelled in tools/art3d/tools.py."""
 import math
 
 import numpy as np
@@ -21,33 +21,20 @@ def hand(c, press):
             c.fill(c.stroke([(14 + math.cos(a) * 5, 4 + math.sin(a) * 2), (14 + math.cos(a) * 9, 4 + math.sin(a) * 4)], 1), "mango", 3)
 
 
-ICONS = {
-    "coin": ["..#####..", ".#ooooo#.", "#oo###oo#", "#o#####o#", "#oo#o#oo#", "#oo###oo#", "#oo#oooo#", ".#ooooo#.", "..#####.."],
-    "book": ["###...###", "#oo#.#oo#", "#ooo#ooo#", "#o#o#o#o#", "#ooo#ooo#", "#o#o#o#o#", "#ooo#ooo#", ".###.###."],
-    "gear": ["...###...", ".#.#o#.#.", "#o#ooo#o#", ".#oo#oo#.", "#oo#.#oo#", ".#oo#oo#.", "#o#ooo#o#", ".#.#o#.#.", "...###..."],
-    "pause": ["###.###", "#o#.#o#", "#o#.#o#", "#o#.#o#", "#o#.#o#", "#o#.#o#", "###.###"],
-    "undo": ["...#.....", "..##.....", ".#o#####.", "#oooooo#.", ".#o####o#", "..##..#o#", "...#..#o#", "...####o#", "...#ooo#.", "...####.."],
-    "lock": ["..####..", ".#oooo#.", ".#o##o#.", ".#o##o#.", "########", "#oooooo#", "#oo##oo#", "#oo##oo#", "#oooooo#", "########"],
+# Two small marks that stand in running text. The larger pictures are modelled in tools/art3d/pictures.py.
+MARKS = {
     "check": ["........##", ".......#o#", "......#o#.", "##...#o#..", "#o#.#o#...", ".#o#o#....", "..#o#.....", "...#......"],
-    "heart": [".##...##.", "#oo#.#oo#", "#ooo#ooo#", "#ooooooo#", ".#ooooo#.", "..#ooo#..", "...#o#...", "....#...."],
     "next": ["##...", "#o#..", "#oo#.", "#ooo#", "#oo#.", "#o#..", "##..."],
-    "sound": ["...##..#.", "..#o#...#", "###o#.#.#", "#ooo#.#.#", "#ooo#.#.#", "###o#.#.#", "..#o#...#", "...##..#."],
-    "people": ["..##...##..", ".#oo#.#oo#.", ".#oo#.#oo#.", "..##...##..", ".#oo#.#oo#.", "#oooo#oooo#", "#oooo#oooo#", "###########"],
-    "about": ["..#####..", ".#ooooo#.", "#ooo#ooo#", "#ooooooo#", "#oo##ooo#", "#ooo#ooo#", "#ooo#ooo#", ".#o###o#.", "..#####.."],
-    "full": ["####.####", "#oo#.#oo#", "#o##.##o#", "###...###", ".........", "###...###", "#o##.##o#", "#oo#.#oo#", "####.####"],
-    "shop": [".#########.", "#o#o#o#o#o#", "#o#o#o#o#o#", ".#.#.#.#.#.", ".#oooooooo#", ".#o###oooo#", ".#o#o#o##o#", ".#o#o#o##o#", ".##########"],
 }
 
 
-def icon(c, name):
-    rows = ICONS[name]
-    ramp, step = {"coin": ("mango", 3), "heart": ("red", 2), "check": ("moss", 3)}.get(name, ("wall", 5))
-    for j, row in enumerate(rows):
+def mark(c, name):
+    for j, row in enumerate(MARKS[name]):
         for i, ch in enumerate(row):
             if ch == "#":
-                c.fill(c.rect(i, j, i, j), "ink", 1)
+                c.fill(c.rect(i, j, i, j), "moss" if name == "check" else "ink", 0 if name == "check" else 1)
             elif ch == "o":
-                c.fill(c.rect(i, j, i, j), ramp, step - (1 if j > len(rows) * 0.6 else 0))
+                c.fill(c.rect(i, j, i, j), "moss" if name == "check" else "mango", 3)
 
 
 def sun(c, k):
@@ -94,10 +81,10 @@ def props():
         c = Canvas(36, 46)
         hand(c, p)
         out[f"hand-{p}"] = c
-    for k in ICONS:
+    for k in MARKS:
         c = Canvas(12, 11)
-        icon(c, k)
-        out[f"icon-{k}"] = c
+        mark(c, k)
+        out[f"mark-{k}"] = c
     for k in range(9):
         out[f"sun-{k}"] = outlined(lambda c, k=k: sun(c, k), 29, 29)
     return out

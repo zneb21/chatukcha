@@ -6,6 +6,9 @@ import { buttonTexture, type ButtonState } from './skin'
 /** Smallest comfortable touch target, about 9 mm on both tablets. */
 export const TOUCH = 24
 
+/** Every picture on a button stands in a square of this size. */
+const ICON = 22
+
 const CAPITALS = { small: [0, 9], big: [2, 11], huge: [2, 15] } as const
 
 interface Options {
@@ -41,7 +44,7 @@ export class Button extends Phaser.GameObjects.Container {
     this.ramp = options.ramp ?? 'mango'
     const font = options.font ?? 'big'
     this.label = scene.add.bitmapText(0, 0, font, text).setTint(tint('ink', 1))
-    const iconWidth = options.icon ? 12 : 0
+    const iconWidth = options.icon ? ICON + (text ? 4 : 0) : 0
     const width = options.width ?? Math.max(TOUCH, Math.ceil(this.label.width) + (text ? 20 : 12) + iconWidth)
     const height = Math.max(TOUCH, options.height ?? 26)
     this.setSize(width, height)
@@ -103,10 +106,10 @@ export class Button extends Phaser.GameObjects.Container {
     const [above, high] = CAPITALS[this.options.font ?? 'big']
     const sink = state === 'down' ? 3 : 0
     const gap = this.icon && this.label.text ? 4 : 0
-    const wide = this.label.width + (this.icon ? 10 + gap : 0)
+    const wide = this.label.width + (this.icon ? ICON + gap : 0)
     const x = Math.round((this.width - wide) / 2)
-    this.icon?.setPosition(x + 5, Math.round(this.height / 2) - 2 + sink).setAlpha(state === 'off' ? 0.5 : 1)
-    this.label.setPosition(x + (this.icon ? 10 + gap : 0), Math.round((this.height - 4 - high - (this.note ? 15 : 0)) / 2) - above + 1 + sink)
+    this.icon?.setPosition(x + ICON / 2, Math.round(this.height / 2) - 2 + sink).setAlpha(state === 'off' ? 0.5 : 1)
+    this.label.setPosition(x + (this.icon ? ICON + gap : 0), Math.round((this.height - 4 - high - (this.note ? 15 : 0)) / 2) - above + 1 + sink)
     this.note?.setPosition(Math.round((this.width - this.note.width) / 2), this.height - 21 + sink)
     const pale = state !== 'off' && ['teal', 'moss', 'berry', 'red', 'cocoa', 'blue', 'ube'].includes(this.ramp)
     this.label.setTint(pale ? tint('wall', 5) : state === 'off' ? tint('wall', 0) : tint('ink', 1))

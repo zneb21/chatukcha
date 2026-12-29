@@ -18,8 +18,8 @@ export default defineConfig(({ mode }) => ({
         display: 'standalone',
         display_override: ['fullscreen', 'standalone'],
         orientation: 'landscape',
-        background_color: '#2e1f2f',
-        theme_color: '#2e1f2f',
+        background_color: '#28404e',
+        theme_color: '#28404e',
         categories: ['games'],
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },

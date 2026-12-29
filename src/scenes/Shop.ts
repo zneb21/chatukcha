@@ -23,7 +23,8 @@ import { stockFor, type Gesture, type Kitchen, type Station } from '../stations/
 import { MixStation } from '../stations/mix'
 import { Button } from '../ui/button'
 import { GAME_LESSONS, Guide, LESSONS, MOVE_ON } from '../ui/guide'
-import { buttonTexture, nicheTexture, paperTexture } from '../ui/skin'
+import { Chip } from '../ui/kit'
+import { nicheTexture } from '../ui/skin'
 import { Slip } from '../ui/slip'
 import { Speech } from '../ui/speech'
 import { ART_HEIGHT, ART_WIDTH, StageScene } from './stage'
@@ -53,7 +54,7 @@ export class Shop extends StageScene {
   private undoButton!: Button
   private portrait!: Phaser.GameObjects.Container
   private sun!: Phaser.GameObjects.Image
-  private money!: Phaser.GameObjects.BitmapText
+  private money!: Chip
   private shownMoney = 0
   private making = false
   private patience = 1
@@ -129,7 +130,7 @@ export class Shop extends StageScene {
     this.slip.setY(this.view.top + 10)
     this.portrait.setY(this.view.top + 10)
     this.hudTop.setPosition(this.view.left, this.view.top)
-    this.pauseButton.setX(this.view.width - 36)
+    this.pauseButton.setX(this.view.width - 42)
     this.guide.moveNote(this.view.top + 8)
   }
 
@@ -166,18 +167,13 @@ export class Shop extends StageScene {
   private buildHud() {
     const { save } = session
     const { view } = this
-    // Day and money hang from the top edge like a small enamel sign.
     this.hudTop = this.add.container(view.left, view.top)
-    const day = this.add.bitmapText(22, 18, 'small', `Day ${save.day}`).setTint(tint('ink', 1))
-    const wide = Math.ceil(day.width) + 20
-    const plate = this.add.image(12, 10, buttonTexture(this, wide, 26, 'mango', 'idle')).setOrigin(0)
-    const till = this.add.image(wide + 17, 10, paperTexture(this, 88, 26)).setOrigin(0)
-    const coin = this.add.image(wide + 31, 22, 'props', 'icon-coin')
+    const day = new Chip(this, 12, 10, 'icon-day', `Day ${save.day}`)
     this.shownMoney = save.money
-    this.money = this.add.bitmapText(wide + 95, 18, 'small', '').setOrigin(1, 0).setTint(tint('ink', 1))
+    this.money = new Chip(this, day.wide + 20, 10, 'icon-coin', '', 104)
     this.showMoney()
-    this.pauseButton = new Button(this, view.width - 36, 10, '', { icon: 'icon-pause', width: 26, onTap: () => this.pause() })
-    this.hudTop.add([plate, till, coin, day, this.money, this.pauseButton])
+    this.pauseButton = new Button(this, view.width - 42, 10, '', { icon: 'icon-pause', width: 30, height: 30, onTap: () => this.pause() })
+    this.hudTop.add([day, this.money, this.pauseButton])
 
     this.bar = this.add.container(0, 0)
     this.slip = new Slip(this, 72, view.top + 10, this.bench, () => this.openBook())
@@ -186,15 +182,15 @@ export class Shop extends StageScene {
     const left = settings.leftHanded
     ORDER.forEach((name, i) => {
       const text = { brew: 'Brew', mix: 'Mix', build: 'Build' }[name]
-      const button = new Button(this, (left ? 322 : 72) + i * 104, 414, text, { width: 100, height: 30, ramp: 'wall', onTap: () => this.go(name) })
+      const button = new Button(this, (left ? 322 : 72) + i * 104, 414, text, { width: 100, height: 30, ramp: 'wall', icon: `icon-${name}`, onTap: () => this.go(name) })
       this.tabs.set(name, button)
       this.bar.add(button)
     })
     const tools = left ? 72 : 396
     this.bar.add(new Button(this, tools, 414, 'Recipes', { width: 100, height: 30, ramp: 'teal', icon: 'icon-book', onTap: () => this.openBook() }))
-    this.undoButton = new Button(this, tools + 106, 414, 'Undo', { width: 76, height: 30, ramp: 'wall', icon: 'icon-undo', onTap: () => this.undo() })
+    this.undoButton = new Button(this, tools + 104, 414, 'Undo', { width: 80, height: 30, ramp: 'wall', icon: 'icon-undo', onTap: () => this.undo() })
     this.bar.add(this.undoButton)
-    const bin = new Button(this, tools + 188, 414, 'Bin', { width: 56, height: 30, ramp: 'wall', onTap: () => this.throwAway() })
+    const bin = new Button(this, tools + 188, 414, 'Bin', { width: 60, height: 30, ramp: 'wall', icon: 'icon-trash', onTap: () => this.throwAway() })
     this.bar.add(bin)
   }
 

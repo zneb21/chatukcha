@@ -168,12 +168,13 @@ export class BrewStation extends Phaser.GameObjects.Container implements Station
 
   private lift() {
     const { bench, fx, scene } = this.kitchen
-    const tea = bench.brew.tea
+    const { tea, time } = bench.brew
     const quality = bench.lift()
     if (quality === null || !tea) return
     this.bubbling?.stop()
     this.bubbling = null
     this.busy = true
+    this.label.setText(quality > 0.93 ? 'Just right' : (time ?? 0) < IDEAL_STEEP ? 'A little early' : 'A little strong')
     play('lift')
     const x = RING.x + this.offset()
     scene.tweens.add({ targets: this.filter, y: RING.y - 46, duration: 170, ease: 'Back.out', yoyo: true, hold: 260 })
@@ -221,6 +222,7 @@ export class BrewStation extends Phaser.GameObjects.Container implements Station
     }
     if (brew.time !== null && !this.busy) {
       bench.steep(seconds)
+      if (brew.time > IDEAL_STEEP + gear.steepPerfect) this.label.setText('Quick, it is getting strong')
       this.gauge.show(brew.time, this.clock)
       if (!this.rang && brew.time >= IDEAL_STEEP - gear.steepPerfect) {
         this.rang = true

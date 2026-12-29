@@ -4,6 +4,6 @@ const config: CapacitorConfig = {
   appId: 'io.github.zneb21.chatukcha',
   appName: 'Cha Tuk Chak',
   webDir: 'dist-android',
-  backgroundColor: '#2e1f2f',
+  backgroundColor: '#28404e',
 }
 export default config

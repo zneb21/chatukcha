@@ -51,6 +51,7 @@ def ribbon(mat, pts, low, high, bias=0.0, smooth=True):
 
 def behind():
     """Sky, the room behind the glass, and nothing that casts a shadow outside."""
+    from room import shell
     from kit import ball, box, bush, cyl, disc, lathe, mesh, quad, tube
     from room import plate, round_rect
     from things import cup
@@ -81,8 +82,10 @@ def behind():
     for i, tea in enumerate(("tea", "green", "pink")):
         cup(200 + i * 18, back - 30, 49, tea)
     x, y = 262, FACE + 16
-    lathe("stoolgreen", x, y, PAVE, [(11, 0), (11, 1.2), (2, 4), (1.7, 40)])
-    lathe("stoolgreen", x, y, 42, [(6, 0), (13, 2), (14, 6)])
+    # The same stool as inside.
+    lathe("stoolgreen", x, y, PAVE, [(13, 0), (13, 1.2), (5, 3), (2, 5), (1.7, 5), (1.7, 44)])
+    lathe("stoolgreen", x, y, 48, [(6, 0), (13, 2), (15, 5), (14.4, 7)])
+    shell("stoolgreen", x, y, 51, 14, 21, 48, 170)
     # A round bench with a tree, by the rounded corner.
     lathe("leather", 4, FACE + 46, PAVE, [(40, 0), (42, 4), (42, 20), (39, 24), (24, 24)], squash=0.62)
     lathe("leather", 4, FACE + 54, PAVE + 20, [(27, 0), (28, 18), (24, 21), (20, 18)], squash=0.62)
@@ -311,15 +314,14 @@ def tuktuk(turn):
     for a, b, m in ((29, 32.6, "cream"), (25, 28, "orange")):
         hull(m, [(-53.6, a), (1.6, a), (1.6, b), (-53.8, b)], -wide - 0.6, -wide + 0.4)
     hull("orange", [(33, 26.6), (54.6, 25.4), (54.6, 28.4), (34, 30)], -wide - 0.6, -wide + 0.4)
-    # Seats: a padded red one for guests, a small one for the driver.
-    hull("red", [(-44, 38), (-12, 38), (-10, 45), (-36, 47), (-40, 64), (-46, 64), (-48, 46)], -wide + 4, wide - 4)
+    # The driver's seat.
     hull("red", [(1, 17), (15, 17), (16, 36), (6, 37), (4, 58), (0, 58)], -10, 10, -0.3)
-    for x, lean in ((-50, 0), (-6, 0), (34, -8)):
+    for x, lean in ((-5, 0), (34, -8)):
         for y in (-wide + 2, wide - 2):
             tube("tealdeep", [(x, y, 36), (x + lean, y, 106)], 1.5)
     mesh([(38, -wide + 4, 40), (38, wide - 4, 40), (26, wide - 4, 101), (26, -wide + 4, 101)], [(0, 1, 2, 3)], "glass", False)
     # The roof, in stripes, with a fringe.
-    r0, r1, n = -56, 36, 8
+    r0, r1, n = -12, 36, 4
     for i in range(n):
         x0, x1 = r0 + (r1 - r0) * i / n, r0 + (r1 - r0) * (i + 1) / n
         arch = [(wide + 4) * (q / 5 - 1) for q in range(11)]
@@ -337,9 +339,68 @@ def tuktuk(turn):
     tube("black", [(33, 10, 57), (32, 0, 58), (29, -9, 57), (24, -13, 55)], 1.5)
     for x, y in ((-34, -wide - 1), (42, -9), (-34, wide - 5)):
         lathe_wheel(x, y, turn)
-    # Two cups and a plant travel in the back.
-    lathe("tea", -22, -10, 46, [(3.6, 0), (4.6, 10)])
-    lathe("white", -22, -10, 56, [(5.2, 0), (5.2, 2)])
+    cargo()
+
+
+def cargo():
+    """The biggest iced tea in town, tied down in the back."""
+    from kit import ball, box, disc, lathe, tube
+    from room import plate, round_rect
+
+    x, z = -29, 41
+    box("slat", -51, -19, z, 45, 38, 2)
+    for y in (-19.6, 18):
+        for h in (6, 11):
+            box("cream", -52, y, z + h, 46, 1.6, 2.4)
+        for px in (-52, -30, -9):
+            box("cream", px, y, z, 2.6, 1.8, 13)
+    lathe("tea:4.6:", x, 0, z + 2, [(13, 0), (13.8, 1), (18, 36)])
+    lathe("tea:6.6:", x, 0, z + 38, [(18, 0), (18.8, 8)])
+    for a, h, m in ((-2.3, 20, 0), (-1.0, 26, 0.5), (-1.9, 31, 0.3), (-0.75, 14, 0)):
+        k = 13.8 + 4.2 * (h - 1) / 35 - 1.4
+        ball("tea:6.2:", x + k * math.cos(a), k * math.sin(a), z + 2 + h, 3.4, 0.9, bias=m)
+    lathe("white", x, 0, z + 46, [(20.6, 0), (21, 2), (20, 4), (16.4, 6.6), (14.6, 7), (13, 10.4), (8.6, 12), (7.4, 14.6), (2.6, 16.6), (0.3, 16.8)])
+    tube("red", [(x + 5, -3, z + 54), (x + 14, -3, z + 82), (x + 21, -3, z + 84)], 2.2)
+    # A paper sleeve with a smiling sun.
+    y = -16.4
+    disc("cream", x, y - 1, z + 20, 9.4, 1.6)
+    disc("mango", x, y - 2, z + 20, 7.4, 1)
+    for q in (-1, 1):
+        plate("black", round_rect(x + q * 2.8 - 0.8, z + 20.4, x + q * 2.8 + 0.8, z + 23.4, 0.5, 2), y - 3, 0.6)
+    tube("black", [(x - 2.6, y - 2.8, z + 17.6), (x, y - 2.8, z + 16), (x + 2.6, y - 2.8, z + 17.6)], 0.7)
+
+
+# Who drives it: a cap, a clean shirt and long trousers.
+RIDER = dict(name="rider", skin=3, build="regular", style="short", hair=("ink", 1), hat=("trucker", "mango", 3), top=("polo", "wall", 5), trim=("teal", 2), legs=("navy", 2), blush=True)
+SEAT = (8, 0, 38)
+
+
+def rider(wave):
+    """The driver, modelled into the cab, with both hands on the bar or one of them up to say hello."""
+    import random
+
+    import bpy
+    import folk
+    import pose
+    from mathutils import Matrix
+
+    lean, turned, tipped = pose.seat("r")
+    before = folk.objects()
+    folk.head(RIDER, random.Random("rider"))
+    folk.shift(folk.objects() - before, tipped)
+    done = folk.objects()
+    folk.body(RIDER)
+    folk.prints(RIDER)
+    folk.shift(folk.objects() - done, lean)
+    folk.legs(RIDER)
+    # The hand goes up in front of the cup, clear of the cap.
+    hello = ((-70, -10, 62), (-74 - wave * 7, -16, 112 - wave * 2), ((-0.12, -0.15, 1), (1, 0, 0.1), 0.34))
+    folk.arm(RIDER, -1, lean, *(hello if wave else ((-50, -34, 34), (-20, -84, 50))))
+    folk.arm(RIDER, 1, lean, (47, -34, 32), (22, -66, 44))
+    folk.shift(folk.objects() - done, turned)
+    at = Matrix.Translation([GROW * v for v in SEAT]) @ Matrix.Scale(pose.SEATED, 4)
+    for name in folk.objects() - before:
+        bpy.data.objects[name].data.transform(at)
 
 
 def lathe_wheel(x, y, turn):
@@ -354,7 +415,7 @@ def lathe_wheel(x, y, turn):
 
 
 # Who sits inside: a look, a pose, and where the seat is.
-GUESTS = (("crowd-7", "show-r", -24, FACE + 22, 27), ("crowd-8", "sit-l", 30, FACE + 22, 27), ("crowd-6", "sit-b", 262, FACE + 16, 48))
+GUESTS = (("crowd-7", "show-r", -24, FACE + 22, 27), ("crowd-8", "sit-l", 30, FACE + 22, 27), ("crowd-6", "sit-b", 262, FACE + 16, 55))
 
 
 def picture(folder, night, people):
@@ -381,9 +442,20 @@ def picture(folder, night, people):
 
     time = "evening" if night else "morning"
     swap = {"skyglow": "night", "cloud": "navy:2.6:glow", "cloudlow": "navy:1.8:glow", "homelight": "glowwarm"} if night else {"homelight": "blue", "cloudlow": "blue:6.2:glow"}
-    back = paint(np.load(folder / "front-behind.npz"), time, swap, lamps=LAMPS, post=room)
+    stool = {}
+
+    def inside(q):
+        room(q)
+        stool["mask"] = np.isin(q["who"], np.nonzero(q["names"] == "stoolgreen")[0] + 1)
+
+    back = paint(np.load(folder / "front-behind.npz"), time, swap, lamps=LAMPS, post=inside)
+    # Whoever sits with their back to us has the stool between us and their legs.
+    near = np.array(back)
+    near[~stool["mask"]] = 0
     for look, act, x, y, z in GUESTS:
         back.alpha_composite(people(look, act), (x + 352 - 34, round(448 - y * 0.5 - z * 0.866) - 68))
+
+    back.alpha_composite(Image.fromarray(near))
 
     def road(q):
         # The lamps light the pavement, not the road.
@@ -424,27 +496,15 @@ def letters(im, night):
     im.paste(Image.fromarray(px))
 
 
-def ride(folder, k, driver):
-    """The tuk-tuk with its driver, who sits behind the near side and under the roof."""
+def ride(folder, name):
+    """The tuk-tuk, with a face for its driver."""
+    import figure
     import numpy as np
-    from PIL import Image
-    from pixels import paint
+    import pose
 
-    near = {}
-
-    def split(q):
-        x, y, z = (q["p"][..., i] / GROW for i in range(3))
-        near["mask"] = (q["who"] > 0) & ((y < -13) | (z > 98) | (x > 33))
-
-    whole = paint(np.load(folder / f"tuktuk-{k}.npz"), post=split)
-    front = np.array(whole)
-    front[~near["mask"]] = 0
-    # The seat's middle, on the picture.
-    x, y, z = 9 * GROW, 0, 38 * GROW
-    # He sits in the open, so all of him shows down to his shoes.
-    whole.alpha_composite(driver, (round(x - RIDE[0]) - 34, round(RIDE[1] + RIDE[3] - y * 0.5 - z * 0.866) - 68))
-    whole.alpha_composite(Image.fromarray(front))
-    return whole
+    place = pose.move(*(GROW * v / pose.SEATED for v in SEAT)) @ pose.seat("r")[2]
+    mood = "happy" if name.startswith("hello") else "neutral"
+    return figure.head(np.load(folder / f"{name}.npz"), RIDER, 52 * 0.65, place, pose.SEATED, (mood,))[mood]
 
 
 if __name__ == "__main__":
@@ -463,11 +523,12 @@ if __name__ == "__main__":
         lights()
         branches()
         capture(out / "front", SHEET, sun)
-    for k in (0, 1):
+    for name, k, wave in (("tuktuk-0", 0, 0), ("tuktuk-1", 1, 0), ("hello-0", 0, 1), ("hello-1", 0, 2)):
         reset()
         tuktuk(k * math.pi / 6)
         for ob in bpy.data.objects:
             if ob.type == "MESH":
                 ob.scale = [GROW * v for v in ob.scale]
                 ob.location = [GROW * v for v in ob.location]
-        capture(out / f"tuktuk-{k}", RIDE, sun)
+        rider(wave)
+        capture(out / name, RIDE, sun)

@@ -22,7 +22,7 @@ export class Speech extends Phaser.GameObjects.Container {
     super(stage, x, y)
     const paper = stage.add.image(0, -10, bubbleTexture(stage, WIDTH, HEIGHT, 194)).setOrigin(0)
     this.text = stage.add.bitmapText(14, 14, 'big', '').setTint(tint('ink', 1)).setMaxWidth(WIDTH - 30)
-    this.arrow = stage.add.image(WIDTH - 14, HEIGHT - 13, 'props', 'icon-next').setVisible(false)
+    this.arrow = stage.add.image(WIDTH - 14, HEIGHT - 13, 'props', 'mark-next').setVisible(false)
     this.add([paper, this.text, this.arrow])
     stage.add.existing(this)
     this.setVisible(false)

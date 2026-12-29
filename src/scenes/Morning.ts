@@ -61,10 +61,10 @@ export class Morning extends StageScene {
     const y = top + Math.round((this.view.height - height) / 2) - 14
     card.addAt([panel(this, 0, 0, width, height, 0.5), sign], 0)
     card.add(this.add.rectangle(-width / 2 + 20, height - 58, width - 40, 1, tint('mango', 3)).setOrigin(0))
-    card.add(this.add.image(-width / 2 + 28, height - 48, 'props', 'icon-people'))
-    card.add(label(this, -width / 2 + 39, height - 52, `${customersOn(save.day)} customers`))
+    card.add(this.add.image(-width / 2 + 32, height - 47, 'props', 'icon-people'))
+    card.add(label(this, -width / 2 + 48, height - 52, `${customersOn(save.day)} customers`))
     const money = label(this, width / 2 - 22, height - 52, pesos(save.money), { align: 1 })
-    card.add([money, this.add.image(money.x - 9, height - 48, 'props', 'icon-coin')])
+    card.add([money, this.add.image(money.x - 15, height - 47, 'props', 'icon-coin')])
     const open = new Button(this, -60, height - 18, 'Open shop', { width: 120, height: 34, ramp: 'mango', onTap: () => this.goTo('Shop') })
     card.add(open)
     // The shop may have been left before the evening's shopping.

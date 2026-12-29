@@ -101,12 +101,13 @@ def bench_job(time):
 
 def props_job(_):
     import effects
+    import pictures
     import props
     import toolset
     import tools
 
     images = {k: c.image() for k, c in props.props().items()}
-    images |= toolset.images(RENDERS)
+    images |= toolset.images(RENDERS) | pictures.images(RENDERS)
     (ROOT / "src/render/tools.json").write_text(json.dumps(tools.points(), separators=(",", ":")) + "\n", encoding="utf-8")
     size = pack("props", images)
     return "props, effects", size, pack("effects", {k: c.image() for k, c in effects.effects().items()})
@@ -122,7 +123,7 @@ def front_job(_):
     people = lambda name, act: figure.sitting_images(RENDERS / "folk", looks[name])[act]
     save("front-day", front.picture(RENDERS, False, people))
     save("front-night", front.picture(RENDERS, True, people))
-    return "logo", pack("title", {"logo": logo.logo().image(), **{f"tuktuk-{k}": front.ride(RENDERS, k, figure.driving_image(RENDERS / "folk", looks["dodong"])) for k in (0, 1)}}, 512)
+    return "logo", pack("title", {"logo": logo.logo().image(), **{k: front.ride(RENDERS, k) for k in ("tuktuk-0", "tuktuk-1", "hello-0", "hello-1")}}, 512)
 
 
 def person_job(look, whole):

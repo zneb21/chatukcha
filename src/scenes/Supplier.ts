@@ -1,7 +1,7 @@
 import type Phaser from 'phaser'
 import { play } from '../audio/audio'
 import { drinkById, MENU } from '../content/menu'
-import { upgradeById, UPGRADES, type UpgradeId } from '../content/upgrades'
+import { upgradeById, UPGRADES } from '../content/upgrades'
 import type { Drink } from '../core/drinks'
 import type { Size } from '../core/drinks'
 import { BOARD_SIZE, buyRecipe, buyUpgrade, nextTier, recipePrice, recipesForSale, tier, toggleBoard, type Save } from '../core/progress'
@@ -20,12 +20,6 @@ type Tab = 'recipes' | 'tools' | 'board'
 const PER_PAGE = 6
 const WIDTH = 282
 const HEIGHT = 74
-
-/** Picture for each upgrade, from the workbench props. */
-const PICTURES: Record<UpgradeId, string> = {
-  filter: 'filter-thai', pitchers: 'pitcher', bell: 'sun-0', jars: 'jar-thai', kettle: 'kettle', balance: 'steel', whisk: 'whisk', torch: 'torch', guide: 'tin', ladle: 'scoop-thai', sealer: 'sealer',
-  fan: 'sun-2', music: 'icon-sound', sign: 'icon-heart', helper: 'icon-people',
-}
 
 export function drinkPicture(scene: Phaser.Scene, x: number, y: number, drink: Drink, small = true) {
   const size = Object.keys(drink.prices)[0] as Size
@@ -93,9 +87,12 @@ export class Supplier extends StageScene {
       const price = recipePrice(drink)
       box.add([this.add.image(6, 5, nicheTexture(this, 52, 64)).setOrigin(0), drinkPicture(this, 32, 61, drink)])
       box.add(label(this, 62, 9, drink.name, { width: 208, ramp: 'red', step: 1 }))
-      box.add(label(this, 62, 9 + (drink.name.length > 30 ? 24 : 13), drink.made, { width: 146 }))
+      const made = label(this, 62, 9 + (drink.name.length > 30 ? 24 : 13), drink.made, { width: 146 })
+      box.add(made)
       const sells = Math.min(...Object.values(drink.prices))
-      box.add(label(this, 62, 56, `Sells for ${pesos(sells)}`, { ramp: 'teal', step: 1 }))
+      // A long description takes the room below it, so the price moves above the button.
+      const full = made.y + made.height > 56
+      box.add(label(this, full ? WIDTH - 9 : 62, full ? 26 : 56, `${full ? 'Sells' : 'Sells for'} ${pesos(sells)}`, { ramp: 'teal', step: 1, align: full ? 1 : 0 }))
       box.add(new Button(this, WIDTH - 72, 40, pesos(price), { width: 64, height: 26, font: 'small', sound: null, onTap: () => this.bought(buyRecipe(session.save, drink.id), box) }).setEnabled(save.money >= price))
     })
   }
@@ -117,10 +114,7 @@ export class Supplier extends StageScene {
       const next = nextTier(save, id)
       const have = tier(save, id)
       box.add(this.add.image(6, 5, nicheTexture(this, 62, 64)).setOrigin(0))
-      const picture = this.add.image(37, 36, 'props', PICTURES[id])
-      const { width, height } = picture
-      if (height > 52 || width > 52) picture.setCrop(Math.max(0, (width - 52) / 2), 0, 52, 52).setY(36 + Math.max(0, (height - 52) / 2))
-      box.add(picture)
+      box.add(this.add.image(37, 68, 'props', `thumb-${id}`).setOrigin(0.5, 1))
       box.add(label(this, 72, 9, upgrade.name, { ramp: 'red', step: 1 }))
       const level = this.add.graphics()
       for (let i = 0; i < upgrade.tiers.length; i++) level.fillStyle(i < have ? tint('mango', 1) : tint('wall', 1)).fillRoundedRect(WIDTH - 18 - (upgrade.tiers.length - i) * 10, 9, 8, 8, 2).fillStyle(i < have ? tint('mango', 3) : tint('wall', 3)).fillRect(WIDTH - 17 - (upgrade.tiers.length - i) * 10, 10, 6, 5)

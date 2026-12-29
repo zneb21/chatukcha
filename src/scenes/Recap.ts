@@ -1,7 +1,7 @@
 import { play, playMusic, playNote } from '../audio/audio'
 import { drinkById } from '../content/menu'
-import { LAST_DAY } from '../content/chapters'
 import { CREATION_DAY } from '../core/creation'
+import { goalOf, isRainy, photoDue } from '../core/endless'
 import { noTakings, session } from '../game/session'
 import { Fx } from '../render/fx'
 import { Room } from '../render/room'
@@ -26,7 +26,7 @@ export class Recap extends StageScene {
     const { save } = session
     const day = save.day - 1
     const t = session.current.today?.takings ?? noTakings()
-    this.room = new Room(this, day >= 16 && day <= 23 ? 'rain' : 'evening', save.placed)
+    this.room = new Room(this, isRainy(save, day) ? 'rain' : 'evening', save.placed)
     playMusic('music-title')
     // Petals fall behind the receipt, so the numbers stay readable.
     this.petals = new Fx(this, this.add.container())
@@ -55,7 +55,9 @@ export class Recap extends StageScene {
       return pair
     })
     const best = t.bestDrink ? `Best cup: ${drinkById(t.bestDrink).name}, ${t.bestScore} points` : 'Tomorrow is another pot of tea.'
-    const foot = label(this, 112, 196, best, { align: 0.5, width: 190, ramp: 'berry', step: 1 }).setVisible(false)
+    // The morning turns the week, so on the last evening the numbers still belong to it.
+    const goal = save.week ? goalOf({ ...save, day }) : null
+    const foot = label(this, 112, goal ? 190 : 196, goal ? `${best}\n${goal.text}: ${goal.done} of ${goal.target}` : best, { align: 0.5, width: 190, ramp: 'berry', step: 1 }).setVisible(false)
     roll.add(foot)
     this.fx = new Fx(this, this.add.container())
     const button = new Button(this, this.view.cx - 62, 448 - 46, ...this.next())
@@ -88,7 +90,7 @@ export class Recap extends StageScene {
   private next(): [string, { height: number; width: number; font: 'small'; onTap: () => void }] {
     const { save } = session
     const button = (text: string, key: string, data?: object): [string, { height: number; width: number; font: 'small'; onTap: () => void }] => [text, { height: 32, width: 124, font: 'small', onTap: () => this.goTo(key, data) }]
-    if (save.day > LAST_DAY && !save.lessons.includes('ending')) return button('Step outside', 'Ending')
+    if (photoDue(save)) return button('Step outside', 'Ending')
     if (save.day >= CREATION_DAY && !save.creation) return button('Invent a drink', 'Signature')
     return button('To the supplier', 'Supplier', { tab: 'recipes' })
   }

@@ -112,7 +112,7 @@ export const CAST: readonly Character[] = [
       { day: 9, before: ['The game has a tea shop now. It has no tea yet.', 'I came back to look at some.'], after: ['Noted: it should taste like this. I will find a way.'] },
       { day: 18, drink: 'cha-khiao', before: ['I drew the same cup of tea forty times today.', 'The green one, please. I need another colour.'], after: ['Now I want to draw this one forty times.'] },
       { day: 29, drink: 'oreo-titan', before: ['Deadline tomorrow. Biggest cup you have, please.'], after: ['I fixed the bug! I was missing one comma. And this drink.', 'Take this for the wall. Every good project needs a neon sign.'], gift: 'neon:sunshine' },
-      { day: 40, drink: 'cha-khiao', before: ['I finished the game.', 'It ends here, on this night, with everybody in it.'], after: ['Thanks for playing. I mean, for the tea.'] },
+      { day: 40, drink: 'cha-khiao', before: ['I finished the story.', 'Everybody is in it. The shop just stays open after this.'], after: ['Thanks for playing. I mean, for the tea. See you tomorrow?'] },
     ],
   },
   {

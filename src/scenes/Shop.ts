@@ -5,6 +5,7 @@ import { ADDONS, drinkById } from '../content/menu'
 import { REMARKS } from '../content/remarks'
 import { Bench, nextStep, type Step } from '../core/bench'
 import { characterById, planDay, seated, WALK_IN_CONFUSED, WALK_IN_HAPPY, WALK_IN_HELLO, type Visit } from '../core/day'
+import { isRainy, themeOf } from '../core/endless'
 import type { Bottom, Drink } from '../core/drinks'
 import type { Order } from '../core/orders'
 import { bank, equipment, patienceFor, receiveGift, sell } from '../core/progress'
@@ -90,7 +91,7 @@ export class Shop extends StageScene {
     const stock = stockFor([...new Set([...save.board, ...wishes.map((w) => w.drinkId)])].map(drinkById), [...new Set([...addons, ...wishes.flatMap((w) => (w.addon ? [w.addon] : []))])])
     this.room = new Room(this, this.timeOfDay(), save.placed, save.day, seated(save.day, this.today.visits))
     const chapter = chapterFor(save.day)
-    playMusic(chapter.music)
+    playMusic(themeOf(save)?.music ?? chapter.music)
     heatMusic((save.stats.streak - 1) / 5)
     keepAwake(true)
 
@@ -146,8 +147,7 @@ export class Shop extends StageScene {
   }
 
   private timeOfDay(): Time {
-    const { day } = session.save
-    if (day >= 16 && day <= 23) return 'rain'
+    if (isRainy(session.save)) return 'rain'
     const t = this.today.next / this.today.visits.length
     return t < 0.34 ? 'morning' : t < 0.67 ? 'noon' : 'evening'
   }

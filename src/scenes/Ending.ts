@@ -1,6 +1,7 @@
 import Phaser from 'phaser'
 import { play, playMusic, playNote } from '../audio/audio'
 import { allCharacters } from '../core/day'
+import { photoDue, rankFor, starsOf } from '../core/endless'
 import { session } from '../game/session'
 import { giveFile } from '../platform/files'
 import { Fx } from '../render/fx'
@@ -13,7 +14,7 @@ import { paperTexture } from '../ui/skin'
 import { COUNTER } from './Shop'
 import { StageScene } from './stage'
 
-/** The last night: everyone who has a page in the scrapbook squeezes in for one photograph. */
+/** The last night of the festival, and every fourth week after it: everyone who has a page in the scrapbook squeezes in for one photograph. */
 export class Ending extends StageScene {
   private room!: Room
   private fx!: Fx
@@ -71,24 +72,28 @@ export class Ending extends StageScene {
     this.fx.freeze(120)
     await this.wait(90)
     flash.destroy()
-    this.border()
     this.fx.petals(view, 40)
-    session.save = { ...save, lessons: [...save.lessons, 'ending'] }
+    this.border()
+    const lesson = photoDue(save)
+    if (lesson) session.save = { ...save, lessons: [...save.lessons, lesson] }
     void session.keep()
   }
 
   /** The photograph gets a paper border and the numbers of the first forty days. */
   private border() {
     const { view } = this
-    const { stats, shop, name } = session.save
+    const { save } = session
+    const { stats, shop, name } = save
+    const first = photoDue(save) === 'ending'
+    const stars = starsOf(save)
     const g = this.add.graphics()
     const edge = tint('wall', 5)
     g.fillStyle(edge).fillRect(view.left, view.top, view.width, 10).fillRect(view.left, view.top, 10, view.height).fillRect(view.right - 10, view.top, 10, view.height)
     const y = 448 - 92
     this.add.image(view.left - 4, y, paperTexture(this, view.width + 8, 110)).setOrigin(0)
-    label(this, view.left + 24, y + 12, `${shop}, the last night of the festival`, { font: 'big', ramp: 'red', step: 1 })
+    label(this, view.left + 24, y + 12, first ? `${shop}, the last night of the festival` : `${shop}, ${save.day - 1} days open`, { font: 'big', ramp: 'red', step: 1 })
     label(this, view.left + 24, y + 38, `${stats.served} drinks. ${stats.bright} brightened days. Longest run: ${stats.longest}.`)
-    label(this, view.left + 24, y + 54, `Thank you, ${name}. The kettle is still warm.`, { ramp: 'teal', step: 1 })
+    label(this, view.left + 24, y + 54, first ? `Thank you, ${name}. The story ends here. The shop does not.` : `${stars} ${stars === 1 ? 'star' : 'stars'}. ${rankFor(stars)}.`, { ramp: 'teal', step: 1 })
     const keep = new Button(this, view.right - 176, y + 12, 'Save the photo', { width: 150, height: 30, ramp: 'wall', onTap: () => this.photo([keep, on]) })
     const on = new Button(this, view.right - 176, y + 48, 'Stay open', { width: 150, height: 32, onTap: () => this.goTo('Supplier', { tab: 'recipes' }) })
   }

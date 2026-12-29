@@ -18,4 +18,10 @@ export const CHAPTERS: readonly Chapter[] = [
   { number: 5, title: 'Festival of Lights', from: 33, to: 40, music: 'music-festival', news: ['Lanterns are going up all over the arcade.', 'Every shop brings one drink to the last night. Everyone already knows whose they want.'] },
 ]
 
-export const chapterFor = (day: number): Chapter => CHAPTERS.find((c) => day >= c.from && day <= c.to) ?? { ...CHAPTERS[4]!, title: 'Open Late', music: 'music-groove' }
+/** There is no last day. The story ends with the festival, and the shop goes on. */
+const OPEN_LATE: Chapter = {
+  number: 6, title: 'Open Late', from: LAST_DAY + 1, to: Infinity, music: 'music-groove',
+  news: ['The lanterns are down, and the queue is still here.', 'Stay open as long as you like. Each week brings a theme and a goal, and each goal earns your shop a star.'],
+}
+
+export const chapterFor = (day: number): Chapter => CHAPTERS.find((c) => day >= c.from && day <= c.to) ?? OPEN_LATE

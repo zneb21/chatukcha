@@ -2,13 +2,14 @@ import { DECOR } from '../content/decor'
 import { drinkById } from '../content/menu'
 import { planDay } from './day'
 import { bank, buyDecor, buyRecipe, buyUpgrade, newSave, receiveGift, recipesForSale, sell, upgradesForSale, type Save } from './progress'
+import { turnWeek } from './endless'
 import { Random } from './random'
 import { moodFor, type Verdict } from './scoring'
 
 export const verdict = (score: number): Verdict => ({ score, mood: moodFor(score), flaw: null })
 
-/** Plays all forty days the way a person of a given skill would. */
-export function play(average: number, spread: number) {
+/** Plays the forty days of the story, or as many as asked, the way a person of a given skill would. */
+export function play(average: number, spread: number, days = 40) {
   const random = new Random(average)
   let save: Save = newSave('Test', 'Shop', 'standard')
   let latest = 0
@@ -17,7 +18,15 @@ export function play(average: number, spread: number) {
   /** Money earned on each day, and recipes owned at the end of it. */
   const log: number[] = []
   const recipes: number[] = []
-  while (save.day <= 40) {
+  const themes: string[] = []
+  let missed = 0
+  while (save.day <= days) {
+    const week = turnWeek(save)
+    if (week.begins) {
+      if (save.week && !week.reward) missed++
+      themes.push(week.save.week!.theme!)
+    }
+    save = week.save
     const before = save.money
     for (const { who, beat, orders } of planDay(save)) {
       for (const { wish } of orders) {
@@ -50,5 +59,5 @@ export function play(average: number, spread: number) {
     drySpell = bought ? 0 : drySpell + 1
     longestDry = Math.max(longestDry, drySpell)
   }
-  return { save, log, recipes, latest, longestDry }
+  return { save, log, recipes, latest, longestDry, themes, missed }
 }

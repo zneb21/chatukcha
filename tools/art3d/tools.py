@@ -411,6 +411,33 @@ def bottle(kind):
     tube("black:3.6", [(3, 0, 47), (-5, 0, 47), (-9, -1, 45)], 2)
 
 
+def cloth():
+    """A striped tea towel, folded twice."""
+    from kit import box, mesh
+
+    for i, (w, d) in enumerate(((52, 30), (51, 29), (50, 28))):
+        for k in range(10):
+            box("orange:4.6:" if k % 3 == 1 else "wall:7.4:", -w / 2 + k * w / 10, -d / 2, i * 2.6, w / 10, d, 2.3)
+    # One corner is turned back.
+    mesh([(26, -14, 7.8), (12, -14, 7.8), (26, 2, 7.8), (14, -3, 12)], [(0, 1, 3), (0, 3, 2), (1, 2, 3)], "orange:5.6:")
+
+
+def plant():
+    from kit import bush, lathe
+
+    lathe("orange", 0, 0, 0, [(9, 0), (12.5, 15), (13.6, 15), (13.6, 19), (11.6, 19), (11, 16)])
+    lathe("cocoa:2.6:", 0, 0, 16, [(11.4, 0), (11.4, 0.6)])
+    bush("leaf", 0, 0, 27, 11, 60, length=14, width=8, seed=4)
+
+
+def fruit():
+    from kit import ball, lathe
+
+    lathe("tealdeep", 0, 0, 0, [(9, 0), (10, 2.4), (19, 9), (23, 15), (21.4, 15), (17, 10)])
+    for x, y, z, r, mat in ((-9, 5, 17, 8, "orange:5:"), (8, 6, 17, 8, "orange:5:"), (0, -6, 17, 7.6, "leaf:5.4:"), (0, 3, 25, 8, "orange:5.4:"), (13, -5, 17, 6.4, "leaf:5.4:"), (-13, -4, 17, 6.4, "lemon:6:")):
+        ball(mat, x, y, z, r)
+
+
 def tools():
     """name: (model, canvas width, canvas height, foot from the left, foot from the bottom, tilt)."""
     out = {"ice": (ice, 64, 72, 32, 18, 0)}
@@ -451,6 +478,10 @@ def tools():
     out["spoon"] = (spoon, 20, 66, 10, 8, 0)
     for k in SYRUPS:
         out[f"bottle-{k}"] = (lambda k=k: bottle(k), 30, 56, 16, 9, 0)
+    # Nobody needs these to make a drink. They make the bench look lived in.
+    out["dress-cloth"] = (cloth, 66, 44, 33, 20, 0)
+    out["dress-plant"] = (plant, 62, 72, 31, 14, 0)
+    out["dress-fruit"] = (fruit, 58, 58, 29, 18, 0)
     grown = lambda name, model, *size, tilt: (model, *(math.ceil(v * SCALE.get(name.split("-")[0], 1)) for v in size), tilt)
     return {name: grown(name, *spec[:-1], tilt=spec[-1]) for name, spec in out.items()}
 

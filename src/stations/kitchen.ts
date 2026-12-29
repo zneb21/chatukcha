@@ -275,7 +275,7 @@ export function upperShelf({ scene }: Kitchen, parent: Phaser.GameObjects.Contai
 }
 
 /** A tray or mat under a group of things, given by its corners on the sheet. */
-export function tray({ scene }: Kitchen, parent: Phaser.GameObjects.Container, kind: 'stone' | 'slate', x0: number, y0: number, x1: number, y1: number) {
+export function tray({ scene }: Pick<Kitchen, 'scene'>, parent: Phaser.GameObjects.Container, kind: 'stone' | 'slate', x0: number, y0: number, x1: number, y1: number) {
   const image = scene.add.image(x0, y0, trayTexture(scene, x1 - x0, y1 - y0, kind)).setOrigin(0)
   parent.add(image)
   return image
@@ -302,6 +302,15 @@ export class Grounds {
 
   tick() {
     for (const { shadow, owner, x, y } of this.all) shadow.setVisible(owner.visible && Math.abs(owner.x - x) < 5 && Math.abs(owner.y - y) < 5)
+  }
+}
+
+/** Things nobody needs to make a drink, on the parts of the bench that would be bare. */
+export function dress({ scene }: Kitchen, parent: Phaser.GameObjects.Container, grounds: Grounds, things: readonly (readonly ['cloth' | 'plant' | 'fruit', number, number])[]) {
+  for (const [thing, x, y] of things) {
+    const image = stand(scene.add.image(x, y, 'props', `dress-${thing}`), `dress-${thing}`)
+    parent.add(image)
+    grounds.under(image, { cloth: 54, plant: 24, fruit: 26 }[thing], 0, { box: thing === 'cloth' })
   }
 }
 

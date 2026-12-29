@@ -11,7 +11,7 @@ import { hash } from '../render/pixels'
 import { Glass } from '../render/pitcher'
 import { Dial } from '../ui/dial'
 import { trayTexture } from '../ui/skin'
-import { ART, BASE_NAMES, carry, Grounds, LEDGE, mixName, pourer, spout, stand, TOOL_NAMES, tray, UPPER, upperShelf, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
+import { ART, BASE_NAMES, carry, dress, Grounds, LEDGE, mixName, pourer, spout, stand, TOOL_NAMES, tray, UPPER, upperShelf, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
 
 const JUG = { x: 376, y: 384 }
 const SHORT: Partial<Record<Base, string>> = { thai: 'Thai', green: 'Jasmine', black: 'Black', tuki: 'Tuki' }
@@ -19,10 +19,10 @@ const SHORT: Partial<Record<Base, string>> = { thai: 'Thai', green: 'Jasmine', b
 const INTO = { x: 378, y: 330 }
 const TIN = { x: 302, y: 328 }
 const TOOLS: Record<Technique, { x: number; y: number; frame: string }> = {
-  none: { x: 456, y: 304, frame: 'stirrer' },
-  shake: { x: 530, y: 308, frame: 'shaker' },
+  none: { x: 456, y: 290, frame: 'stirrer' },
+  shake: { x: 530, y: 292, frame: 'shaker' },
   blend: { x: 604, y: 308, frame: 'blender-idle' },
-  pull: { x: 484, y: 382, frame: 'steel' },
+  pull: { x: 484, y: 384, frame: 'steel' },
   whisk: { x: 570, y: 384, frame: 'bowl' },
 }
 /** Where the hands work, and the panel that tells them what to aim for. */
@@ -88,6 +88,13 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
     tray(kitchen, this.shelf, 'stone', 62, many ? 280 : 306, 82 + Math.min(3, stock.bases.length) * 65, many ? 408 : 356)
     tray(kitchen, this.shelf, 'slate', 276, 302, 424, 410)
     tray(kitchen, this.shelf, 'stone', 432, 278, 644, 408)
+
+    // Room for tools and cartons that the shop does not have yet.
+    const later: ['cloth' | 'plant' | 'fruit', number, number][] = []
+    if (!stock.techniques.includes('blend')) later.push(['plant', 610, 316])
+    if (!stock.techniques.includes('whisk')) later.push(['cloth', 584, 388])
+    if (!many) later.push(['fruit', 100, 402])
+    dress(kitchen, this.shelf, this.grounds, later)
 
     // Tea, milk and lemonade.
     stock.bases.forEach((base, i) => {

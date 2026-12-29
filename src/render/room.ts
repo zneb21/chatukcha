@@ -13,9 +13,9 @@ type Facing = 'l' | 'r' | 'b'
 
 /** Where people can sit once there is something to sit on: the furniture, the middle of the seat, and which way it faces. */
 const SEATS: { slot: string; x: number; y: number; facing: Facing }[] = [
-  { slot: 'chairs', x: 92, y: 324, facing: 'r' }, { slot: 'chairs', x: 196, y: 323, facing: 'l' }, { slot: 'stools', x: 112, y: 262, facing: 'b' },
+  { slot: 'chairs', x: 92, y: 324, facing: 'r' }, { slot: 'chairs', x: 196, y: 323, facing: 'l' }, { slot: 'stools', x: 108, y: 268, facing: 'b' },
   { slot: 'chairs', x: 536, y: 318, facing: 'r' }, { slot: 'chairs', x: 640, y: 320, facing: 'l' }, { slot: 'bench', x: 436, y: 316, facing: 'r' },
-  { slot: 'stools', x: 160, y: 262, facing: 'b' }, { slot: 'bench', x: 292, y: 320, facing: 'l' },
+  { slot: 'stools', x: 156, y: 268, facing: 'b' }, { slot: 'bench', x: 292, y: 320, facing: 'l' },
 ]
 interface Guest {
   /** The person, with the shade on the seat and on the floor. */

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { DECOR_ORDER } from '../content/decor'
 import { clockText, minutesAt, seating } from './clock'
 
 const ALL = [0, 1, 2, 3, 4, 5, 6, 7]
@@ -40,6 +41,10 @@ describe('the seats', () => {
       // Whoever was served last always finds a place.
       if (n && seats.length) expect([...sitting.values()]).toContain(parties[n - 1]![0])
     }
+  })
+
+  it('at the tables are drawn in front of the stools at the window', () => {
+    for (const slot of ['bench', 'chairs', 'tables']) expect(DECOR_ORDER.indexOf('stools')).toBeLessThan(DECOR_ORDER.indexOf(slot))
   })
 
   it('copes with a party larger than the shop', () => {

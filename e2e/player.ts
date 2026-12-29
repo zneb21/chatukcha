@@ -33,8 +33,8 @@ function read(page: Page): Promise<State> {
 }
 
 /** Waits until the shop asks for something else. */
-const past = (page: Page, step: string) =>
-  page.waitForFunction((was) => { const h = (window as any).game.scene.getScene('Shop').hint(); return !h || `${h.step.do}:${h.step.target ?? ''}` !== was }, step, { polling: 'raf', timeout: 60_000 })
+const past = (page: Page, step: string, timeout = 60_000) =>
+  page.waitForFunction((was) => { const h = (window as any).game.scene.getScene('Shop').hint(); return !h || `${h.step.do}:${h.step.target ?? ''}` !== was }, step, { polling: 'raf', timeout })
 
 /** Plays the shop with a real mouse, the way the ghost hand shows. Stops when `until` says so. */
 export async function playShop(page: Page, until: (state: State) => boolean, limit = 180_000) {
@@ -71,8 +71,10 @@ export async function playShop(page: Page, until: (state: State) => boolean, lim
       await mouse.down()
       await mouse.move((x + s.to!.x) / 2, y - 40, { steps: 3 })
       await mouse.move(s.to!.x, s.to!.y, { steps: 3 })
+      // It has to work by hovering alone, so the finger stays down until it has.
+      await past(page, s.step!, 1500).catch(() => undefined)
       await mouse.up()
-      await pause(220)
+      await pause(120)
     } else if (s.kind === 'hold') {
       if (s.taps && !s.step!.startsWith('technique')) {
         // With tap to pour, one tap starts and the next one stops.

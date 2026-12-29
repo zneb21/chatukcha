@@ -1,0 +1,77 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- the game is only reachable through the window here */
+import { expect, test, type Page } from '@playwright/test'
+import { openGame, playShop } from './player'
+
+/** Opens the bench at the last station with tea in the jug and an empty large cup. */
+async function ready(page: Page) {
+  await openGame(page)
+  await page.evaluate(async () => {
+    const { game, session } = window as any
+    await session.open(0, 'Z', 'CTC', 'cozy')
+    session.save = { ...session.save, day: 3, lessons: ['tour'] }
+    game.scene.getScenes(true).forEach((s: any) => s.scene.stop())
+    game.scene.start('Shop')
+  })
+  await playShop(page, ({ step }) => Boolean(step))
+  await page.evaluate(() => {
+    const shop = (window as any).game.scene.getScene('Shop')
+    const { bench } = shop
+    bench.teas.thai = { left: 4, quality: 1, age: 0 }
+    bench.addBase('thai')
+    bench.finishMix('pull', 1)
+    bench.chooseSize('L')
+    shop.go('build')
+    shop.changed()
+  })
+  await page.waitForTimeout(500)
+}
+
+/** From a place on the station's sheet to the page. */
+const spot = (page: Page, x: number, y: number) =>
+  page.evaluate(([x, y]) => {
+    const { game } = window as any
+    const { view } = game.scene.getScene('Shop')
+    const c = game.canvas.getBoundingClientRect()
+    const k = c.width / view.width
+    return { x: c.left + (x! - view.left) * k, y: c.top + (y! - view.top) * k }
+  }, [x, y])
+const cup = (page: Page) => page.evaluate(() => { const { bench } = (window as any).game.scene.getScene('Shop'); return { level: bench.level as number, ice: bench.cup.ice as number } })
+const go = async (page: Page, x: number, y: number) => {
+  const at = await spot(page, x, y)
+  await page.mouse.move(at.x, at.y, { steps: 6 })
+}
+
+test('pours while it hovers, stops away from the cup, and goes on when it comes back', async ({ page }) => {
+  await ready(page)
+  await go(page, 202, 358)
+  await page.mouse.down()
+  await go(page, 352, 270)
+  await expect.poll(async () => (await cup(page)).level).toBeGreaterThan(0.1)
+  await go(page, 202, 330)
+  await page.waitForTimeout(100)
+  const away = (await cup(page)).level
+  await page.waitForTimeout(400)
+  expect((await cup(page)).level).toBe(away)
+  await go(page, 352, 270)
+  await expect.poll(async () => (await cup(page)).level).toBeGreaterThan(away + 0.1)
+  await page.mouse.up()
+})
+
+test('gives one helping of ice for each visit', async ({ page }) => {
+  await ready(page)
+  await go(page, 468, 356)
+  await page.mouse.down()
+  await go(page, 350, 296)
+  await expect.poll(async () => (await cup(page)).ice).toBe(1)
+  await page.waitForTimeout(500)
+  await go(page, 356, 300)
+  await page.waitForTimeout(200)
+  expect((await cup(page)).ice).toBe(1)
+  await go(page, 468, 340)
+  await go(page, 350, 296)
+  await expect.poll(async () => (await cup(page)).ice).toBe(2)
+  // Letting go above the cup adds nothing.
+  await page.mouse.up()
+  await page.waitForTimeout(200)
+  expect((await cup(page)).ice).toBe(2)
+})

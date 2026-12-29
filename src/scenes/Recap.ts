@@ -31,7 +31,7 @@ export class Recap extends StageScene {
     // Petals fall behind the receipt, so the numbers stay readable.
     this.petals = new Fx(this, this.add.container())
     const roll = this.add.container(this.view.cx - 112, 448)
-    const height = 232
+    const height = 264
     roll.add(this.add.image(0, 0, paperTexture(this, 224, height, true)).setOrigin(0))
     const rows: [string, string, 'plain' | 'total'][] = [
       ['Drinks served', String(t.served), 'plain'],
@@ -43,11 +43,11 @@ export class Recap extends StageScene {
     ]
     roll.add([
       label(this, 112, 12, BRAND.title, { font: 'big', align: 0.5, ramp: 'red', step: 1 }),
-      label(this, 112, 32, `${save.shop}  -  end of day ${day}`, { align: 0.5, ramp: 'stone', step: 1 }),
-      label(this, 112, 46, '- - - - - - - - - - - - - - - - -', { align: 0.5, ramp: 'wood', step: 3 }),
+      label(this, 112, 32, `${save.shop}\nEnd of day ${day}`, { align: 0.5, width: 196, ramp: 'stone', step: 1 }),
+      label(this, 112, 60, '- - - - - - - - - - - - - - - - -', { align: 0.5, ramp: 'wood', step: 3 }),
     ])
     const lines = rows.map(([name, value, kind], i) => {
-      const y = 62 + i * 18 + (kind === 'total' ? 8 : 0)
+      const y = 76 + i * 18 + (kind === 'total' ? 8 : 0)
       const font = kind === 'total' ? 'big' : 'small'
       const pair = [label(this, 18, y, name, { font }), label(this, 206, y, value, { font, align: 1, ramp: kind === 'total' ? 'teal' : 'ink', step: 1 })]
       pair.forEach((p) => p.setVisible(false))
@@ -57,7 +57,7 @@ export class Recap extends StageScene {
     const best = t.bestDrink ? `Best cup: ${drinkById(t.bestDrink).name}, ${t.bestScore} points` : 'Tomorrow is another pot of tea.'
     // The morning turns the week, so on the last evening the numbers still belong to it.
     const goal = save.week ? goalOf({ ...save, day }) : null
-    const foot = label(this, 112, goal ? 190 : 196, goal ? `${best}\n${goal.text}: ${goal.done} of ${goal.target}` : best, { align: 0.5, width: 190, ramp: 'berry', step: 1 }).setVisible(false)
+    const foot = label(this, 112, goal ? 204 : 210, goal ? `${best}\n${goal.text}: ${goal.done} of ${goal.target}` : best, { align: 0.5, width: 190, ramp: 'berry', step: 1 }).setVisible(false)
     roll.add(foot)
     this.fx = new Fx(this, this.add.container())
     const button = new Button(this, this.view.cx - 62, 448 - 46, ...this.next())
@@ -72,7 +72,7 @@ export class Recap extends StageScene {
         pair.forEach((p) => p.setVisible(true))
         if (i === lines.length - 1) {
           play('coins')
-          this.fx.show('flick', this.view.cx + 96, top + 176)
+          this.fx.show('flick', this.view.cx + 96, top + 190)
         } else playNote('scoop', i, 0.8)
         await this.wait(190)
       }

@@ -214,23 +214,27 @@ export function plasterWall(scene: Phaser.Scene) {
   return scene.add.image(0, 0, key).setOrigin(0)
 }
 
-/** The metal round the lit board, and how far its feet reach below it. */
+/** The metal round the lit board. */
 const RIM = 9
-const FEET = 16
 
-/** A lit menu board on two feet, in the shop's own perforated orange metal. The bright face has exactly the size asked for. */
-export function lightbox(scene: Phaser.Scene, x: number, y: number, width: number, height: number) {
-  const key = cached(scene, `lightbox-${width}x${height}`, width + RIM * 2 + 14, height + RIM * 2 + FEET + 4, (p) => {
-    const [w, h] = [width + RIM * 2 - 1, height + RIM * 2 - 1]
-    // Where it stands, the shade falls away from the sun like every other shadow in the street.
-    for (let i = 0; i < 9; i++) slab(p, 16 + i, h + FEET - 9 + i, w - 4 + i, h + FEET - 7 + i, 1, shade('ink', 1))
-    for (let i = 3; i < p.data.length; i += 4) if (p.data[i]) p.data[i] = 84
-    for (const fx of [22, w - 34]) {
-      slab(p, fx, h - 4, fx + 12, h + FEET - 3, 1, shade('mango', 0))
-      slab(p, fx + 1, h - 4, fx + 8, h + FEET - 5, 1, shade('mango', 2))
-      slab(p, fx - 4, h + FEET - 6, fx + 16, h + FEET - 1, 2, shade('mango', 0))
-      slab(p, fx - 3, h + FEET - 5, fx + 15, h + FEET - 3, 2, shade('mango', 3))
+/** A chain hanging straight down: a link from the front, then one from the side. */
+export function chainTexture(scene: Phaser.Scene, height: number): string {
+  return cached(scene, `chain-${height}`, 6, height, (p) => {
+    // Counted from below, so that every chain ends in a whole link.
+    for (let y = height - 9; y > -12; y -= 12) {
+      slab(p, 0, y, 6, y + 9, 2, shade('mango', 0))
+      slab(p, 1, y + 1, 5, y + 7, 1, shade('mango', 3))
+      slab(p, 2, y + 2, 4, y + 7, 0, shade('mango', 0))
+      slab(p, 2, y - 4, 4, y + 2, 0, shade('mango', 1))
+      slab(p, 2, y - 4, 3, y + 1, 0, shade('mango', 4))
     }
+  })
+}
+
+/** A lit menu board in the shop's own perforated orange metal. The bright face has exactly the size asked for. */
+export function lightbox(scene: Phaser.Scene, x: number, y: number, width: number, height: number) {
+  const key = cached(scene, `lightbox-${width}x${height}`, width + RIM * 2, height + RIM * 2 + 3, (p) => {
+    const [w, h] = [width + RIM * 2 - 1, height + RIM * 2 - 1]
     slab(p, 0, 0, w, h + 3, 20, shade('mango', 0))
     slab(p, 1, 1, w - 1, h + 2, 19, shade('mango', 1))
     slab(p, 1, 1, w - 1, h - 1, 19, shade('mango', 4))

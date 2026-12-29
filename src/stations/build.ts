@@ -10,7 +10,7 @@ import { EXTRA_TONES, lookOf, mixTone, TEA_TONES } from '../render/look'
 import { tint } from '../render/palette'
 import { Glass } from '../render/pitcher'
 import { Button } from '../ui/button'
-import { ART, carry, EXTRA_NAMES, Grounds, LEDGE, pourer, reach, scoopOf, spout, stand, tray, UPPER, upperShelf, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
+import { ART, carry, EXTRA_NAMES, Grounds, LEDGE, pourer, reach, scoopOf, spout, stand, tray, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
 
 const CUP = { x: 350, y: 388 }
 const ICE = { x: 468, y: 378 }
@@ -27,6 +27,9 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
   private pages: Phaser.GameObjects.Container[] = []
   private pageButtons: Button[] = []
   private page = 0
+  /** Which page a tub is on, and the first page with things for the top. */
+  private pageOf = new Map<string, number>()
+  private crown = -1
   private sources = new Map<Liquid, { box: Phaser.GameObjects.Container; glass?: Glass }>()
   private cup: CupView | null = null
   private grounds: Grounds
@@ -71,36 +74,35 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
       this.pageGrounds.set(box, known)
       return known
     }
-    const inside: Extra[] = [...stock.swirls, ...stock.bottoms]
-    const above: Extra[] = [...stock.foams, ...stock.tops]
-    const groups = [inside, above]
-    if (inside.length + above.length)
-      groups.forEach((list, page) => {
+    // A row holds seven, clear of the order slip and the portrait. Longer lists are split by kind.
+    const split = (names: [string, string], first: Extra[], second: Extra[], kind: number) =>
+      first.length + second.length > 7 ? [{ name: names[0], list: first, kind }, { name: names[1], list: second, kind }] : [{ name: names[1], list: [...first, ...second], kind }]
+    const groups = [...split(['Creams', 'In the cup'], stock.swirls, stock.bottoms, 0), ...split(['Foams', 'On top'], stock.foams, stock.tops, 1)].filter((g) => g.list.length)
+    if (groups.length)
+      groups.forEach(({ list, kind }, page) => {
         const box = add(scene.add.container())
-        // The ledge holds eleven. Anything more goes on the wall shelf above it.
-        const row = Math.min(11, list.length)
-        const spare = list.length - row
-        if (spare > 0) upperShelf(kitchen, box, 236, 20 + spare * 48)
+        const gap = Math.min(48, 276 / Math.max(1, list.length - 1))
+        const from = Math.max(256, 352 - ((list.length - 1) * gap) / 2)
         list.forEach((extra, i) => {
-          const low = i < row
-          const x = low ? 352 - ((row - 1) * 48) / 2 + i * 48 : 270 + (i - row) * 48
-          const tub = stand(scene.add.image(Math.round(x), low ? LEDGE : UPPER, 'props', `tub-${extra}`), `tub-${extra}`)
+          const tub = stand(scene.add.image(Math.round(from + i * gap), LEDGE, 'props', `tub-${extra}`), `tub-${extra}`)
           box.add(tub)
-          if (low) grounds(box).under(tub, 40, 0, { depth: 14, box: true })
-          this.tubs.set(`${page}:${extra}`, tub)
-          if (page === 0 && (stock.swirls as Extra[]).includes(extra)) reach(tub, { down: () => this.pickSwirl(extra as Swirl) }, 0)
-          else if (page === 0) carry(kitchen, tub, tub, { free, over, lifted, taken: scoop(extra), drop: (at) => this.dropBottom(extra as Bottom, tub, at) }, 0)
+          grounds(box).under(tub, 40, 0, { depth: 14, box: true })
+          this.tubs.set(`${kind}:${extra}`, tub)
+          this.pageOf.set(`${kind}:${extra}`, page)
+          if (kind === 0 && (stock.swirls as Extra[]).includes(extra)) reach(tub, { down: () => this.pickSwirl(extra as Swirl) }, 0)
+          else if (kind === 0) carry(kitchen, tub, tub, { free, over, lifted, taken: scoop(extra), drop: (at) => this.dropBottom(extra as Bottom, tub, at) }, 0)
           else if ((stock.foams as Extra[]).includes(extra)) carry(kitchen, tub, tub, { free, over, lifted, pour: { start: () => (this.startFoam(extra as Foam, tub), this.piping !== null), stop: () => this.stopFoam(true), flows: () => this.piping !== null } }, 0)
           else carry(kitchen, tub, tub, { free, over, lifted, taken: scoop(extra), drop: (at) => this.sprinkle(extra as Top, tub, at) }, 0)
         })
         this.pages.push(box)
       })
-    if (inside.length && above.length)
-      ['In the cup', 'On top'].forEach((text, i) => {
-        const button = new Button(scene, 268 + i * 84, 208, text, { font: 'small', width: 80, height: 24, onTap: () => this.showPage(i) })
+    this.crown = groups.findIndex((g) => g.kind === 1)
+    if (groups.length > 1)
+      groups.forEach(({ name }, i) => {
+        const button = new Button(scene, Math.max(238, 354 - groups.length * 42) + i * 84, 208, name, { font: 'small', width: 80, height: 24, onTap: () => this.showPage(i) })
         this.pageButtons.push(add(button))
       })
-    this.tubNote = add(scene.add.bitmapText(640, 216, 'small', '').setOrigin(1, 0).setTint(tint('ink', 1)))
+    this.tubNote = add(scene.add.bitmapText(640, 236, 'small', '').setOrigin(1, 0).setTint(tint('ink', 1)))
 
     this.grounds = new Grounds(scene, this)
     tray(kitchen, this, 'stone', 62, 252, 264, 408)
@@ -108,11 +110,11 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
     tray(kitchen, this, 'stone', 426, 252, 644, 408)
 
     stock.sizes.forEach((size, i) => {
-      const view = new CupView(scene, 94 + i * 48, 300, `small${size}`, { layers: [] })
+      const view = new CupView(scene, 94 + i * 48, 292, `small${size}`, { layers: [] })
       add(view)
       this.grounds.under(view, 18)
       carry(kitchen, view, view, { free, over: ({ x, y }) => x > 280 && x < 420 && y > 240, drop: () => this.choose(size) }, 4)
-      add(scene.add.bitmapText(view.x, 308, 'small', { R: 'Regular', L: 'Large', T: 'Titan' }[size]).setOrigin(0.5, 0).setTint(tint('ink', 1)))
+      add(scene.add.bitmapText(view.x, 300, 'small', { R: 'Regular', L: 'Large', T: 'Titan' }[size]).setOrigin(0.5, 0).setTint(tint('ink', 1)))
       this.sizes.set(size, view)
     })
 
@@ -412,7 +414,7 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
     this.sources.get(liquid)!.box.setVisible(true)
     this.dirty = true
     this.kitchen.changed('pour')
-    if (this.kitchen.bench.level > 0.75 && this.pages.length) this.showPage(1)
+    if (this.kitchen.bench.level > 0.75 && this.crown >= 0 && this.page < this.crown) this.showPage(this.crown)
   }
 
   private startFoam(kind: Foam, tub: Phaser.GameObjects.Image) {
@@ -618,12 +620,13 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
 
   gesture(step: Step): Gesture {
     if (this.busy) return { kind: 'wait' }
-    const tub = (page: number, extra: string) => {
+    const tub = (kind: number, extra: string) => {
+      const page = this.pageOf.get(`${kind}:${extra}`)!
       if (this.page !== page && this.pageButtons[page]) {
         const button = this.pageButtons[page]
         return { x: button.x + 40, y: button.y + 12, turn: true }
       }
-      const image = this.tubs.get(`${page}:${extra}`)!
+      const image = this.tubs.get(`${kind}:${extra}`)!
       return { x: image.x, y: image.y - 18, turn: false }
     }
     const into = ({ turn, ...at }: ReturnType<typeof tub>): Gesture => (turn ? { kind: 'tap', ...at } : { kind: 'drag', ...at, to: { x: CUP.x, y: this.rim } })

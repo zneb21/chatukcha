@@ -18,7 +18,7 @@ import { StageScene } from './stage'
 const CARDS = [
   { title: `Welcome to ${BRAND.title}`, text: 'A tiny Thai tea shop in a sunny arcade. It just became yours.' },
   { title: 'Pull. Pour. Brighten a day.', text: 'Tea flies between two pitchers here, and every customer is a small riddle.' },
-  { title: 'Make it yours', text: 'Start with an empty room. End with a place nobody wants to leave.' },
+  { title: 'Make it yours', text: 'Start with a quiet corner. End with a place nobody wants to leave.' },
 ]
 const FULL = { mural: 'sunset', neon: 'sunshine', sign: 'mango', shelf: 'jars', window: 'herbs', tree: 'olive', rug: 'sun', bench: 'cream', planter: 'moss', cat: 'orange', tables: 'marble', chairs: 'orange', stools: 'green', lamps: 'dome', till: 'classic', cups: 'party' }
 const INSTALL = {

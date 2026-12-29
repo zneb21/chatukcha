@@ -41,7 +41,7 @@ export function recipeLines(drink: Drink, order: Order | null, bench: Bench | nu
     })
   if (order?.wish.addon) lines.push({ text: `Add ${ADDONS[order.wish.addon].name}`, done: (cup?.bottoms[order.wish.addon] ?? 0) > (recipe.bottoms[order.wish.addon] ?? 0) })
   if (recipe.pours.length > 1 || !usesMix)
-    lines.push({ text: `Pour ${recipe.pours.map((p) => (p.liquid === 'mix' ? 'the mix' : BASE_NAMES[p.liquid].toLowerCase())).join(', then ')}`, done: (bench?.level ?? 0) > 0.8 })
+    lines.push({ text: `Pour ${recipe.pours.map((p) => (p.liquid === 'mix' ? 'the mix' : BASE_NAMES[p.liquid].toLowerCase())).join(', then ')}`, done: (bench?.level ?? 0) >= recipe.pours.reduce((sum, p) => sum + p.amount, 0) - 0.12 })
   const above = [...(recipe.foam ? [recipe.foam] : []), ...recipe.tops]
   if (above.length)
     lines.push({
@@ -92,7 +92,11 @@ export class Slip extends Phaser.GameObjects.Container {
       { text: SUGAR_NAMES[wish.sugar], done: mixed || (SUGAR_LEVEL[wish.sugar] > 0 && Math.abs(mix.sweet - SUGAR_LEVEL[wish.sugar]) <= 0.1) },
       { text: ICE_NAMES[wish.ice], done: Boolean(cup.size) && cup.ice === ICE_LEVEL[wish.ice] && (wish.ice !== 'none' || this.bench.level > 0) },
     ]
-    const recipe = side === 'recipe' && pinned ? recipeLines(pinned, order, this.bench) : []
+    // Nothing to sweeten in a drink that is poured straight from the carton.
+    if (pinned && !pinned.recipe.pours.some((p) => p.liquid === 'mix')) notes.splice(1, 1)
+    let recipe = side === 'recipe' && pinned ? recipeLines(pinned, order, this.bench) : []
+    // A long recipe drops what is done, so the paper never covers the bench.
+    if (recipe.reduce((rows, l) => rows + Math.ceil(l.text.length / 20), 0) > 4) recipe = recipe.filter((l) => !l.done)
     const state = JSON.stringify([side, notes, recipe, pinned?.id, order.text, this.extra])
     if (state === this.now) return
     this.now = state

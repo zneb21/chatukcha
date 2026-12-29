@@ -1,4 +1,4 @@
-import { newSave, type Pace, type Save } from '../core/progress'
+import { furnish, newSave, type Pace, type Save } from '../core/progress'
 import { recall } from '../core/creation'
 import { asShop } from '../platform/backup'
 import { isPhone } from '../platform/device'
@@ -59,6 +59,7 @@ class Session {
     this.welcomed = welcomed ?? false
     // A shop that cannot be read is replaced by its spare copy from the start of that day.
     this.slots = await Promise.all(Array.from({ length: SLOTS }, async (_, i) => asShop(await load(`shop-${i}`)) ?? asShop(await load(`spare-${i}`))))
+    for (const slot of this.slots) if (slot) slot.save = furnish(slot.save)
     applyVolumes()
   }
 

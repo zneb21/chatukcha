@@ -1,6 +1,5 @@
 import Phaser from 'phaser'
 import { play, playMusic, playNote } from '../audio/audio'
-import { BRAND } from '../brand'
 import { allCharacters } from '../core/day'
 import { session } from '../game/session'
 import { giveFile } from '../platform/files'
@@ -46,7 +45,7 @@ export class Ending extends StageScene {
         this.guests.push(person)
         return () => person.walkTo(Math.round(x))
       })
-    const walks = [...line(back, COUNTER - 44, 20), ...line(front, COUNTER, 4)]
+    const walks = [...line(back, COUNTER - 66, 20), ...line(front, COUNTER, 4)]
     void this.play(walks)
   }
 
@@ -90,7 +89,6 @@ export class Ending extends StageScene {
     label(this, view.left + 24, y + 12, `${shop}, the last night of the festival`, { font: 'big', ramp: 'red', step: 1 })
     label(this, view.left + 24, y + 38, `${stats.served} drinks. ${stats.bright} brightened days. Longest run: ${stats.longest}.`)
     label(this, view.left + 24, y + 54, `Thank you, ${name}. The kettle is still warm.`, { ramp: 'teal', step: 1 })
-    label(this, view.left + 24, y + 72, BRAND.notice, { ramp: 'stone', step: 1 })
     const keep = new Button(this, view.right - 176, y + 12, 'Save the photo', { width: 150, height: 30, ramp: 'wall', onTap: () => this.photo([keep, on]) })
     const on = new Button(this, view.right - 176, y + 48, 'Stay open', { width: 150, height: 32, onTap: () => this.goTo('Supplier', { tab: 'recipes' }) })
   }

@@ -25,13 +25,17 @@ Around that sits a whole shop. You brew leaves in a cloth filter, mix, shake, wh
 
 <img src="docs/media/serve.gif" width="100%" alt="Gameplay: a customer takes a drink at the counter while other guests sit at the tables behind.">
 
-There are 39 drinks, 40 days, a festival at the end, and an empty room that slowly becomes yours. The default pace has no timers at all.
+Even the wait is part of the show. The loading bar is a giant glass, and P'Nok fills it with ice, tea and milk as the files arrive.
+
+<img src="docs/media/loading.gif" width="100%" alt="The loading screen: a woman behind a tea stall pours tea from high up into a giant glass, next to a ginger cat, then waves. The sign says Tap anywhere to continue.">
+
+There are 39 drinks, 40 days, a festival at the end, and a quiet room that slowly becomes yours. The default pace has no timers at all.
 
 <h2><img src="docs/media/sign-look.png" height="44" alt="Look around"></h2>
 
 | | |
 |---|---|
-| <img src="docs/media/order.png" alt="A customer in a straw hat asks for the pink milk. The buttons say Make it and Ano po."> | <img src="docs/media/build.png" alt="The build station, with tubs of toppings, a pitcher of pink milk, ice and a cup sealer."> |
+| <img src="docs/media/order.png" alt="A customer with round glasses orders at the counter. The button says Make it."> | <img src="docs/media/build.png" alt="The build station, with tubs of toppings, a finished milk tea, ice and a cup sealer."> |
 | Reading an order | Building the cup |
 | <img src="docs/media/designer.png" alt="A form for designing a drink, with choices for base, flavour, foam and topping."> | <img src="docs/media/ending.png" alt="A group photo of sixteen laughing customers under paper lanterns."> |
 | Inventing a drink for the festival | The last night |

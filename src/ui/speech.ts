@@ -5,10 +5,12 @@ import type { StageScene } from '../scenes/stage'
 import { bandTexture, bubbleTexture } from './skin'
 
 const WIDTH = 372
-const HEIGHT = 74
+/** With one line of words, and with more. */
+const HEIGHTS = { short: 54, tall: 74 }
 
 /** The bubble a customer's words appear in. A tap finishes the line, another tap goes on. */
 export class Speech extends Phaser.GameObjects.Container {
+  private paper: Phaser.GameObjects.Image
   private text: Phaser.GameObjects.BitmapText
   private tag: Phaser.GameObjects.Container | null = null
   private arrow: Phaser.GameObjects.Image
@@ -20,10 +22,10 @@ export class Speech extends Phaser.GameObjects.Container {
     y: number,
   ) {
     super(stage, x, y)
-    const paper = stage.add.image(0, -10, bubbleTexture(stage, WIDTH, HEIGHT, 194)).setOrigin(0)
+    this.paper = stage.add.image(0, -10, bubbleTexture(stage, WIDTH, HEIGHTS.tall, 194)).setOrigin(0)
     this.text = stage.add.bitmapText(14, 14, 'big', '').setTint(tint('ink', 1)).setMaxWidth(WIDTH - 30)
-    this.arrow = stage.add.image(WIDTH - 14, HEIGHT - 13, 'props', 'mark-next').setVisible(false)
-    this.add([paper, this.text, this.arrow])
+    this.arrow = stage.add.image(WIDTH - 14, HEIGHTS.tall - 13, 'props', 'mark-next').setVisible(false)
+    this.add([this.paper, this.text, this.arrow])
     stage.add.existing(this)
     this.setVisible(false)
     const tap = () => this.onTap?.()
@@ -46,6 +48,10 @@ export class Speech extends Phaser.GameObjects.Container {
     this.showName(name)
     // Long lines switch to the smaller letters so that they always fit.
     this.text.setFont(line.length > 112 ? 'small' : 'big')
+    const height = this.text.setText(line).height > 24 ? HEIGHTS.tall : HEIGHTS.short
+    this.paper.setTexture(bubbleTexture(this.stage, WIDTH, height, 194))
+    this.arrow.setY(height - 13)
+    this.text.setText('')
     this.setVisible(true).setAlpha(1)
     this.arrow.setVisible(false)
     let shown = 0

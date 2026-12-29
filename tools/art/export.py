@@ -123,7 +123,11 @@ def front_job(_):
     people = lambda name, act: figure.sitting_images(RENDERS / "folk", looks[name])[act]
     save("front-day", front.picture(RENDERS, False, people))
     save("front-night", front.picture(RENDERS, True, people))
-    return "logo", pack("title", {"logo": logo.logo().image(), **{k: front.ride(RENDERS, k) for k in ("tuktuk-0", "tuktuk-1", "hello-0", "hello-1")}}, 512)
+    import stall
+
+    save("stall", stall.backdrop(RENDERS))
+    (ROOT / "src/render/stall.json").write_text(json.dumps({"spouts": stall.spouts(RENDERS)}, separators=(",", ":")) + "\n", encoding="utf-8")
+    return "title", pack("title", {"logo": logo.logo().image(), **{k: front.ride(RENDERS, k) for k in ("tuktuk-0", "tuktuk-1", "hello-0", "hello-1")}, **stall.parts(RENDERS)}, 640)
 
 
 def person_job(look, whole):
@@ -140,7 +144,7 @@ def people_job(_):
 
     done = []
     with ProcessPoolExecutor(6) as pool:
-        for name, group in (("people", [(l, True) for l in cast.CAST] + [(l, False) for l in cast.CROWD]), ("friends", [(l, True) for l in cast.friends()])):
+        for name, group in (("people", [(l, True) for l in cast.CAST] + [(l, True) for l in cast.CROWD]), ("friends", [(l, True) for l in cast.friends()])):
             if not group:
                 continue
             images, hands = {}, {}

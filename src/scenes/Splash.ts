@@ -3,37 +3,54 @@ import { loadShop, street } from '../game/assets'
 import { file } from '../game/files'
 import { session } from '../game/session'
 import { canFillScreen, detectTablet, fillScreen } from '../platform/device'
-import { bitTexture, type Bit } from '../render/bits'
+import { bitTexture } from '../render/bits'
 import type { CupLook } from '../render/cup'
 import { CupView } from '../render/cupView'
-import { stream } from '../render/fx'
+import { Fx, stream } from '../render/fx'
 import { tint } from '../render/palette'
 import { hash } from '../render/pixels'
+import { spouts } from '../render/stall.json'
 import { Button } from '../ui/button'
 import { label } from '../ui/kit'
-import { buttonTexture, groundTexture } from '../ui/skin'
+import { chipTexture } from '../ui/skin'
 import { StageScene } from './stage'
 
 const FONTS = ['huge', 'big', 'small']
-/** What the glass shows from each point on. */
-const STAGES: [[number, string], ...[number, string][]] = [[0, 'Ice first...'], [0.2, 'Pulling the tea...'], [0.74, 'A little milk...']]
-/** Where the glass stands, and where the words are below it. */
-const BASE = 376
-const WORDS = 407
-/** What floats around the glass: how far from the middle, and how far down the screen. */
-const BITS: [Bit, number, number][] = [
-  ['orange', -228, 0.42], ['ice', -150, 0.6], ['leaf', -118, 0.36], ['pearl', -196, 0.7], ['leaf', -262, 0.66],
-  ['ice', 214, 0.4], ['orange', 156, 0.63], ['pearl', 122, 0.42], ['leaf', 250, 0.68], ['pearl', 268, 0.52],
-]
+/** The drink is iced up to the first number, has tea up to the second, and milk up to the third. */
+const [ICED, TEA, MILK] = [0.27, 0.76, 0.97]
+const STAGES: [[number, string], ...[number, string][]] = [[0, 'Ice first...'], [ICED, 'Pulling the tea...'], [TEA, 'A little milk...']]
+/** The least time the show takes, in milliseconds. */
+const SHOW = 3400
+const CUBES = 7
 
-/** Loads everything while a Cha Yen is made in a giant glass. The level in the glass is the real progress. */
+// Where things are in the picture of the stall.
+const HER = { x: 412, y: 326 }
+const GLASS = { x: 304, y: 363, height: 111 }
+const BUCKET = { x: 620, y: 338 }
+const KETTLE = { x: 478, y: 290 }
+const FILTER = { x: 126, from: 289, to: 305 }
+const SUN = { x: 392, y: 131, wide: 102, tall: 88, bulbs: 30 }
+const CAT = { x: 206, y: 376 }
+const WORDS = 409
+/** One sweep of the cat's tail. */
+const TAIL = [0, 0, 1, 2, 3, 3, 2, 1]
+
+/** Loads everything while P'Nok pulls a giant Cha Yen. The level in the glass is the real progress. */
 export class Splash extends StageScene {
   private cup!: CupView
-  private rays!: Phaser.GameObjects.Graphics
+  private her!: Phaser.GameObjects.Container
+  private face!: Phaser.GameObjects.Image
+  private hip!: Phaser.GameObjects.Image
+  private arm!: Phaser.GameObjects.Image
+  private cat!: Phaser.GameObjects.Image
+  private cubes: Phaser.GameObjects.Image[] = []
+  private glints!: Phaser.GameObjects.Graphics
   private pour!: Phaser.GameObjects.Graphics
-  private bits: Phaser.GameObjects.Image[] = []
-  private hint!: Phaser.GameObjects.BitmapText
-  private open: Phaser.GameObjects.Container | null = null
+  private words!: Phaser.GameObjects.Container
+  private letters: Phaser.GameObjects.BitmapText[] = []
+  private finger: Phaser.GameObjects.Image | null = null
+  private fx: Fx | null = null
+  private said = ''
   private wobble = 0
   private due = 0
   private drawn = ''
@@ -42,6 +59,7 @@ export class Splash extends StageScene {
   private target = 0
   private failed = false
   private opened = false
+  private readyAt = 0
   private again?: Button
 
   constructor() {
@@ -54,7 +72,13 @@ export class Splash extends StageScene {
     // The window can change size while things load, which starts this screen again.
     if (this.textures.exists('title')) return
     for (const font of FONTS) if (!this.textures.exists(font)) this.load.image(font, file(`${font}.png`)).xml(font, file(`${font}.xml`))
+    this.load.image('stall', file('stall.png'))
     this.load.atlas('title', file('title.png'), file('title.json'))
+  }
+
+  /** A new window size rebuilds the stall, but not before its pictures are here, nor on the way out. */
+  protected override layout() {
+    if (this.scene.settings.status === Phaser.Scenes.RUNNING && !this.opened) super.layout()
   }
 
   /** Phaser's own font loader shifts every letter by a pixel when it reads the same sheet twice. This may run any number of times. */
@@ -70,36 +94,57 @@ export class Splash extends StageScene {
     const { view } = this
     this.readFonts()
     this.fresh()
-    this.open = null
+    this.fx = null
+    this.finger = null
+    this.opened = false
     this.shown = 0
     this.drawn = ''
+    this.said = ''
     this.wobble = 0
+    this.readyAt = 0
     this.last = performance.now()
-    this.rays = this.add.graphics()
-    this.bits = BITS.map(([kind, x, y]) => this.add.image(view.cx + x, view.top + y * view.height, bitTexture(this, kind)))
-    // The table: a pale top with the shop's orange edge.
-    const table = view.bottom - 100
-    this.add.rectangle(view.left, table, view.width, 100, tint('wall', 5)).setOrigin(0)
-    this.add.rectangle(view.left, table, view.width, 2, tint('white', 3)).setOrigin(0)
-    this.add.rectangle(view.left, view.bottom - 12, view.width, 12, tint('mango', 2)).setOrigin(0)
-    this.add.rectangle(view.left, view.bottom - 12, view.width, 2, tint('mango', 1)).setOrigin(0)
-    const specks = this.add.graphics()
-    for (let i = 0; i < 90; i++) {
-      const ramp = (['mango', 'moss', 'stone', 'cha'] as const)[i % 4]!
-      specks.fillStyle(tint(ramp, 3)).fillRect(Math.round(view.left + hash(i, 1) * view.width), Math.round(table + 5 + hash(i, 2) * 80), 1 + (i % 3 === 0 ? 1 : 0), 1)
-    }
-    this.add.image(view.cx + 7, BASE - 11, groundTexture(this, 118, 40, false)).setOrigin(0.5, 0.5)
+    this.add.image(0, 0, 'stall').setOrigin(0)
+    this.glints = this.add.graphics()
+    // She stands behind the counter, so the counter is drawn again in front of her.
+    const part = (name: string) => this.add.image(-88, -216, 'title', name).setOrigin(0)
+    this.face = part('pnok-blink').setVisible(false)
+    this.her = this.add.container(HER.x, HER.y, [part('pnok-body'), part('pnok-head'), this.face])
+    this.add.image(0, 0, 'stall').setOrigin(0).setCrop(0, HER.y, 704, 448 - HER.y)
+    this.add.image(HER.x - 88, HER.y - 216, 'title', 'pnok-arm-lean').setOrigin(0)
+    this.cat = this.add.image(CAT.x - 30, CAT.y + 14, 'title', 'cat-0').setOrigin(0, 1)
+    this.hip = this.add.image(HER.x - 88, HER.y - 216, 'title', 'pnok-arm-rest').setOrigin(0)
+    this.arm = this.add.image(HER.x - 150, HER.y + 26, 'title', 'pull-0').setOrigin(0, 1).setVisible(false)
     this.pour = this.add.graphics()
-    this.cup = new CupView(this, view.cx, BASE, 'giant', this.fill(0))
-    this.add.image(view.cx, view.top + 54, 'title', 'logo')
-    this.hint = label(this, view.cx, WORDS, STAGES[0][1], { font: 'big', align: 0.5 })
-    // Something to do while waiting: the glass can be nudged.
+    this.cup = new CupView(this, GLASS.x, GLASS.y, 'giant', this.fill(0))
+    this.cubes = Array.from({ length: CUBES }, () => this.add.image(0, 0, bitTexture(this, 'ice')).setVisible(false))
+    // Low screens have no room above her, but they are wide.
+    const low = view.height < 385
+    const logo = this.add.image(low ? view.left + 176 : view.cx, view.top + (low ? 50 : 52), 'title', 'logo')
+    this.tweens.add({ targets: logo, y: { from: logo.y - 120, to: logo.y }, duration: 620, ease: 'Back.out' })
+    this.words = this.add.container(view.cx, WORDS)
+    this.say(STAGES[0][1])
+    // Something to do while waiting: a tap shakes the glass and makes the cat blink.
     this.input.on('pointerdown', () => (this.wobble = 1))
     this.fetchEverything()
   }
 
-  private say(text: string) {
-    if (this.hint.text !== text) this.hint.setText(text).setX(Math.round(this.view.cx - this.hint.width / 2))
+  /** The sign on the front of the counter. Every letter is its own, so that they can dance. */
+  private say(text: string, room = 0) {
+    if (text === this.said) return
+    this.said = text
+    this.words.removeAll(true)
+    const whole = label(this, 0, 0, text, { font: 'big' })
+    const wide = Math.ceil(whole.width)
+    const left = -Math.round((wide + room) / 2)
+    const chip = Math.max(200, wide + room + 40)
+    this.words.add(this.add.image(-Math.round(chip / 2), 0, chipTexture(this, chip)).setOrigin(0))
+    this.letters = [...text].map((letter, i) => {
+      whole.setText(text.slice(0, i))
+      return this.add.bitmapText(left + (i ? Math.round(whole.width) : 0), 4, 'big', letter).setTint(tint('white', 3))
+    })
+    whole.destroy()
+    this.words.add(this.letters)
+    return left + wide
   }
 
   private fetchEverything() {
@@ -115,28 +160,28 @@ export class Splash extends StageScene {
   }
 
   private offerRetry() {
-    this.hint.setVisible(false)
-    this.again = new Button(this, this.view.cx - 130, WORDS - 8, 'Not all of it came. Try again', {
+    this.words.setVisible(false)
+    this.again = new Button(this, this.view.cx - 130, WORDS - 10, 'Not all of it came. Try again', {
       width: 260,
       height: 36,
       onTap: () => {
         this.again?.destroy()
-        this.hint.setVisible(true)
+        this.words.setVisible(true)
         this.fetchEverything()
       },
     })
   }
 
   /** The level in the glass is the real progress: ice first, then tea, then milk. */
-  private fill(level: number, straw?: boolean): CupLook {
+  private fill(level: number): CupLook {
     const part = (from: number, to: number) => Phaser.Math.Clamp((level - from) / (to - from), 0, 1)
-    const tea = part(0.2, 0.74) * 0.62
-    const milk = part(0.74, 0.97) * 0.24
+    const tea = part(ICED, TEA) * 0.62
+    const milk = part(TEA, MILK) * 0.24
     return {
       layers: [...(tea > 0.01 ? [{ ramp: 'cha' as const, tone: 2.4, amount: tea }] : []), ...(milk > 0.01 ? [{ ramp: 'cha' as const, tone: 4.6, amount: milk }] : [])],
-      ice: Math.round(part(0, 0.2) * 7),
-      slosh: (level > 0.2 && level < 1 ? 5 : 0) + this.wobble * 12,
-      ...(straw ? { straw: 'red' as const } : {}),
+      ice: Math.floor(part(0, ICED) * CUBES),
+      slosh: (level > ICED && level < 1 ? 5 : 0) + this.wobble * 12,
+      ...(this.readyAt ? { straw: 'red' as const } : {}),
     }
   }
 
@@ -145,14 +190,12 @@ export class Splash extends StageScene {
     const now = performance.now()
     const delta = Math.min(400, now - this.last)
     this.last = now
-    this.scenery(time)
-    if (this.opened) return
     this.wobble = Math.max(0, this.wobble - delta / 700)
-    this.cup.setX(this.view.cx + Math.round(Math.sin(time / 38) * this.wobble * 4))
-    if (this.open) this.open.setY(WORDS - 8 + (Math.sin(time / 260) > 0.3 ? -2 : 0))
+    this.cup.setX(GLASS.x + Math.round(Math.sin(time / 38) * this.wobble * 3))
+    this.fx?.update(delta)
     if (this.shown < 1) {
       // Follows the real progress, with a pace that lets everyone see the drink being made.
-      this.shown = Math.min(this.target, this.shown + delta / 2400)
+      this.shown = Math.min(this.target, this.shown + delta / SHOW)
       if (!this.failed) this.say(STAGES.findLast(([from]) => this.shown >= from)![1])
       if (this.shown >= 1) void session.start().then(() => this.ready())
     }
@@ -160,48 +203,114 @@ export class Splash extends StageScene {
     this.due -= delta
     if (this.due > 0) return
     this.due = 33
-    const look = this.fill(this.shown, this.open !== null)
+    const look = this.fill(this.shown)
     const state = JSON.stringify(look)
     if (state !== this.drawn) {
       this.drawn = state
       this.cup.look = look
       this.cup.repaint()
     }
+    const t = time / 1000
+    this.glints.clear()
     this.pour.clear()
-    const { view, shown } = this
-    if (shown > 0.18 && shown < 0.98 && shown < this.target) {
-      const depth = BASE - 6 - Phaser.Math.Clamp((shown - 0.2) / 0.77, 0, 1) * 125
-      stream(this.pour, view.cx + 3, view.top + 56, depth, 'cha', shown > 0.74 ? 5 : 2.4, 7, time / 1000)
-    }
+    this.stall(t)
+    this.ice()
+    this.pull(t)
+    const waved = this.readyAt ? t - this.readyAt : 0
+    this.letters.forEach((letter, i) => letter.setY(4 + (this.readyAt && Math.sin(waved * 5 - i * 0.45) > 0.72 ? -2 : 0)))
+    this.finger?.setFrame(waved % 1.1 > 0.75 ? 'hand-1' : 'hand-0').setY(waved % 1.1 > 0.75 ? 1 : -2)
   }
 
-  /** Slow rays behind the glass, and good things floating in them. */
-  private scenery(time: number) {
-    const { view, rays } = this
-    const [cx, cy] = [view.cx, BASE - 90]
-    const turn = Math.floor(time / 90) * 0.006
-    rays.clear().fillStyle(tint('teal', 2)).fillRect(view.left, view.top, view.width, view.height).fillStyle(tint('teal', 3))
-    const step = Math.PI / 12
-    for (let i = 0; i < 12; i++) {
-      const at = turn + i * step * 2
-      rays.fillTriangle(cx, cy, cx + Math.cos(at) * 520, cy + Math.sin(at) * 520, cx + Math.cos(at + step) * 520, cy + Math.sin(at + step) * 520)
+  /** The small life of the stall: running glints, steam, drips and the cat. */
+  private stall(t: number) {
+    const g = this.glints
+    for (let i = 0; i < SUN.bulbs; i++) {
+      const a = (i / SUN.bulbs) * Math.PI * 2
+      const lit = this.readyAt ? Math.floor(t * 5) % 2 === i % 2 : (i + Math.floor(t * 7)) % 3 === 0
+      const [x, y] = [Math.round(SUN.x + Math.cos(a) * SUN.wide), Math.round(SUN.y + Math.sin(a) * SUN.tall)]
+      if (lit) g.fillStyle(tint('mango', 4)).fillRect(x - 3, y - 2, 7, 5).fillRect(x - 2, y - 3, 5, 7)
+      g.fillStyle(tint(lit ? 'white' : 'mango', lit ? 3 : 2)).fillRect(x - 1, y - 1, 3, 3)
     }
-    this.bits.forEach((bit, i) => bit.setY(Math.round(view.top + BITS[i]![2] * view.height + Math.sin(time / 700 + i * 1.7) * 5)))
+    // Steam leaves the kettle in small puffs that grow and then break up.
+    for (let i = 0; i < 6; i++) {
+      const age = (t * 0.5 + i / 6) % 1
+      // A puff is round, and shrinks to nothing at the end.
+      const size = Math.round(Math.sin(Math.min(1, age * 1.15) * Math.PI) * 4)
+      const x = Math.round(KETTLE.x + age * 14 + Math.sin(age * 8 + i) * 3)
+      const y = Math.round(KETTLE.y - age * 52)
+      g.fillStyle(tint(age < 0.5 ? 'white' : 'teal', age < 0.5 ? 3 : 5))
+      for (let r = -size; r <= size; r++) {
+        const w = Math.round(Math.sqrt(size * size - r * r))
+        if (w) g.fillRect(x - w, y + r, w * 2, 1)
+      }
+    }
+    const drop = (t * 1.3) % 1
+    if (drop < 0.5) g.fillStyle(tint('cha', 2)).fillRect(FILTER.x, Math.round(FILTER.from + (FILTER.to - FILTER.from) * (drop * 2) ** 2), 2, 3)
+    const nap = this.wobble > 0.5 || t % 4.3 > 4.1
+    this.cat.setFrame(`cat-${nap ? 4 : TAIL[Math.floor(t * 7) % TAIL.length]}`)
+  }
+
+  /** Every cube jumps out of the bucket in turn. */
+  private ice() {
+    const each = ICED / CUBES
+    this.cubes.forEach((cube, i) => {
+      // Three are in the air at once.
+      const p = (this.shown - (i - 2) * each) / (each * 3)
+      cube.setVisible(p > 0 && p < 1 && this.shown > 0)
+      const end = { x: GLASS.x + ((i % 3) - 1) * 14, y: GLASS.y - 74 }
+      cube.setPosition(Math.round(BUCKET.x + (end.x - BUCKET.x) * p), Math.round(BUCKET.y + (end.y - BUCKET.y) * p - Math.sin(p * Math.PI) * 96)).setAngle(Math.floor(p * 6) * 90)
+    })
+  }
+
+  /** The show itself: the higher she pulls, the more froth, or so they say. */
+  private pull(t: number) {
+    const pouring = this.shown > ICED - 0.03 && this.shown < 1
+    const high = pouring ? (1 - Math.cos((t * Math.PI) / 0.85)) / 2 : 0
+    const at = Math.round(high * (spouts.length - 1))
+    // She stands on her toes for the last bit, and breathes when she rests.
+    const rise = pouring ? Math.round(high * 5) : Math.sin(t * 2.2) > 0 ? 1 : 0
+    const cheer = this.readyAt ? Math.round(Math.abs(Math.sin((t - this.readyAt) * 5)) * Math.max(0, 5 - (t - this.readyAt) * 3)) : 0
+    this.her.setY(HER.y - rise - cheer)
+    this.hip.setVisible(!pouring && !this.readyAt).setY(HER.y - 216 - rise)
+    this.arm.setVisible(pouring || this.readyAt > 0).setY(HER.y + 26 - rise - cheer)
+    this.arm.setFrame(this.readyAt ? `wave-${Math.floor(t * 5) % 2}` : `pull-${at}`)
+    const face = this.readyAt ? 'laugh' : t % 3.1 > 2.97 ? 'blink' : pouring && high > 0.55 ? 'happy' : null
+    this.face.setVisible(face !== null)
+    if (face) this.face.setFrame(`pnok-${face}`)
+    if (!pouring || this.shown < ICED) return
+    const [sx, sy] = spouts[at]!
+    const x = HER.x + sx!
+    const level = GLASS.y - 4 - (Phaser.Math.Clamp((this.shown - ICED) / (TEA - ICED), 0, 1) * 0.62 + Phaser.Math.Clamp((this.shown - TEA) / (MILK - TEA), 0, 1) * 0.24) * GLASS.height
+    if (this.shown > MILK) return
+    const tone = this.shown > TEA ? 5 : 2.6
+    stream(this.pour, x, HER.y - sy! - rise, level, 'cha', tone, 8 - high * 2, t)
+    // Drops jump up where it lands.
+    for (let i = 0; i < 7; i++) {
+      const age = (t * 2.6 + i / 7) % 1
+      const way = (hash(i, Math.floor(t * 2.6 + i / 7)) - 0.5) * 46
+      this.pour.fillStyle(tint('cha', tone + 1)).fillRect(Math.round(x + way * age), Math.round(level - Math.sin(age * Math.PI) * (8 + (i % 3) * 5)), 2, 2)
+    }
   }
 
   private ready() {
     document.documentElement.dataset.scene = 'ready'
-    this.wobble = 1
-    this.hint.setVisible(false)
-    const text = this.add.bitmapText(0, 0, 'big', 'Tap to open').setTint(tint('ink', 1))
-    const wide = Math.ceil(text.width) + 48
-    text.setPosition(24, 9)
-    this.open = this.add.container(this.view.cx - Math.round(wide / 2), WORDS - 8, [this.add.image(0, 0, buttonTexture(this, wide, 36, 'mango', 'idle')).setOrigin(0), text])
+    this.readyAt = this.time.now / 1000
+    this.wobble = 0.6
+    const end = this.say('Tap anywhere to continue', 26)!
+    this.finger = this.add.image(end + 10, 4, 'props', 'hand-0').setOrigin(0)
+    this.words.add(this.finger)
+    this.words.setScale(1).setY(WORDS + 44)
+    this.tweens.add({ targets: this.words, y: WORDS, duration: 420, ease: 'Back.out', onUpdate: () => this.words.setY(Math.round(this.words.y)) })
+    this.tweens.add({ targets: this.cup, y: GLASS.y - 9, duration: 130, yoyo: true, ease: 'Quad.out' })
+    this.tweens.add({ targets: this.cat, y: this.cat.y - 10, duration: 140, yoyo: true, repeat: 1, ease: 'Quad.out' })
+    this.fx = new Fx(this, this.add.container())
+    this.fx.petals(this.view, 34)
+    this.fx.show('burst', GLASS.x, GLASS.y - 112, { fps: 14 })
     this.input.once('pointerup', () => {
       this.opened = true
       // Android's browser bars take a fifth of the height, so the first tap hides them.
       if (detectTablet(navigator) === 'android' && canFillScreen()) void fillScreen()
-      this.scene.start(session.welcomed ? 'Title' : 'Welcome')
+      this.goTo(session.welcomed ? 'Title' : 'Welcome')
     })
   }
 }

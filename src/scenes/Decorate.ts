@@ -29,6 +29,8 @@ export class Decorate extends StageScene {
   private panel!: Phaser.GameObjects.Container
   private markers!: Phaser.GameObjects.Container
   private purse!: Chip
+  /** Slides the room to the places that are out of sight. */
+  private look?: Button
   private slot = 'stools'
   /** How far the room has slid up. */
   private lift = 0
@@ -67,17 +69,23 @@ export class Decorate extends StageScene {
     const { save } = session
     this.purse.setText(pesos(save.money))
     this.markers.removeAll(true)
+    this.look?.destroy()
+    const hidden: string[] = []
     for (const [slot, [x, y]] of Object.entries(SPOTS)) {
       const day = Math.min(...DECOR.filter((d) => d.slot === slot).map((d) => d.day))
       if (day > save.day) continue
       const on = slot === this.slot
-      // Markers that the sliding room carries under the top edge wait there.
-      const at = Math.max(y, this.view.top + 14 - this.lift)
-      if (at + this.lift > PANEL - 14) continue
-      const pin = this.add.image(x, at, pinTexture(this, on, Boolean(save.placed[slot])))
+      // Places above the screen or behind the panel are out of sight. The button below brings them back.
+      if (y + this.lift > PANEL - 14 || y + this.lift < this.view.top + 14) {
+        hidden.push(slot)
+        continue
+      }
+      const pin = this.add.image(x, y, pinTexture(this, on, Boolean(save.placed[slot])))
       const touch = this.add.zone(pin.x, pin.y, 34, 34).setInteractive().on('pointerdown', () => (play('tap'), this.choose(slot)))
       this.markers.add([pin, touch])
     }
+    const other = hidden.find((slot) => LOW.has(slot) === (this.lift === 0))
+    if (other) this.look = new Button(this, 522, PANEL - 34, this.lift ? 'Up to the walls' : 'Down to the floor', { width: 112, height: 28, font: 'small', ramp: 'wall', onTap: () => this.choose(other) })
     this.panel.removeAll(true)
     const y = PANEL
     this.panel.add(panel(this, 0, y, 564, 60))

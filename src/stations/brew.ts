@@ -9,7 +9,7 @@ import { shade, tint } from '../render/palette'
 import { Glass } from '../render/pitcher'
 import { Dial } from '../ui/dial'
 import { trayTexture } from '../ui/skin'
-import { BASE_NAMES, carry, Grounds, reach, spout, stand, tray, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
+import { BASE_NAMES, carry, dress, Grounds, reach, spout, stand, tray, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
 
 const RING = { x: 380, y: 228 }
 const BASE = 340
@@ -46,6 +46,7 @@ export class BrewStation extends Phaser.GameObjects.Container implements Station
     tray(kitchen, this, 'stone', 68, 312, 132 + (kitchen.stock.teas.length - 1) * 54, 366)
     tray(kitchen, this, 'slate', 326, 314, 450, 358)
     tray(kitchen, this, 'stone', 494, 318, 586, 360)
+    dress(kitchen, this, this.grounds, [['plant', 616, 292], ['cloth', 604, 398], ['fruit', 100, 402]])
     kitchen.stock.teas.forEach((tea, i) => {
       const jar = add(stand(scene.add.image(98 + i * 54, 334, 'props', `jar-${tea}`), `jar-${tea}`))
       this.grounds.under(jar, 42)

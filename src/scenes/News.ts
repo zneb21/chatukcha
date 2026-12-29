@@ -1,6 +1,7 @@
 import Phaser from 'phaser'
 import { play } from '../audio/audio'
 import { session, settings } from '../game/session'
+import { isAndroidApp } from '../platform/device'
 import { applyUpdate, onUpdate, pwa } from '../platform/pwa'
 import { tint } from '../render/palette'
 import { Button } from '../ui/button'
@@ -32,7 +33,11 @@ export class News extends Phaser.Scene {
     const now = new Button(this, WIDTH - 162, 6, 'Update now', { width: 96, height: 30, onTap: () => {
       now.setText('Updating...').setEnabled(false)
       later.setEnabled(false)
-      void session.keepNow().finally(() => applyUpdate())
+      void session.keepNow().finally(() => {
+        applyUpdate()
+        // The app itself keeps running while the browser downloads the new one.
+        if (isAndroidApp) this.away()
+      })
     } })
     if (this.saved) {
       now.setVisible(false)

@@ -36,7 +36,7 @@ keyPassword=your password
 
 ## Build a release
 
-Raise `versionCode` and `versionName` in `android/app/build.gradle`, then:
+Raise `version` in `package.json`, then:
 
 ```powershell
 pnpm build:android

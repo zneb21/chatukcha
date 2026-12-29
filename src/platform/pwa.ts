@@ -1,5 +1,7 @@
 import { registerSW } from 'virtual:pwa-register'
 import { TUNES } from '../game/files'
+import { downloadRelease, watchReleases } from './apk'
+import { isAndroidApp } from './device'
 
 interface InstallPrompt extends Event {
   prompt(): Promise<unknown>
@@ -23,6 +25,14 @@ let installPrompt: InstallPrompt | null = null
 let update: ((reload?: boolean) => Promise<void>) | null = null
 
 export function startPwa() {
+  // The app is not a website, so it has its own way to hear about new versions.
+  if (isAndroidApp) {
+    watchReleases(() => {
+      pwa.updateReady = true
+      heard.forEach((tell) => tell())
+    })
+    return
+  }
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault()
     installPrompt = event as InstallPrompt
@@ -85,4 +95,4 @@ export async function install() {
   pwa.canInstall = false
 }
 
-export const applyUpdate = () => update?.(true)
+export const applyUpdate = () => (isAndroidApp ? downloadRelease() : void update?.(true))

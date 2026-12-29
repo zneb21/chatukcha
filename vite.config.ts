@@ -1,10 +1,12 @@
 import { defineConfig } from 'vitest/config'
 import { VitePWA } from 'vite-plugin-pwa'
+import app from './package.json' with { type: 'json' }
 
 // `vite build --mode android` makes the copy that goes inside the Android app. It needs no service worker.
 export default defineConfig(({ mode }) => ({
   base: mode === 'android' ? '/' : '/chatukcha/',
   build: { outDir: mode === 'android' ? 'dist-android' : 'dist', target: 'es2023', assetsInlineLimit: 0, chunkSizeWarningLimit: 1800 },
+  define: { __APP_VERSION__: JSON.stringify(app.version) },
   plugins: [
     VitePWA({
       disable: mode === 'android',
@@ -33,7 +35,9 @@ export default defineConfig(({ mode }) => ({
         dontCacheBustURLsMatching: /^assets\/.+-[\w-]{8}\.\w+$/,
         globPatterns: ['**/*.{js,css,html,png,xml,json,m4a,woff}'],
         // The tunes are most of the weight. They are saved right after the game itself, so that it opens offline much sooner.
-        globIgnores: ['**/assets/{music,heat}-*.m4a'],
+        globIgnores: ['**/assets/{music,heat}-*.m4a', 'android/**'],
+        // The download page for the Android app is a page of its own.
+        navigateFallbackDenylist: [/\/android\//],
         runtimeCaching: [{
           urlPattern: /\/assets\/(music|heat)-.+\.m4a$/,
           handler: 'CacheFirst',

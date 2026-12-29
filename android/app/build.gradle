@@ -7,6 +7,10 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// One version for everything: the one in package.json. 1.2.3 becomes 10203, so that later versions always count higher.
+def version = new groovy.json.JsonSlurper().parse(rootProject.file('../package.json')).version
+def numbers = version.tokenize('.')*.toInteger()
+
 // The signing key and its passwords stay on the owner's computer. See docs/ANDROID.md.
 def signing = new Properties()
 def signingFile = rootProject.file('keystore.properties')
@@ -18,8 +22,8 @@ android {
     defaultConfig {
         applicationId "io.github.zneb21.chatukcha"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0.0"
+        versionCode numbers[0] * 10000 + numbers[1] * 100 + numbers[2]
+        versionName version
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

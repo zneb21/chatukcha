@@ -12,3 +12,6 @@ export function file(name: string) {
 }
 
 export const hasFile = (name: string) => `../assets/${name}` in found
+
+/** Addresses of all the music. */
+export const TUNES = Object.entries(found).filter(([name]) => /\/audio\/(music|heat)-/.test(name)).map(([, url]) => url)

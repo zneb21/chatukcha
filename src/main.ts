@@ -1,6 +1,6 @@
 import Phaser from 'phaser'
 import { nowPlaying, startAudio } from './audio/audio'
-import { onUpdate, startPwa } from './platform/pwa'
+import { onSaved, onUpdate, startPwa } from './platform/pwa'
 import { followWindow, measure, spareBattery, zoomFor } from './render/screen'
 import { Credits } from './scenes/Credits'
 import { session } from './game/session'
@@ -37,6 +37,7 @@ const game = new Phaser.Game({
 startAudio(game)
 spareBattery(game)
 onUpdate(() => game.scene.run('News'))
+onSaved(() => game.scene.isActive('News') || game.scene.run('News', { saved: true }))
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) void session.keepNow()
 })

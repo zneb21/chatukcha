@@ -39,9 +39,10 @@ RAMPS = {
 RAMPS["skin1.5"] = (np.array(RAMPS["skin1"]).astype(int) + np.array(RAMPS["skin2"]).astype(int)) // 2
 # name: ramp, step in full sun, texture
 LOOKS = {
-    "spot": ("sun", 8.0, "glow"), "stonefloor": ("slate", 5.0, "slabs"), "greystone": ("slate", 3.0, "concrete"), "ceiling": ("wall", 6.0, "stucco"), "ceiling2": ("wall", 5.2, "stucco"), "wallwarm": ("wall", 5.4, "stucco"), "led": ("sun", 8.0, "glow"), "underglow": ("sun", 7.0, "glow"),
-    "nichelight": ("sun", 6.2, "glow"), "orange": ("orange", 5.0, None), "hole": ("orange", 1.9, None), "slab": ("wood", 6.5, "grain"), "benchtop": ("wall", 6.2, None), "barstone": ("wall", 6.4, "terrazzo"), "leather": ("leather", 6.0, None), "moss": ("grass", 3.2, None),
-    "mossball": ("grass", 3.6, None), "bigleaf": ("grass", 4.8, None), "stoolgreen": ("grass", 3.4, None), "sage": ("leather", 5.2, None), "cushiongrey": ("slate", 4.6, None), "marble": ("pink", 6.0, "veins"),
+    "column": ("orange", 5.9, None), "columnhole": ("orange", 3.1, None), "treeleaf": ("grass", 5.9, None), "hedge": ("grass", 3.6, None), "leafnight": ("teal", 2.4, None),
+    "spot": ("sun", 8.0, "glow"), "stonefloor": ("slate", 5.0, "slabs"), "greystone": ("slate", 4.7, "concrete"), "ceiling": ("wall", 6.2, "stucco"), "ceiling2": ("wall", 5.5, "stucco"), "wallwarm": ("wall", 6.4, "plaster"), "led": ("sun", 8.0, "glow"), "underglow": ("sun", 7.0, "glow"),
+    "nichelight": ("sun", 6.2, "glow"), "orange": ("orange", 5.0, None), "hole": ("orange", 1.9, None), "slab": ("wood", 6.5, "grain"), "benchtop": ("wall", 6.2, None), "barstone": ("wall", 6.4, "terrazzo"), "leather": ("leather", 6.5, None), "moss": ("grass", 3.2, None),
+    "mossball": ("grass", 4.3, None), "bigleaf": ("grass", 4.6, None), "stoolgreen": ("grass", 3.4, None), "sage": ("leather", 5.2, None), "cushiongrey": ("slate", 4.6, None), "marble": ("pink", 6.0, "veins"),
     "floor": ("wood", 6.3, "planks"), "top": ("wood", 6.6, "grain"), "wood": ("wood", 6.0, "grain"), "slat": ("wood", 6.4, "slats"), "darkwood": ("dark", 6.2, "grain"),
     "bent": ("dark", 5.2, None), "pale": ("wood", 7.3, "grain"), "wall": ("wall", 6.2, "plaster"), "panel": ("teal", 4.4, "boards"), "teal": ("teal", 6.0, None), "tealdeep": ("teal", 4.2, None),
     "board": ("teal", 3.4, None), "chalk": ("wall", 7.6, None), "white": ("wall", 7.8, None), "steel": ("slate", 5.4, None), "gold": ("gold", 5.6, None), "leaf": ("grass", 4.4, None),
@@ -63,6 +64,19 @@ def noise(*cells, seed=0):
     return (h % 10007) / 10007
 
 
+def clouds(u, v, seed, size=1.0):
+    """Soft patches, from about -1 to 1. Cut into steps they look like hand-worked plaster."""
+    total = 0.0
+    for k, (wide, part) in enumerate(((1.0, 0.6), (0.45, 0.28), (0.2, 0.12))):
+        a, b = u / (size * wide), v / (size * wide)
+        i, j = np.floor(a), np.floor(b)
+        s, t = a - i, b - j
+        s, t = s * s * (3 - 2 * s), t * t * (3 - 2 * t)
+        at = lambda di, dj: noise(i + di, j + dj, seed=seed + k)
+        total = total + part * ((at(0, 0) * (1 - s) + at(1, 0) * s) * (1 - t) + (at(0, 1) * (1 - s) + at(1, 1) * s) * t)
+    return total * 2 - 1
+
+
 def strokes(along, across, seed, length=11):
     """Grain drawn as short dashes of uneven length, one pixel high."""
     row = np.floor(across)
@@ -82,14 +96,14 @@ def texture(kind, p, n, who):
     if kind == "slabs":
         u, v = np.mod(x + np.floor(y / 62) * 47, 94), np.mod(y, 62)
         t = (noise(np.floor((x + np.floor(y / 62) * 47) / 94), np.floor(y / 62), seed=41) - 0.5) * 0.9
-        cloud = noise(np.floor(x / 9 + noise(np.floor(y / 5), seed=42) * 9), np.floor(y / 5), seed=43)
-        return np.where((u < 1) | (v < 2), -1.2, np.where((u < 2) | (v < 4), 0.7, t + np.select([cloud > 0.88, cloud < 0.1], [0.55, -0.55], 0)))
+        cloud = clouds(x + 400, y / 2 + 400, 43, 34)
+        return np.where((u < 1) | (v < 2), -0.9, np.where((u < 2) | (v < 4), 0.5, t * 0.7 + np.select([cloud > 0.3, cloud < -0.34], [0.5, -0.5], 0)))
     if kind == "concrete":
-        cloud = noise(np.floor(x / 8 + noise(np.floor(z / 3), seed=44) * 8), np.floor(z / 3), seed=45)
-        return np.select([cloud > 0.94, cloud < 0.06], [0.6, -0.6], 0) + np.where(np.mod(x, 70) < 1, -1.2, 0)
+        cloud = clouds(x + 400, z + 400, 45, 26)
+        return np.where(cloud > 0.36, 0.4, 0) + np.where(np.mod(x, 70) < 1, -1.2, 0)
     if kind == "stucco":
-        cloud = noise(np.floor(x / 12 + noise(np.floor(z / 2), seed=46) * 12), np.floor(z / 2), seed=47)
-        return np.select([cloud > 0.95, cloud < 0.04], [0.4, -0.45], 0)
+        cloud = clouds(x * 0.6 + 400, z + y * 0.5 + 400, 47, 38)
+        return np.where(cloud > 0.34, 0.5, 0)
     if kind == "terrazzo":
         return np.zeros_like(x)
     if kind == "veins":
@@ -155,7 +169,9 @@ def texture(kind, p, n, who):
         t = np.select([u < 1, u < 2], [-2.2, 1.0], 0) + (noise(np.floor(x / 17), seed=4) - 0.5) * 0.8
         return t + np.where(noise(np.floor(x), np.floor(z / 9), seed=14) > 0.965, -0.7, 0)
     if kind == "plaster":
-        return np.zeros_like(x)
+        # Lime plaster, rubbed by hand: wide pale patches with clean borders.
+        cloud = clouds(x * 0.7 + 400, z + 400, 51, 46)
+        return np.where(cloud > 0.3, 0.5, 0)
     if kind == "tiles":
         row = np.floor(z / 13)
         u = np.mod(x + row % 2 * 15, 30)
@@ -250,12 +266,15 @@ def paint(d, time="morning", swap=None, lamps=(), seed=0, edge=True, post=None):
     plaster = np.isin(who, np.nonzero(np.isin(names, ["wall", "wallwarm", "ceiling", "ceiling2"]))[0] + 1)
     halo = np.zeros((h, w))
     if led.any():
-        near = np.full((h, w), 99.0)
+        # A margin keeps the light of one side from coming back in at the other.
+        led = np.pad(led, 24)
+        near = np.full(led.shape, 99.0)
         for r in range(1, 23):
             ring = led.copy()
             for a in np.linspace(0, 2 * np.pi, 28, endpoint=False):
                 ring |= np.roll(led, (round(r * np.sin(a)), round(r * np.cos(a))), (0, 1))
             near = np.where(ring & (near > r), r, near)
+        near = near[24:-24, 24:-24]
         reach = 1.25 if time == "evening" else 1.0
         halo = np.select([near < 4 * reach, near < 9 * reach, near < 16 * reach], [2.0, 1.2, 0.5], 0) * plaster
         ramp[halo > 0] = keys.index("sun")

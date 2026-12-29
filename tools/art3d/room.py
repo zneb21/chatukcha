@@ -54,13 +54,27 @@ def building():
     # The ceiling comes down towards us in two waves, each with light along its edge.
     for y, dz, mat in ((BACK - 26, 0, "ceiling"), (BACK - 60, 34, "ceiling2")):
         xs = [X0 + i * 8 for i in range((X1 - X0) // 8 + 1)]
-        v = [(x, y, wave(x + dz * 3) + dz) for x in xs] + [(x, y, 440) for x in xs] + [(x, y + 30, wave(x + dz * 3) + dz) for x in xs]
+        v = [(x, y, wave(x) + dz) for x in xs] + [(x, y, 440) for x in xs] + [(x, y + 30, wave(x) + dz) for x in xs]
         n = len(xs)
         mesh(v, [(i, i + 1, n + i + 1, n + i) for i in range(n - 1)] + [(i, 2 * n + i, 2 * n + i + 1, i + 1) for i in range(n - 1)], mat, True)
-        tube("led", [(x, y - 1.6, wave(x + dz * 3) + dz + 5) for x in xs], 1.7)
+        tube("led", [(x, y - 1.6, wave(x) + dz + 5) for x in xs], 1.7)
     for x in (-300, -196, -78, 40, 170, 282):
-        z = wave(x + 102) + 34 + 27
+        z = wave(x) + 34 + 27
         disc("spot", x, BACK - 61, z, 4, 0.4)
+    # Small spotlights, and the ribbons of light that run down the walls in tall round arches.
+    for x in (-128, 6, 112, 236):
+        z = wave(x) + 30
+        lathe("cream", x, BACK - 64, z, [(4.4, 0), (4.4, 13)], 16)
+        lathe("spot", x, BACK - 64, z - 0.8, [(3.4, 0), (3.4, 0.8)], 16)
+    for x0, x1, top in ARCHES:
+        r = 46
+        inside = [(x1, 84)] + [(x1 - r + r * math.cos(math.radians(a)), top - r + r * math.sin(math.radians(a))) for a in range(0, 91, 9)] + [(x0 + r + r * math.cos(math.radians(a)), top - r + r * math.sin(math.radians(a))) for a in range(90, 181, 9)] + [(x0, 84)]
+        plate("wallwarm", inside, BACK - 2.4, 2.4)
+        tube("led", [(x, BACK - 4, z) for x, z in inside], 1.7)
+
+
+# Left, right and top of every arch on the back wall.
+ARCHES = ((-168, 34, 238), (204, 338, 244))
 
 
 # The glass, and what stands in front of it. src/render/street.ts draws the passers-by in the same panes.
@@ -78,7 +92,8 @@ def window(time):
         for cx, cz, r in ((46, 176, 8), (57, 179, 10), (69, 175, 8), (112, 186, 6), (121, 188, 8), (131, 185, 6)):
             disc("cloud", x0 + cx, y - 0.3, z0 + cz, r, 0.2)
             box("cloud", x0 + cx - r, y - 0.3, z0 + cz - r, 2 * r, 0.2, r * 0.8)
-    houses = ((0, 34, 118, "blossom"), (34, 28, 144, "enamel"), (62, 36, 104, "mango"), (98, 24, 134, "cream"), (122, 28, 112, "tangerine"))
+    # A quiet street behind a hedge: pale houses far away, slim trees close by.
+    houses = ((0, 40, 104, "cream"), (40, 34, 122, "slate:7.2"), (74, 42, 92, "wall:6.6"), (116, 34, 112, "cream"))
     for i, (bx, bw, bh, m) in enumerate(houses):
         box(m, x0 + bx, y - 0.6, z0, bw, 0.6, bh)
         box("cream", x0 + bx - 1, y - 1, z0 + bh, bw + 2, 1, 3)
@@ -89,10 +104,15 @@ def window(time):
         for a in range(bw // 5):
             box(("red", "white")[a % 2] if i % 2 else ("teal", "white")[a % 2], x0 + bx + a * 5, y - 1.6, z0 + 42, 5, 1, 8)
         box("glowwarm" if time == "evening" else "blue", x0 + bx + 4, y - 1, z0 + 14, bw - 8, 0.4, 24)
-    # A street tree, so the view is green.
-    if time != "evening":
-        tube("bark", [(x0 + 88, y - 3, z0), (x0 + 90, y - 3, z0 + 70)], 2)
-        bush("leaf", x0 + 90, y - 4, z0 + 88, 20, 90, 10, 6, 21)
+    dark = time == "evening"
+    for i, (tx, h, lean) in enumerate(((20, 112, 5), (74, 128, -6), (132, 104, 4))):
+        tube("bark", [(x0 + tx, y - 3, z0), (x0 + tx + lean * 0.4, y - 3, z0 + h * 0.6), (x0 + tx + lean, y - 3, z0 + h)], 1.8)
+        for j, (dx, dz, r) in enumerate(((-15, 0.72, 12), (14, 0.78, 12), (-4, 0.9, 14), (9, 1.02, 11), (-12, 1.0, 9))):
+            if x0 + 14 < x0 + tx + dx < x1 - 12:
+                bush("leafnight" if dark else "treeleaf", x0 + tx + dx, y - 4, min(z0 + h * dz, z1 - 22), r, 42, 7.5, 5, 21 + i * 9 + j, 0.7)
+    for i in range(13):
+        bush("leafnight" if dark else "hedge", x0 + 8 + i * 11.4, y - 5, z0 + 50, 9, 48, 7, 5, 90 + i, 0.8)
+        box("leafnight" if dark else "hedge", x0 + 2 + i * 11.4, y - 4, z0 + 12, 12, 1, 36, -0.8 + (i % 3) * 0.3)
     box("stone", x0, y - 1.8, z0, x1 - x0, 0.6, 12)
     ring = round_rect(*GLASS, 26)
     tube("cream", [(x, y - 5, z) for x, z in ring], 4, True)
@@ -105,19 +125,21 @@ def window(time):
         box("steel", x, BACK - 26, 0, 3, 3, 58)
 
 
-COLUMNS = (46, 176)
+COLUMNS = (42, 172)
+WIDE = 31
 
 
 def columns():
     """Orange, and full of round holes."""
-    y, w = BACK - 40, 24
+    y, w = BACK - 40, WIDE
     for x in COLUMNS:
-        box("orange", x, y, 0, w, 36, 246)
-        for r in range(20):
+        box("column", x, y, 0, w, 36, 246)
+        for r in range(17):
             for c in range(2):
-                hx, hz = x + 6.6 + c * 10.8, 9 + r * 12
-                disc("hole", hx, y - 0.3, hz, 4.1, 0.3)
-                mesh([(hx - 3.6, y - 0.5, hz - 1.6), (hx, y - 0.5, hz - 4.1), (hx + 3.6, y - 0.5, hz - 1.6), (hx, y - 0.5, hz - 2.6)], [(0, 1, 2, 3)], "orange", False, 1.2)
+                hx, hz = x + 8.2 + c * 14.6, 10 + r * 14.4
+                disc("columnhole", hx, y - 0.3, hz, 5.6, 0.3)
+                # Light falls on the far wall of every hole, and on its lower lip.
+                mesh([(hx + 5.2 * math.cos(math.radians(a)), y - 0.5, hz + 5.2 * math.sin(math.radians(a))) for a in range(190, 351, 16)] + [(hx + 4.4 * math.cos(math.radians(a)), y - 0.5, hz + 1.6 + 4.6 * math.sin(math.radians(a))) for a in range(350, 189, -16)], [tuple(range(22))], "column", False, 1.4)
     box("wallwarm", COLUMNS[0] + w, BACK - 1, 0, COLUMNS[1] - COLUMNS[0] - w, 1, 260)
 
 
@@ -313,7 +335,7 @@ def bench(style):
 
 def planter(style):
     """The box between the orange columns."""
-    x0, x1, y = COLUMNS[0] + 26, COLUMNS[1] - 2, BACK - 34
+    x0, x1, y = COLUMNS[0] + WIDE + 1, COLUMNS[1] - 1, BACK - 34
     box("cream", x0, y, 0, x1 - x0, 32, 66)
     box("greystone", x0, y - 1, 64, x1 - x0, 34, 4)
     if style == "moss":
@@ -329,7 +351,11 @@ def planter(style):
         for _ in range(16):
             ball(rnd.choice(["blossom", "mango", "white", "tangerine"]), rnd.uniform(x0 + 6, x1 - 6), y + rnd.uniform(-1, 6), rnd.uniform(72, 84), 3)
     if style == "moss":
-        big_leaves(x0 + 6, x1 - 6, y + 20, 74, 10, 50)
+        # Lamps hide in the moss and light the leaves from below.
+        for i in range(4):
+            lathe("glowwarm", x0 + 13 + i * (x1 - x0 - 26) / 3, y + 8, 70, [(3.4, 0), (4.6, 7), (0.1, 7.2)], 16)
+            lathe("steel", x0 + 13 + i * (x1 - x0 - 26) / 3, y + 8, 62, [(3, 0), (4.6, 9)], 16)
+        big_leaves(x0 + 8, x1 - 8, y + 16, 72, 8, 74)
 
 
 def big_leaves(x0, x1, y, z, count, size):
@@ -337,31 +363,40 @@ def big_leaves(x0, x1, y, z, count, size):
     rnd = random.Random(12)
     for i in range(count):
         x = x0 + (x1 - x0) * i / max(1, count - 1)
-        s = size * rnd.uniform(0.75, 1.15)
-        lean = rnd.uniform(-0.5, 0.5)
-        tip = [(0, 0), (-0.13, 0.3), (-0.17, 0.55), (-0.1, 0.82), (0, 1), (0.1, 0.82), (0.17, 0.55), (0.13, 0.3)]
-        at = lambda u, w: (x + s * (u + lean * w), y - (6 if i % 2 else 0) - 5 * w, z + s * w)
-        left = [at(u, w) for u, w in tip[:5]]
-        right = [at(u, w) for u, w in [tip[0]] + tip[4:]]
-        quad("bigleaf", left, 0.9 + (i % 3) * 0.2)
-        quad("bigleaf", right[::-1], -0.4 + (i % 3) * 0.2)
-        tube("leafstem", [at(0, 0), at(0, 0.95)], 0.5)
+        s = size * rnd.uniform(0.7, 1.12)
+        lean = (i / max(1, count - 1) - 0.5) * 0.44 + rnd.uniform(-0.1, 0.1)
+        # A bare stalk, then a broad blade that bends over at the tip. One half is in the light.
+        stalk = 0.3
+        spine = lambda w: (lean * w * w * 1.25, w - 0.22 * abs(lean) * w * w)
+        at = lambda u, w: (x + s * (spine(w)[0] + u), y - (7 if i % 2 else 0) - 4 * w, z + s * spine(w)[1])
+        rows = [stalk + (1 - stalk) * k / 9 for k in range(10)]
+        wide = [0.18 * math.sin(math.pi * (k / 9) ** 0.72) for k in range(10)]
+        for side, up in ((-1, 1.3), (1, 0.0)):
+            for k in range(9):
+                # The foot of the leaf catches the lamp in the moss.
+                glow = 0.9 if k < 2 else 0.4 if k < 4 else 0
+                quad("bigleaf", [at(0, rows[k]), at(side * wide[k], rows[k]), at(side * wide[k + 1], rows[k + 1]), at(0, rows[k + 1])][:: -side], up + glow + (i % 3) * 0.25 - 0.3)
+        tube("leafstem", [at(0, w / 10 * 0.96) for w in range(11)], 0.55)
 
 
 def tree(style):
     """Slim trees that grow out of the island."""
-    mat = {"olive": "leaf", "blossom": "blossom", "maple": "maple"}[style]
-    for k, (x, y, h) in enumerate(((-66, 268, 104), (70, 262, 92), (22, 286, 86))):
+    mat = {"olive": "treeleaf", "blossom": "blossom", "maple": "maple"}[style]
+    for k, (x, y, h) in enumerate(((-84, 266, 112), (44, 262, 104), (-10, 288, 146))):
         z = 46
-        stems = ((-20, 0.86), (-5, 1.0), (13, 0.9), (26, 0.7))
         rnd = random.Random(k + 4)
-        for i, (dx, f) in enumerate(stems):
-            path = [(x + dx * 0.15, y, z), (x + dx * 0.4, y, z + h * f * 0.35), (x + dx * 0.75, y - 1, z + h * f * 0.7), (x + dx, y - 2, z + h * f)]
-            tube("bark", path, 1.1)
+        for i, (dx, f) in enumerate(((-24, 0.84), (3, 1.0), (25, 0.78))):
+            bend = lambda t: (x + dx * (0.12 + 0.88 * t ** 1.4) + 3 * math.sin(t * 5 + i), y - 2 * t, z + h * f * t)
+            tube("bark", [bend(t / 10) for t in range(11)], 1.25)
+            # Every twig carries its own flat cloud, with air between them.
             for j in range(5):
-                t = 0.42 + j * 0.15
-                px, pz = x + dx * (0.2 + 0.8 * t), z + h * f * t
-                bush(mat, px + rnd.uniform(-9, 9), y - 3, pz, 9.5, 30, 8.5, 5, 50 + i * 7 + j + k * 40, 0.55, 0.2)
+                t = 0.44 + j * 0.14
+                side = -1 if (j + i) % 2 else 1
+                sx, sy, sz = bend(t)
+                ex, ez = sx + side * rnd.uniform(9, 17) * (1.25 - t * 0.6), sz + rnd.uniform(5, 10)
+                tube("bark", [(sx, sy, sz), ((sx + ex) / 2, sy - 1, sz + 2), (ex, sy - 2, ez)], 0.6)
+                bush(mat, ex, sy - 3, ez, 8.4, 30, 6.4, 4.6, 50 + i * 7 + j + k * 40, 0.42, 0.12)
+            bush(mat, *bend(1.0), 8, 30, 6.4, 4.6, 400 + i + k * 9, 0.5, 0.12)
 
 
 def rug(style):
@@ -432,22 +467,29 @@ def shelf(style):
 
 
 def sign(style):
-    """A round lit sign with our own tuk-tuk, seen from the front."""
-    ring, body = {"mango": ("led", "orange"), "teal": ("led", "teal"), "pink": ("led", "pink")}[style]
-    x, y, z, r = -52, BACK - 6, 190, 33
-    disc("cream", x, y, z, r, 5)
-    tube(ring, [(x + (r - 2) * math.cos(a * math.tau / 60), y - 1, z + (r - 2) * math.sin(a * math.tau / 60)) for a in range(60)], 1.6, True)
-    put = lambda m, x0, z0, x1, z1, c, k: plate(m, round_rect(x + x0, z + z0, x + x1, z + z1, c, 4), y - 2 - k, 1)
-    put(body, -17, -13, 17, 21, 8, 0)
-    put("cream", -13, 6, 13, 17, 5, 1)
-    put("blue", -11, 7.6, 11, 15.6, 4, 2)
-    put("cream", -17, -1, 17, 3, 1.5, 1)
-    for s in (-1, 1):
-        disc("cream", x + s * 11, y - 4, z - 6, 4.4, 1)
-        disc("glowwarm", x + s * 11, y - 5, z - 6, 3, 1)
-        put("black", s * 13 - 3, -20, s * 13 + 3, -12, 1.5, 0)
-    put("black", -4, -21, 4, -6, 3, 2)
-    put(body, -6, -9, 6, 0, 3, 3)
+    """A ring of light on the wall with our own tuk-tuk in it, drawn in one line like a neon tube, driving past."""
+    line = {"mango": "led", "teal": "glowteal", "pink": "glowpink"}[style]
+    x, y, z, r = -66, BACK - 7, 182, 37
+    turn = lambda cx, cz, q, a0=0, a1=360, n=40: [(x + cx + q * math.cos(math.radians(a0 + (a1 - a0) * i / n)), y, z + (cz + q * math.sin(math.radians(a0 + (a1 - a0) * i / n))) / 0.866) for i in range(n + 1)]
+    path = lambda *points: [(x + a, y, z + b / 0.866) for a, b in points]
+    # Every tube has an orange edge, so that the light stands out from the pale wall.
+    edge = {"mango": "orange:6:", "teal": "teal:5.4:", "pink": "pink:4.6:"}[style]
+
+    def tube(mat, points, wide, closed=False):
+        kit.tube(mat, points, wide, closed)
+        kit.tube(edge, [(a, b + 3, c) for a, b, c in points], wide + 1.1, closed)
+
+    tube(line, turn(0, 0, r)[:-1], 2.1, True)
+    # The roof, the windscreen and the long body, then two wheels and a lamp.
+    tube(line, path((-25, 17), (-20, 20), (16, 20), (22, 15), (-25, 15)), 1.5, True)
+    tube(line, path((19, 14), (25, -2), (27, -9), (23, -12)), 1.5)
+    tube(line, path((8, -12), (-10, -12)), 1.5)
+    tube(line, path((-25, -12), (-27, -8), (-26, 1), (-6, 1), (-3, -5), (9, -5), (12, 1), (24, 1)), 1.5)
+    tube(line, path((-22, 14), (-23, 2)), 1.3)
+    tube(line, path((-4, 14), (-5, 2)), 1.3)
+    for cx in (-17.5, 15.5):
+        tube(line, turn(cx, -13, 6.6)[:-1], 1.5, True)
+        disc(line, x + cx, y - 1, z - 15, 1.7, 1)
 
 
 def mural(style):

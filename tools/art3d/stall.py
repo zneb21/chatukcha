@@ -18,8 +18,10 @@ RISE = 60  # where the front edge of the counter is on the sheet, from the botto
 DEEP = 124
 WALL = DEEP + 70
 STEPS = 10
-# Her hand at each height of the pull: elbow, wrist and how far the pitcher is tipped.
-PULL = [((-63 - 3 * t, -20 - 4 * t, 58 + 44 * t), (-67 + 9 * t, -32, 104 + 57 * t), 66 + 10 * t) for t in (i / (STEPS - 1) for i in range(STEPS))]
+# Her hand at each height of the pull: elbow, wrist and how far the pitcher is tipped. It never goes below the rim.
+PULL = [((-66 + 2 * t, -22 - 3 * t, 70 + 52 * t), (-57 + 7 * t, -32, 121 + 62 * t), 47 + 13 * t) for t in (i / (STEPS - 1) for i in range(STEPS))]
+# The milk comes from its own small jug, and she only tips it.
+MILK = [((-66, -23, 80 + 5 * t), (-60, -32, 133 + 8 * t), 26 + 34 * t) for t in (i / 4 for i in range(5))]
 
 
 # Where the big glass stands on the counter.
@@ -187,8 +189,21 @@ def cat(k):
     limb("ginger:7.4:", soft(tail)[-14:], 3.8, 3.4)
 
 
-def hold(look, side, lean, elbow, wrist, tip, reach=1.0):
-    """An arm with a steel pitcher in its fist. Returns where the tea leaves the spout."""
+def jug():
+    """Cream enamel with an orange band and a cow's worth of milk."""
+    from kit import lathe, mesh, tube
+
+    coat, dark = "wall:7.2", "orange:5.4"
+    lathe(coat, 0, 0, 0, [(15, 0), (18, 3), (20, 14), (19, 27), (15, 38), (16, 45), (17, 46), (15.6, 46.6), (13.6, 38), (0.1, 36)])
+    lathe(dark, 0, 0, 13, [(20.2, 0), (20.4, 7)])
+    lathe(dark, 0, 0, 45.4, [(17.4, 0), (17.4, 1.8)])
+    mesh([(-15, -8, 45), (-15, 8, 45), (-28, 0, 49), (-15, 0, 32)], [(0, 2, 1), (0, 3, 2), (1, 2, 3)], coat)
+    lathe("white:8.6:", 0, 0, 41, [(14.6, 0), (0.1, 0.4)])
+    tube(dark, [(16, 0, 41), (28, 0, 42), (33, 0, 36), (32, 0, 20), (27, 0, 13), (18, 0, 12)], 2.6)
+
+
+def hold(look, side, lean, elbow, wrist, tip, model=None, lip=(-32, 0, 52)):
+    """An arm with a pitcher in its fist. Returns where the drink leaves the spout."""
     import bpy
     import folk
     from mathutils import Matrix, Vector
@@ -197,11 +212,11 @@ def hold(look, side, lean, elbow, wrist, tip, reach=1.0):
     import tools
 
     before = {o.name for o in bpy.data.objects}
-    tools.steel()
+    (model or tools.steel)()
     # Its handle, at the right of the pitcher, lies in the hand.
-    m = Matrix.Translation(Vector(wrist) + Vector((-2, -5, 1))) @ Matrix.Rotation(math.radians(-tip), 4, "Y") @ Matrix.Scale(0.92 * reach, 4) @ Matrix.Translation((-33, 0, -28))
+    m = Matrix.Translation(Vector(wrist) + Vector((-2, -5, 1))) @ Matrix.Rotation(math.radians(-tip), 4, "Y") @ Matrix.Scale(0.92, 4) @ Matrix.Translation((-33, 0, -28))
     moved(before, m)
-    return m @ Vector((-32, 0, 52))
+    return m @ Vector(lip)
 
 
 def main():
@@ -238,6 +253,13 @@ def main():
             at = turn @ hold(look, -1, lean, elbow, wrist, tip)
             folk.shift(folk.objects(), turned)
             capture(out / f"pull-{i}", (-150, -26, 176, 250), folk.SUNS, folk.PITCH, 3)
+            spouts.append([round(at.x, 1), round(at.y * math.sin(folk.PITCH) + at.z * math.cos(folk.PITCH), 1)])
+        for i, (elbow, wrist, tip) in enumerate(MILK):
+            folk.clear(folk.objects())
+            kit.MATERIALS.clear()
+            at = turn @ hold(look, -1, lean, elbow, wrist, tip, model=jug, lip=(-28, 0, 49))
+            folk.shift(folk.objects(), turned)
+            capture(out / f"milk-{i}", (-150, -26, 176, 250), folk.SUNS, folk.PITCH, 3)
             spouts.append([round(at.x, 1), round(at.y * math.sin(folk.PITCH) + at.z * math.cos(folk.PITCH), 1)])
         for i, s in enumerate((0, 1)):
             folk.clear(folk.objects())

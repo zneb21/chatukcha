@@ -85,7 +85,7 @@ export class Signature extends StageScene {
     label(this, 252, y + 226, `Sells for ${pesos(CREATION_PRICE)} in the large cup`, { ramp: 'stone', step: 1 })
     tray({ scene: this }, this.add.container(), 'slate', CUP.x - 58, CUP.y - 26, CUP.x + 58, CUP.y + 14)
     this.pantry = this.add.container()
-    this.cup = new CupView(this, CUP.x, CUP.y, 'giant', { layers: [] })
+    this.cup = new CupView(this, CUP.x, CUP.y, 'giant', { layers: [] }).wake()
     this.fx = new Fx(this, this.add.container())
     show()
     new Button(this, 500, 410, 'Put it on the menu', { ramp: 'mango', height: 32, onTap: () => {
@@ -116,6 +116,7 @@ export class Signature extends StageScene {
     const cup = idealCup(drink, { drinkId: drink.id, size: 'L', sugar: 'signature', ice: 'regular' })
     this.cup.look = { ...lookOf({ ...cup, sealed: false }), straw: 'mango' }
     this.cup.repaint()
+    this.cup.live?.jolt(1.5)
     const tone = mixTone(cup.mix!)
     this.fx.spray(CUP.x, CUP.y - 116, tone.ramp, tone.tone, 12, { spread: 50, up: 90 })
     this.tweens.killTweensOf(this.cup)
@@ -126,5 +127,6 @@ export class Signature extends StageScene {
   update(_time: number, delta: number) {
     this.clock += delta
     this.fx.update(delta)
+    this.cup.tick(delta / 1000)
   }
 }

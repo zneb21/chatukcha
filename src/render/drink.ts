@@ -27,7 +27,7 @@ const toneOf = (milk: number) => 1.75 + 5.15 * Math.pow(Math.max(0, milk), 0.74)
 const hill = (x: number, wide: number) => (Math.abs(x) < wide ? (1 - (x / wide) ** 2) ** 2 : 0)
 const ink = (tone: number) => TEA[Math.max(0, Math.min(TEA.length - 1, Math.round(tone)))]!
 
-interface Cube {
+export interface Cube {
   x: number
   y: number
   z: number
@@ -85,34 +85,43 @@ export class Drink {
   /** Height of the drink, and how high it can stand. */
   level = 0
   readonly brim: number
-  private milk = 0
-  private links: Link[] = []
-  private beads: Bead[] = []
-  private bubbles: Bead[] = []
-  private froth: { x: number; z: number; size: number; life: number; cream: boolean }[] = []
-  private sweat: { a: number; y: number; size: number; slide: number }[] = []
-  private wave: Float32Array
-  private speed: Float32Array
-  private readonly n: number
+  protected milk = 0
+  protected links: Link[] = []
+  protected beads: Bead[] = []
+  protected bubbles: Bead[] = []
+  protected froth: { x: number; z: number; size: number; life: number; cream: boolean }[] = []
+  protected sweat: { a: number; y: number; size: number; slide: number }[] = []
+  protected wave: Float32Array
+  protected speed: Float32Array
+  protected readonly n: number
   /** The cells of the surface, each followed by its four neighbours. */
-  private readonly table: Int32Array
-  private clock = 0
-  private spare = 0
-  private count = 0
-  private landing: { x: number; force: number; milk: boolean } | null = null
+  protected readonly table: Int32Array
+  protected clock = 0
+  protected spare = 0
+  protected count = 0
+  protected landing: { x: number; force: number; milk: boolean } | null = null
+  /** How fast everything in the glass goes round, in turns of the hand. It dies down by itself. */
+  whirl = 0
+  /** Speed at which liquid leaves the jug. */
+  protected fall = 46
+  /** Height of whatever lies at the bottom. Ice rests on it. */
+  protected bed = 0
   /** The straw: how far it has come down (0 to 1) and where its foot is. */
   straw: { down: number; x: number; z: number } | null = null
-  private strawBefore = 0
+  protected strawBefore = 0
 
   constructor(
     readonly shape: Glass = TUMBLER,
     readonly head = 96,
     readonly cube = 21,
+    /** Thickness of the bottom, and the space that stays free under the rim. */
+    readonly base = BASE,
+    space = 9,
   ) {
     this.width = shape.top + SIDE * 2
     this.height = head + shape.height + FOOT
     this.foot = { x: Math.floor(this.width / 2), y: head + shape.height - 1 }
-    this.brim = shape.height - BASE - 9
+    this.brim = shape.height - base - space
     this.fluid = new Fluid(shape.top - 4, this.brim + 4)
     this.n = shape.top >> 1
     this.wave = new Float32Array(this.n * this.n)
@@ -133,7 +142,7 @@ export class Drink {
   /** Inner radius at a height. */
   half(y: number) {
     const { top, bottom, height } = this.shape
-    return (bottom + ((top - bottom) * (y + BASE)) / height) / 2 - 2
+    return (bottom + ((top - bottom) * (y + this.base)) / height) / 2 - 2
   }
 
   /** How much tea and milk the glass holds, as parts of a full one. */
@@ -157,33 +166,39 @@ export class Drink {
     }
   }
 
+  /** Whether anything inside still swirls. A calm drink costs nothing. */
+  protected get mixing() {
+    return true
+  }
+
   step(dt: number, pour: Pour | null) {
     this.spare = Math.min(0.1, this.spare + dt)
     while (this.spare >= 1 / 60) {
       this.spare -= 1 / 60
       this.count++
       this.tick(1 / 60, pour)
-      if (this.count % 2 === 0) this.fluid.step(1 / 30)
+      if (this.count % 2 === 0 && this.mixing) this.fluid.step(1 / 30)
     }
   }
 
-  private tick(dt: number, pour: Pour | null) {
+  protected tick(dt: number, pour: Pour | null) {
     this.clock += dt
     this.flow(dt, pour)
     this.mingle(dt)
     this.ice(dt)
+    this.whirl *= 1 - 0.75 * dt
     this.ripple()
     this.scatter(dt)
     this.chill()
   }
 
   /** The stream is a chain of small pieces, each falling on its own. It thins as it speeds up, and ends in drops. */
-  private flow(dt: number, pour: Pour | null) {
+  protected flow(dt: number, pour: Pour | null) {
     const { links } = this
     if (pour) {
       const last = links.at(-1)
       const first = !last || last.y < pour.y - 40
-      links.push({ x: pour.x, y: pour.y, vx: -6, vy: -46, width: pour.width, milk: pour.milk, first })
+      links.push({ x: pour.x, y: pour.y, vx: -6, vy: -this.fall, width: pour.width, milk: pour.milk, first })
     }
     this.landing = null
     for (const link of links) {
@@ -199,13 +214,13 @@ export class Drink {
   }
 
   /** The first thing a stream meets at `x`: the drink, or a cube that sticks out of it. */
-  private floorAt(x: number) {
+  protected floorAt(x: number) {
     let top = this.level
     for (const c of this.cubes) if (Math.abs(c.x - x) < this.cube * 0.45 && Math.abs(c.z + 4) < this.cube * 0.5) top = Math.max(top, c.y + this.cube * 0.4)
     return top
   }
 
-  private land(link: Link) {
+  protected land(link: Link) {
     const force = Math.min(1, -link.vy / 420) * (link.width / 7)
     const x = Math.max(-this.half(this.level) + 6, Math.min(this.half(this.level) - 6, link.x))
     this.landing = { x, force, milk: link.milk }
@@ -222,17 +237,17 @@ export class Drink {
     if (this.level > 8 && hash(k, 16) < 0.6) this.bubbles.push({ x: x + (hash(k, 17) - 0.5) * 8, y: this.level - 4 - hash(k, 18) * 10, z: hash(k, 19) * 26, vx: (hash(k, 20) - 0.5) * 30, vy: -70 * force, vz: 0, size: hash(k, 21) > 0.6 ? 2 : 1, milk: false, age: 0 })
   }
 
-  private foam(x: number, z: number) {
+  protected foam(x: number, z: number) {
     if (this.froth.length >= 120) return
     const k = this.count
     this.froth.push({ x, z, size: 1.45 + hash(k, 32) * 1.9, life: 3 + hash(k, 33) * 10, cream: this.milk > 0.03 })
   }
 
-  private column(x: number, y: number) {
+  protected column(x: number, y: number) {
     return ((x / this.half(Math.max(0, y)) + 1) / 2) * this.fluid.w
   }
 
-  private mingle(dt: number) {
+  protected mingle(dt: number) {
     const { fluid } = this
     const owed = this.milk * this.brim - fluid.amount()
     if (owed > 0.02 && this.level > 6) {
@@ -253,7 +268,7 @@ export class Drink {
     if (this.straw.down >= 1 && Math.abs(vx) > 20) this.poke(this.straw.x, this.straw.z, Math.min(30, Math.abs(vx)) * 0.35, 1)
   }
 
-  private ice(dt: number) {
+  protected ice(dt: number) {
     const { cubes, cube, level } = this
     const r = cube * 0.57
     for (const c of cubes) {
@@ -270,6 +285,13 @@ export class Drink {
         c.vx += (stream.x * 0.5 - c.vx) * drag
         c.vy += (stream.y * 0.32 - c.vy) * drag
         c.vz -= c.vz * drag
+        if (this.whirl > 0.05) {
+          // Round and round, a little slower at the edge, each cube turning on itself as it goes.
+          const pull = 1 - Math.exp(-dt * 6 * under)
+          c.vx += (-c.z * this.whirl - c.vx) * pull
+          c.vz += (c.x * this.whirl - c.vz) * pull
+          c.yaw += this.whirl * 1.3 * dt
+        }
         c.yaw += (stream.x * 0.008 + Math.sin(this.clock * 0.9 + c.z) * 0.1) * dt * 2
         c.spin *= 1 - dt * 4 * under
       }
@@ -307,7 +329,7 @@ export class Drink {
           this.rest(b)
         }
       for (const c of cubes) {
-        const floor = cube * 0.5
+        const floor = this.bed + cube * 0.5
         if (c.y < floor) {
           c.y = floor
           if (c.vy < 0) c.vy *= -0.22
@@ -331,14 +353,14 @@ export class Drink {
   }
 
   /** A cube that touches something soon lies on one of its faces. */
-  private rest(c: Cube) {
+  protected rest(c: Cube) {
     c.spin *= 0.9
     const quarter = Math.PI / 2
     const lean = hash(Math.round(c.z * 3), 5) * 0.3 - 0.15
     for (const k of ['pitch', 'roll'] as const) c[k] += (Math.round(c[k] / quarter) * quarter + lean - c[k]) * 0.05
   }
 
-  private splash(c: Cube) {
+  protected splash(c: Cube) {
     this.poke(c.x, c.z, -90, 4)
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2
@@ -347,7 +369,7 @@ export class Drink {
   }
 
   /** Moves the surface at one spot. */
-  private poke(x: number, z: number, force: number, size: number) {
+  protected poke(x: number, z: number, force: number, size: number) {
     if (this.level < 2) return
     const { n } = this
     const r = this.half(this.level)
@@ -356,7 +378,7 @@ export class Drink {
       for (let i = Math.max(0, Math.floor(cx - size)); i <= Math.min(n - 1, cx + size); i++) if (Math.hypot(i - cx, j - cz) <= size) this.speed[j * n + i]! += force * 0.06
   }
 
-  private ripple() {
+  protected ripple() {
     const { table: t, wave, speed } = this
     for (let k = 0; k < t.length; k += 5) {
       const at = t[k]!
@@ -366,14 +388,14 @@ export class Drink {
     for (let i = 0; i < wave.length; i++) wave[i] = Math.max(-5, Math.min(5, wave[i]! + speed[i]!))
   }
 
-  private bob(u: number, v: number) {
+  protected bob(u: number, v: number) {
     const { n } = this
     const i = Math.max(0, Math.min(n - 1, Math.round(((u + 1) / 2) * (n - 1))))
     const j = Math.max(0, Math.min(n - 1, Math.round(((v + 1) / 2) * (n - 1))))
     return this.wave[j * n + i]!
   }
 
-  private scatter(dt: number) {
+  protected scatter(dt: number) {
     const { level } = this
     this.beads = this.beads.filter((b) => {
       b.age += dt
@@ -443,7 +465,7 @@ export class Drink {
   }
 
   /** A cold glass on a warm day. */
-  private chill() {
+  protected chill() {
     if (this.level < this.brim * 0.35 || this.cubes.length === 0) return
     if (this.count % 9 === 0 && this.sweat.length < 46) {
       const k = this.count
@@ -550,7 +572,7 @@ export class Drink {
     this.paintGlass(out, cx, floor, rim, outer, arc, shape)
   }
 
-  private dotIn(out: Pixels, tones: Float32Array, x: number, y: number, size: number, up: number) {
+  protected dotIn(out: Pixels, tones: Float32Array, x: number, y: number, size: number, up: number) {
     ;[x, y] = [Math.round(x), Math.round(y)]
     for (let j = 0; j < size; j++)
       for (let i = 0; i < size; i++) {
@@ -559,7 +581,7 @@ export class Drink {
       }
   }
 
-  private bubble(out: Pixels, x: number, y: number, f: { size: number; cream: boolean }) {
+  protected bubble(out: Pixels, x: number, y: number, f: { size: number; cream: boolean }) {
     ;[x, y] = [Math.round(x), Math.round(y)]
     const base = f.cream ? 5.6 : 4
     if (f.size < 1.7) return out.set(x, y, ink(base + 1))
@@ -572,7 +594,7 @@ export class Drink {
       }
   }
 
-  private paintCube(out: Pixels, tones: Float32Array, c: Cube, cx: number, floor: number) {
+  protected paintCube(out: Pixels, tones: Float32Array, c: Cube, cx: number, floor: number) {
     const view = cubeView(this.cube, c.yaw, c.pitch, c.roll)
     const mid = (view.size - 1) / 2
     const [px, py] = [Math.round(cx + c.x) - mid, Math.round(floor - c.y + c.z * LEAN) - mid]
@@ -602,7 +624,7 @@ export class Drink {
       }
   }
 
-  private paintStream(out: Pixels, cx: number, floor: number) {
+  protected paintStream(out: Pixels, cx: number, floor: number) {
     const { links } = this
     const z = -4 * LEAN
     for (let k = 0; k < links.length; k++) {
@@ -629,7 +651,7 @@ export class Drink {
     return true
   }
 
-  private paintStraw(out: Pixels, tones: Float32Array, cx: number, floor: number) {
+  protected paintStraw(out: Pixels, tones: Float32Array, cx: number, floor: number) {
     const s = this.straw!
     const long = this.shape.height + 34
     const lift = (1 - s.down) * 130
@@ -656,7 +678,7 @@ export class Drink {
     return true
   }
 
-  private paintGlass(out: Pixels, cx: number, floor: number, rim: number, outer: (y: number) => number, arc: (x: number, r: number) => number, shape: Glass) {
+  protected paintGlass(out: Pixels, cx: number, floor: number, rim: number, outer: (y: number) => number, arc: (x: number, r: number) => number, shape: Glass) {
     const on = (x: number, y: number, color: RGB, share = 1) => {
       const [sx, sy] = [cx + x, Math.round(floor - y + arc(x, outer(y)) * LEAN)]
       const at = (sy * out.width + sx) * 4

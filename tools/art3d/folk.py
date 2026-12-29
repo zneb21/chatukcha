@@ -921,9 +921,11 @@ def sculpt(look, out):
         arms["arm-lean"] = (1, (61, -14, 27), (39, -45, 56), ((-0.45, 0, 0.9), (0.85, 0, 0.5)))
     # Walking: both arms swing, seen above the counter only.
     swing = {"walk-1": (-20, 14), "walk-2": (-4, -4), "walk-3": (14, -20)}
-    # Everyday guests only ever sit.
+    # SHOTS names the only pictures to redo.
     wanted = os.environ.get("SHOTS", "").split()
-    for shot in () if wanted or name.startswith("crowd") else ("body", "head", *arms, *swing):
+    for shot in ("body", "head", *arms, *swing):
+        if wanted and shot not in wanted:
+            continue
         fresh()
         if shot == "body":
             body(worn)

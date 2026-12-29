@@ -140,7 +140,7 @@ def people_job(_):
 
     done = []
     with ProcessPoolExecutor(6) as pool:
-        for name, group in (("people", [(l, True) for l in cast.CAST] + [(l, False) for l in cast.CROWD]), ("friends", [(l, True) for l in cast.friends()])):
+        for name, group in (("people", [(l, True) for l in cast.CAST] + [(l, True) for l in cast.CROWD]), ("friends", [(l, True) for l in cast.friends()])):
             if not group:
                 continue
             images, hands = {}, {}

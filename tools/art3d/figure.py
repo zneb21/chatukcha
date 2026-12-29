@@ -187,7 +187,7 @@ def head(d, look, yaw, place, scale=1.0, moods=FACES):
             colours = {"o": lip if look.get("lips") else ramp[2] if look["skin"] > 1 else ramp[1], "m": RAMPS["berry"][1], "t": RAMPS["pink"][3], "e": RAMPS["white"][8]}
             stamp(a, front, MOUTHS.get(look.get("mouth", "neutral") if mood in ("neutral", "blink") else mood, MOUTHS["neutral"]), x, y, colours, yaw > 0)
         else:
-            stamp(a, front, ["oo"] if mood != "talk" else ["oo", "oo"], x, y, {"o": ramp[2]})
+            stamp(a, front, {"talk": ["oo", "oo"], "happy": ["o..o", ".oo."]}.get(mood, ["oo"]), x, y, {"o": ramp[2]})
         out[mood] = Image.fromarray(a)
     return out
 
@@ -238,11 +238,6 @@ def person_images(folder, look):
     # Everything but the arms ends at the edge of the counter.
     images = {k: im if k.startswith("arm") else im.crop((0, 0, im.width, 216)) for k, im in images.items()}
     return images, hands
-
-
-def driving_image(folder, look):
-    """The one who drives the tuk-tuk, whole, with both hands on the handlebar."""
-    return head(np.load(folder / f"{look['name']}-drive-r.npz"), look, 52 * 0.65, pose.seat("r")[2], pose.SEATED, ("neutral",))["neutral"]
 
 
 def sitting_images(folder, look):

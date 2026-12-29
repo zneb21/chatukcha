@@ -299,6 +299,8 @@ export class Shop extends StageScene {
           person.clearCup()
           person.setMood('neutral')
           this.pinned = drink
+          // The wrong cup is sealed, so it has to go before anything else can be made. Brewed tea stays.
+          this.bench.bin()
           verdict = await this.prepare(order)
           look = { ...this.bench.cup }
           await this.present(person, look)
@@ -375,7 +377,10 @@ export class Shop extends StageScene {
     this.table.setVisible(true)
     this.hudTop.setVisible(false)
     play('slide', { volume: 0.5 })
+    // A last tap at the conversation must not land on something that is just sliding in.
+    this.input.enabled = false
     await this.move({ targets: this.table, y: { from: ART_HEIGHT, to: 0 }, duration: 260, ease: 'Quad.out' })
+    this.input.enabled = true
     this.room.setVisible(false)
     this.bar.setVisible(true)
     this.making = true

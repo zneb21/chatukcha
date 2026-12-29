@@ -185,3 +185,30 @@ test('a shop that cannot be read comes back from its spare copy', async ({ page 
   await openGame(page)
   expect(await page.evaluate(() => (window as any).session.slots[0]?.save.name)).toBe('Tester')
 })
+
+test('a drink that came out wrong can be made again from an empty bench', async ({ page }) => {
+  test.setTimeout(300 * seconds)
+  await openGame(page)
+  await page.evaluate(async () => {
+    const { game, session } = window as any
+    await session.open(0, 'Z', 'CTC', 'cozy')
+    session.save = { ...session.save, day: 3, lessons: ['tour'] }
+    game.scene.getScenes(true).forEach((s: any) => s.scene.stop())
+    game.scene.start('Shop')
+  })
+  await playShop(page, ({ step }) => Boolean(step), 240 * seconds)
+  // An empty, sealed cup is wrong for everyone.
+  await page.evaluate(() => {
+    const shop = (window as any).game.scene.getScene('Shop')
+    Object.assign(shop.bench.cup, { size: 'R', sealed: true })
+    shop.changed()
+  })
+  await playShop(page, ({ button }) => Boolean(button), 240 * seconds)
+  expect(await served(page)).toBe(0)
+  await playShop(page, ({ step }) => Boolean(step), 240 * seconds)
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('Shop').bench.cup)).toMatchObject({ size: null, sealed: false })
+  while ((await served(page)) < 1) {
+    let turns = 0
+    await playShop(page, () => ++turns > 5, 240 * seconds)
+  }
+})

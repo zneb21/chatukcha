@@ -71,13 +71,14 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
     this.goal = new Goal(scene, this.shelf, () => ({ x: JUG.x, y: JUG.y - 56, half: 25, foot: JUG.y + 6 }))
     const { goal } = this
     // Syrups on the wall.
-    const perRow = 15
+    // They have to stay clear of the order slip on the left and of the customer's picture on the right.
+    const perRow = 10
     if (stock.flavours.length) {
       const rows = Math.ceil(stock.flavours.length / perRow)
       if (rows > 1) upperShelf(kitchen, this.shelf, 236, 254)
       stock.flavours.forEach((flavour, i) => {
         const row = Math.floor(i / perRow)
-        const bottle = add(scene.add.image((rows > 1 ? 118 : 352 - ((stock.flavours.length - 1) * 33) / 2) + (i % perRow) * 33, rows === 1 || row > 0 ? LEDGE : UPPER + 2, 'props', `bottle-${flavour}`))
+        const bottle = add(scene.add.image((rows > 1 ? 254 : 402 - ((stock.flavours.length - 1) * 33) / 2) + (i % perRow) * 33, rows === 1 || row > 0 ? LEDGE : UPPER + 2, 'props', `bottle-${flavour}`))
         stand(bottle, `bottle-${flavour}`)
         carry(kitchen, bottle, bottle, { free, goal, tip: { x: 0, y: -30 }, drop: () => this.addFlavour(flavour, bottle) }, 2)
         this.bottles.set(flavour, bottle)

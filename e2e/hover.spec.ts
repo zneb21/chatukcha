@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the game is only reachable through the window here */
 import { expect as check, test, type Page } from '@playwright/test'
+import { MENU } from '../src/content/menu'
 import { openGame, playShop, seconds } from './player'
 
 // Safari's engine draws only a few frames a second on a computer without its graphics card.
@@ -81,4 +82,26 @@ test('gives one helping of ice for each visit', async ({ page }) => {
   await page.mouse.up()
   await page.waitForTimeout(200)
   expect((await cup(page)).ice).toBe(2)
+})
+
+test('keeps every syrup clear of the order slip once the shop knows all recipes', async ({ page }) => {
+  test.setTimeout(480 * seconds)
+  await openGame(page)
+  const shelf = await page.evaluate(async (recipes) => {
+    const { game, session } = window as any
+    await session.open(0, 'Z', 'CTC', 'cozy')
+    session.save = { ...session.save, day: 44, lessons: ['tour'], recipes, board: recipes.slice(-8) }
+    game.scene.getScenes(true).forEach((s: any) => s.scene.stop())
+    const shop = game.scene.getScene('Shop')
+    const ready = new Promise<void>((resolve) => shop.events.once('create', () => resolve()))
+    game.scene.start('Shop')
+    await ready
+    const bottles = [...shop.station.mix.bottles.values()].map((b: any) => [b.x - b.width / 2, b.x + b.width / 2])
+    return { bottles, slip: shop.slip.x + 158, picture: shop.portrait.x }
+  }, MENU.map((d) => d.id))
+  check(shelf.bottles.length).toBeGreaterThan(8)
+  for (const [left, right] of shelf.bottles) {
+    check(left).toBeGreaterThanOrEqual(shelf.slip)
+    check(right).toBeLessThanOrEqual(shelf.picture)
+  }
 })

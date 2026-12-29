@@ -597,6 +597,8 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
   }
 
   gesture(step: Step): Gesture {
+    // Until the base has landed, carrying waits for a hold and a quick tap is ignored.
+    if (this.busy) return { kind: 'wait' }
     if (this.game) return this.game.gesture
     if (step.do === 'base') {
       const { box } = this.bases.get(step.target)!

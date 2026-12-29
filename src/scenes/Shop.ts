@@ -669,7 +669,7 @@ export class Shop extends StageScene {
   private teach(): boolean {
     const hint = this.hint()
     const { save } = session
-    if (!hint || (this.pinned?.id !== this.order?.wish.drinkId && save.day > 1)) {
+    if (!hint || (hint.step.station === 'mix' && hint.gesture.kind === 'wait') || (this.pinned?.id !== this.order?.wish.drinkId && save.day > 1)) {
       this.guide.hide()
       return false
     }
@@ -688,7 +688,12 @@ export class Shop extends StageScene {
       this.guide.hide()
       return firstDay
     }
-    this.guide.show(hint.step.station !== this.at && hint.step.do !== 'restart' ? MOVE_ON[hint.step.station] : game ? GAME_LESSONS[game]! : LESSONS[hint.step.do], hint.gesture)
+    const { step, gesture } = hint
+    if (step.do === 'sweeten' && gesture.kind === 'hold' && settings.tapToPour) {
+      this.guide.show('Tap the milk. Tap again at the red mark.', { kind: 'tap', x: gesture.x, y: gesture.y })
+    } else {
+      this.guide.show(step.station !== this.at && step.do !== 'restart' ? MOVE_ON[step.station] : game ? GAME_LESSONS[game]! : LESSONS[step.do], gesture)
+    }
     return true
   }
 

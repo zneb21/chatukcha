@@ -33,5 +33,5 @@ export const DECOR: readonly Decor[] = list.flatMap(([slot, day, price, styles])
   styles.map(([style, name], i) => ({ id: `${slot}:${style}`, slot, style, name, price: Math.round((price * (1 + i * 0.15)) / 10) * 10, day: day + i * 5 })),
 )
 
-/** Slots from back to front, the order they are drawn in. */
-export const DECOR_ORDER = ['mural', 'neon', 'sign', 'shelf', 'planter', 'window', 'tree', 'rug', 'bench', 'cat', 'chairs', 'tables', 'stools', 'lamps', 'till', 'cups']
+/** Slots from back to front, the order they are drawn in. The stools stand at the window, behind the tables. */
+export const DECOR_ORDER = ['mural', 'neon', 'sign', 'shelf', 'planter', 'window', 'tree', 'rug', 'stools', 'bench', 'cat', 'chairs', 'tables', 'lamps', 'till', 'cups']

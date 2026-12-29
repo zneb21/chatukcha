@@ -117,7 +117,7 @@ describe('shopping', () => {
   it('gives an older shop its first furniture without moving what is there', () => {
     const old = { ...newSave('A', 'B', 'standard'), decor: ['stools:wood'], placed: { stools: 'wood' } }
     const save = furnish(old)
-    expect(save.placed).toMatchObject({ stools: 'wood', tables: 'marble', lamps: 'dome' })
+    expect(save.placed).toMatchObject({ stools: 'wood', tables: 'marble', bench: 'cream', sign: 'mango' })
     expect(furnish(save)).toBe(save)
   })
 

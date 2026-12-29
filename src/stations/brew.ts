@@ -165,12 +165,12 @@ export class BrewStation extends Phaser.GameObjects.Container implements Station
     this.flow.clear()
     stand(this.kettle.setFrame('kettle'), 'kettle')
     if (!this.kettle.getData('held')) this.kettle.setPosition(KETTLE.x, KETTLE.y)
-    // Still in the hand means there may be more to come.
-    if (this.kettle.getData('held')) this.kitchen.changed()
+    // Still in the hand and below the line means there is more to come.
+    if (this.kettle.getData('held') && this.kitchen.bench.brew.water < WATER_LINE - 0.05) this.kitchen.changed()
     else this.settle()
   }
 
-  /** The kettle is down, so the leaves can steep. */
+  /** That was all the water, so the leaves can steep. */
   private settle() {
     const { brew } = this.kitchen.bench
     if (this.pouring || !brew.tea || !brew.water || brew.time !== null) return

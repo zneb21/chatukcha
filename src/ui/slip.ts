@@ -106,7 +106,7 @@ export class Slip extends Phaser.GameObjects.Container {
       y += Math.ceil(label.height) + 3
     }
     const line = ({ text, done }: Line) => {
-      if (done) parts.push(scene.add.image(15, y + 4, 'props', 'icon-check'))
+      if (done) parts.push(scene.add.image(15, y + 4, 'props', 'mark-check'))
       else parts.push(scene.add.image(10, y, ringTexture(scene)).setOrigin(0))
       write(text, done ? tint('stone', 1) : tint('ink', 1), 'small', 24)
     }

@@ -252,6 +252,19 @@ export function knobTexture(scene: Phaser.Scene): string {
   })
 }
 
+/** The pill a number stands in: deep green enamel with a lit edge, so it reads on any wall. */
+export function chipTexture(scene: Phaser.Scene, width: number): string {
+  return cached(scene, `chip-${width}`, width + 3, 29, (p) => {
+    const w = width - 1
+    dropShade(p, 2, 4, w + 3, 28, 12)
+    slab(p, 0, 0, w, 25, 12, shade('ink', 0))
+    slab(p, 1, 1, w - 1, 24, 11, shade('mango', 1))
+    slab(p, 1, 1, w - 1, 23, 11, shade('mango', 3))
+    slab(p, 2, 2, w - 2, 22, 10, shade('teal', 0))
+    slab(p, 3, 4, w - 3, 22, 9, shade('teal', 1))
+  })
+}
+
 /** Marks a place in the room: a tick where something stands, a plus where nothing does yet. */
 export function pinTexture(scene: Phaser.Scene, on: boolean, full: boolean): string {
   return cached(scene, `pin-${on}-${full}`, 19, 23, (p) => {

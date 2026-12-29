@@ -22,21 +22,14 @@ The result is `android/app/build/outputs/apk/debug/app-debug.apk`. The first bui
 Android only installs an update when it is signed with the same key as the version before it. If the key is lost, players have to uninstall the game, and their saves go with it. So make the key once, keep a copy somewhere safe, and never put it in Git.
 
 ```powershell
-& "$env:JAVA_HOME\bin\keytool.exe" -genkeypair -v -keystore "$HOME\chatukcha.jks" -alias chatukcha -keyalg RSA -keysize 4096 -validity 10000
+pwsh tools/android-key.ps1
 ```
 
-It asks for a password. Then create `android/keystore.properties`, which Git ignores:
-
-```properties
-storeFile=C:/Users/you/chatukcha.jks
-storePassword=your password
-keyAlias=chatukcha
-keyPassword=your password
-```
+It asks for a password, makes `chatukcha.jks` in your home folder, and writes `android/keystore.properties`. Git ignores both.
 
 ## Build a release
 
-Raise `versionCode` and `versionName` in `android/app/build.gradle`, then:
+Raise `version` in `package.json`, then:
 
 ```powershell
 pnpm build:android
@@ -47,6 +40,13 @@ cd android
 The result is `android/app/build/outputs/apk/release/app-release.apk`. Without `keystore.properties` the file is called `app-release-unsigned.apk`, and tablets refuse to install it.
 
 Build releases from a fresh clone, so nothing private from a working folder ends up inside.
+
+## Send it to friends
+
+1. Make a GitHub release and attach the APK under the name `cha-tuk-chak.apk`.
+2. Put the same version in `public/android/version.json` and publish the website.
+
+Friends get one link that never changes: <https://zneb21.github.io/chatukcha/android/>. Apps that are already installed read `version.json` and show the update sign. The website and the iPad version do not depend on any of this.
 
 ## Install it on a tablet
 

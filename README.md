@@ -99,7 +99,7 @@ Every push runs all of it before the site updates.
 2. Open the menu, then **Add to Home screen** and **Install**.
 3. Open it from the new icon.
 
-There is also an [Android app you can build yourself](docs/ANDROID.md).
+There is also an [Android app to download](https://zneb21.github.io/chatukcha/android/). [docs/ANDROID.md](docs/ANDROID.md) tells how it is built.
 
 <h2><img src="docs/media/sign-run.png" height="44" alt="Run it yourself"></h2>
 

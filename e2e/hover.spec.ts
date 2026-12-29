@@ -73,6 +73,8 @@ test('gives one helping of ice for each visit', async ({ page }) => {
   await page.waitForTimeout(200)
   expect((await cup(page)).ice).toBe(1)
   await go(page, 468, 340)
+  // Long enough for the slowest engine to see that it left.
+  await page.waitForTimeout(600)
   await go(page, 350, 296)
   await expect.poll(async () => (await cup(page)).ice).toBe(2)
   // Letting go above the cup adds nothing.

@@ -59,7 +59,7 @@ test.describe('on a first visit', () => {
 
   test('a failed download offers another try and then recovers', async ({ page }) => {
     let broken = true
-    await page.route('**/props.png', (route) => (broken ? route.abort() : route.continue()))
+    await page.route('**/props-*.png', (route) => (broken ? route.abort() : route.continue()))
     await page.goto('./')
     await page.waitForTimeout(3 * seconds)
     await expect(page.locator('html')).not.toHaveAttribute('data-scene', 'ready')

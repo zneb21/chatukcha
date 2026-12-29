@@ -6,7 +6,7 @@ import numpy as np
 
 RATE = 44100
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "public/assets/audio"
+OUT = ROOT / "src/assets/audio"
 rng = np.random.default_rng(27)
 
 

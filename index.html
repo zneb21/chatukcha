@@ -17,7 +17,7 @@
       #clock { position: fixed; top: 0; visibility: hidden; height: env(safe-area-inset-top, 0px); }
       #game { position: absolute; top: 0; left: 0; box-sizing: border-box; width: 100%; height: var(--full, 100%); padding-top: var(--top, 0px); display: grid; place-items: center; overflow: hidden; background-size: calc(var(--pixel, 1px) * 16); background-position: center; image-rendering: pixelated; }
       canvas { display: block; image-rendering: pixelated; box-shadow: 0 0 0 calc(var(--pixel, 1px) * 3) #ee8420, 0 0 0 calc(var(--pixel, 1px) * 4) #2e1f2f; }
-      @font-face { font-family: 'Shop Hand'; src: url('/type.woff') format('woff'); font-display: block; }
+      @font-face { font-family: 'Shop Hand'; src: url('/src/assets/type.woff') format('woff'); font-display: block; }
       .name-box { position: fixed; box-sizing: border-box; padding: 0 0.6em; border: 0; border-bottom: 0.18em solid #e0702a; border-radius: 0; outline: 0; background: transparent; color: #2e1f2f; font-family: 'Shop Hand', ui-rounded, system-ui, sans-serif; -webkit-user-select: text; user-select: text; touch-action: auto; }
       #turn { display: none; position: fixed; inset: 0; place-items: center; text-align: center; font: 600 22px/1.4 ui-rounded, system-ui, sans-serif; color: #f9efd5; background: #2e1f2f; }
       @media (orientation: portrait) and (max-width: 1100px) { #turn { display: grid; } }

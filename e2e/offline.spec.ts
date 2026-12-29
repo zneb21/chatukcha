@@ -12,3 +12,11 @@ test('the game opens without a connection after one visit', async ({ page, conte
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-scene', 'ready', { timeout: 15_000 })
 })
+
+test('an update replaces every file that changed', async ({ request }) => {
+  const list = [...(await (await request.get('./sw.js')).text()).matchAll(/url:"([^"]+)",revision:(null|"\w+")/g)]
+  expect(list.length).toBeGreaterThan(50)
+  // Without a revision the browser never looks at a file again, so its name has to change with its contents.
+  const stuck = list.filter(([, url, revision]) => revision === 'null' && !/^assets\/.+-[\w-]{8}\.\w+$/.test(url!)).map(([, url]) => url)
+  expect(stuck).toEqual([])
+})

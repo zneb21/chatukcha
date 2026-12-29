@@ -15,7 +15,7 @@ from pixels import RAMPS
 
 # Written by Blender: see tools/art3d/room.py and bench.py.
 RENDERS = ROOT / "notes/3d"
-OUT = ROOT / "public/assets"
+OUT = ROOT / "src/assets"
 SHADOW = (46, 31, 47, 84)
 GLASS = (232, 244, 248, 84)
 KNOWN = {r << 16 | g << 8 | b for r, g, b in ALL} | {int(r) << 16 | int(g) << 8 | int(b) for ramp in RAMPS.values() for r, g, b in ramp}

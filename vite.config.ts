@@ -4,7 +4,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 // `vite build --mode android` makes the copy that goes inside the Android app. It needs no service worker.
 export default defineConfig(({ mode }) => ({
   base: mode === 'android' ? '/' : '/chatukcha/',
-  build: { outDir: mode === 'android' ? 'dist-android' : 'dist', target: 'es2023', chunkSizeWarningLimit: 1800 },
+  build: { outDir: mode === 'android' ? 'dist-android' : 'dist', target: 'es2023', assetsInlineLimit: 0, chunkSizeWarningLimit: 1800 },
   plugins: [
     VitePWA({
       disable: mode === 'android',
@@ -29,6 +29,8 @@ export default defineConfig(({ mode }) => ({
       },
       workbox: {
         clientsClaim: true,
+        // Only a name with a fingerprint in it can be trusted never to change. Everything else is compared by contents.
+        dontCacheBustURLsMatching: /^assets\/.+-[\w-]{8}\.\w+$/,
         globPatterns: ['**/*.{js,css,html,png,xml,json,m4a,woff}'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
       },

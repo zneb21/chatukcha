@@ -53,3 +53,17 @@ export function followWindow(game: Phaser.Game) {
   window.visualViewport?.addEventListener('resize', apply)
   apply()
 }
+
+/** Many tablets refresh 120 times a second. Drawing every other time looks the same in pixel art and halves the work. */
+export function spareBattery(game: Phaser.Game) {
+  const step = game.step.bind(game)
+  let last = 0
+  let held = 0
+  game.step = (time: number, delta: number) => {
+    held += delta
+    if (time - last < 10) return
+    last = time
+    step(time, held)
+    held = 0
+  }
+}

@@ -36,6 +36,7 @@ export class Splash extends StageScene {
   private open: Phaser.GameObjects.Container | null = null
   private wobble = 0
   private due = 0
+  private drawn = ''
   private last = 0
   private shown = 0
   private target = 0
@@ -52,7 +53,7 @@ export class Splash extends StageScene {
     void document.fonts.load('20px "Shop Hand"').catch(() => {})
     // The window can change size while things load, which starts this screen again.
     if (this.textures.exists('title')) return
-    for (const font of FONTS) this.load.image(font, file(`${font}.png`)).xml(font, file(`${font}.xml`))
+    for (const font of FONTS) if (!this.textures.exists(font)) this.load.image(font, file(`${font}.png`)).xml(font, file(`${font}.xml`))
     this.load.atlas('title', file('title.png'), file('title.json'))
   }
 
@@ -71,6 +72,7 @@ export class Splash extends StageScene {
     this.fresh()
     this.open = null
     this.shown = 0
+    this.drawn = ''
     this.wobble = 0
     this.last = performance.now()
     this.rays = this.add.graphics()
@@ -158,8 +160,13 @@ export class Splash extends StageScene {
     this.due -= delta
     if (this.due > 0) return
     this.due = 33
-    this.cup.look = this.fill(this.shown, this.open !== null)
-    this.cup.repaint()
+    const look = this.fill(this.shown, this.open !== null)
+    const state = JSON.stringify(look)
+    if (state !== this.drawn) {
+      this.drawn = state
+      this.cup.look = look
+      this.cup.repaint()
+    }
     this.pour.clear()
     const { view, shown } = this
     if (shown > 0.18 && shown < 0.98 && shown < this.target) {

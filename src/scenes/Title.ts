@@ -1,9 +1,10 @@
 import type Phaser from 'phaser'
-import { playMusic } from '../audio/audio'
+import { playMusic, playNote } from '../audio/audio'
 import { MENU } from '../content/menu'
 import { street } from '../game/assets'
 import { session, settings } from '../game/session'
 import { canFillScreen, fillScreen } from '../platform/device'
+import type { CupView } from '../render/cupView'
 import { Fx } from '../render/fx'
 import { tint } from '../render/palette'
 import { Button } from '../ui/button'
@@ -25,6 +26,7 @@ export class Title extends StageScene {
   private ride!: Ride
   private glow!: Phaser.GameObjects.Graphics
   private clock = 0
+  private cup!: CupView
   private night = false
 
   constructor() {
@@ -70,11 +72,15 @@ export class Title extends StageScene {
     const [x, y] = [LEFT + 11, Math.min(view.top + 130, 418 - height)]
     lightbox(this, x, y, width, height)
     const wide = width - 24
-    // The last drink you learned stands on the board like the special of the day.
+    // The last drink you learned stands on the board like the special of the day, taller than its frame. Tap it and it swirls.
     const special = slot && MENU.find((d) => d.id === slot.save.recipes.at(-1))
-    drinkPicture(this, x + width - 34, y + 60, special ?? MENU[0]!)
+    this.cup = drinkPicture(this, x + width - 42, y + 58, special ?? MENU[0]!, false).wake()
+    this.cup.setInteractive().on('pointerdown', () => {
+      this.cup.live?.jolt(1.6)
+      playNote('ice', 2, 0.5)
+    })
     label(this, x + 14, y + 12, slot ? `Day ${slot.save.day}` : 'Hello!', { font: 'huge', ramp: 'teal', step: 0 })
-    label(this, x + 14, y + 38, slot ? slot.save.shop : 'Your tea shop is waiting.', { ramp: 'red', step: 1, width: width - 76 })
+    label(this, x + 14, y + 38, slot ? slot.save.shop : 'Your tea shop is waiting.', { ramp: 'red', step: 1, width: width - 92 })
     if (!slot) {
       new Button(this, x + 12, y + 72, 'Open shop', { width: wide, height: 44, font: 'huge', onTap: () => this.goTo('Names', { slot: 0 }) })
       return
@@ -93,6 +99,7 @@ export class Title extends StageScene {
   update(_time: number, delta: number) {
     this.clock += delta / 1000
     this.fx.update(delta)
+    this.cup.tick(delta / 1000)
     // The tuk-tuk stops at the shop for a while, then goes on its round.
     this.ride.tour(this.clock)
     const g = this.glow.clear()

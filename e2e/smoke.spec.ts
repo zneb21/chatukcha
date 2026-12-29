@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- the game is only reachable through the window here */
 import { expect, test, type Page } from '@playwright/test'
 import { openGame, playShop, press, seconds, served } from './player'
 
@@ -15,7 +16,7 @@ test('the welcome can be played: open the door, switch on the lights, pull the t
       const box = game.canvas.getBoundingClientRect()
       const k = box.width / s.view.width
       const at = s.point && !game.scene.isActive('Curtain') ? s.point : null
-      return { on: document.documentElement.dataset.scene === 'welcome', page: s.page, at: at && { x: (at.x - s.view.left) * k, y: (at.y - s.view.top) * k, up: (at.up ?? 0) * k * 1.2 } }
+      return { on: document.documentElement.dataset.scene === 'welcome', page: s.page, at: at && { x: box.left + (at.x - s.view.left) * k, y: box.top + (at.y - s.view.top) * k, up: (at.up ?? 0) * k * 1.2 } }
     })
   const seen = new Set<string>()
   const size = page.viewportSize()!
@@ -107,7 +108,6 @@ test.describe('on a first visit', () => {
   })
 })
 
-/* eslint-disable @typescript-eslint/no-explicit-any -- the game is only reachable through the window here */
 /** The tune, and whether the sound's clock is really moving. */
 const heard = (page: Page) =>
   page.evaluate(async () => {

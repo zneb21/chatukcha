@@ -108,12 +108,6 @@ export function planDay(save: Save): Visit[] {
   return others.filter((v) => v === party || !(party && (v.look === party.look || party.company!.includes(v.look)) && !v.beat)).slice(0, total)
 }
 
-/** Pals who sit at a table today. Whoever comes to the counter cannot sit down as well. */
-export function seated(day: number, visits: readonly { look: string; company?: string[] | undefined }[]): string[] {
-  const busy = new Set(visits.flatMap((v) => [v.look, ...(v.company ?? [])]))
-  return new Random(day * 131).shuffle(PALS.filter((id) => !busy.has(id))).slice(0, 3)
-}
-
 export const WALK_IN_HELLO = ['Hi po!', 'Hello! First time here.', 'Pabili po!', 'Wow, ang ganda dito.', 'My friend sent me.', 'Is this the place from the video?', 'Good day!', 'It smells amazing in here.']
 export const WALK_IN_HAPPY = ['Ang sarap!', 'Oh, that is good.', 'I am bringing everyone here.', 'Sulit!', 'Mm! Thank you!']
 export const WALK_IN_CONFUSED = ['Uh, is this what I ordered?', 'Hmm. Parang iba po ito.', 'I think there was a mix-up.']

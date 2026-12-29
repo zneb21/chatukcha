@@ -43,6 +43,11 @@ test('the welcome can be played: open the door, switch on the lights, pull the t
   await scene(page, 'morning')
 })
 
+/** Who sits at the tables, and who ought to: everyone who has had their drink. */
+const guests = (page: Page): Promise<string[]> => page.evaluate(() => (window as any).game.scene.getScene('Shop').room.guests.map((g: any) => g.look))
+const first = (page: Page): Promise<string> => page.evaluate(() => (window as any).session.current.today.visits[0].look)
+const clock = (page: Page): Promise<string> => page.evaluate(() => (window as any).game.scene.getScene('Shop').watch.time.text)
+
 test('a new owner is welcomed once, opens a shop and serves someone, and the shop is still there after a reload', async ({ page }) => {
   test.setTimeout(300 * seconds)
   const errors: string[] = []
@@ -58,10 +63,15 @@ test('a new owner is welcomed once, opens a shop and serves someone, and the sho
   await scene(page, 'morning')
   await press(page, 'Open shop')
   await scene(page, 'shop')
-  while ((await served(page)) < 1) {
+  // The shop opens empty. Only somebody with a drink sits down.
+  expect(await guests(page)).toEqual([])
+  expect(await clock(page)).toBe('10:00 AM')
+  while ((await served(page)) < 1 || !(await guests(page)).length) {
     let clicks = 0
     await playShop(page, () => ++clicks > 5, 240 * seconds)
   }
+  expect(await guests(page)).toEqual([await first(page)])
+  await expect.poll(() => clock(page), { timeout: 20 * seconds }).toMatch(/^12:\d\d PM$/)
   await page.waitForTimeout(500)
 
   await openGame(page)
@@ -70,6 +80,7 @@ test('a new owner is welcomed once, opens a shop and serves someone, and the sho
   await press(page, 'Continue')
   await scene(page, 'shop')
   await expect.poll(() => served(page)).toBe(1)
+  expect(await guests(page)).toEqual([await first(page)])
   expect(errors).toEqual([])
 })
 

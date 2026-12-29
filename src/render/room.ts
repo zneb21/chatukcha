@@ -1,5 +1,6 @@
 import Phaser from 'phaser'
 import { DECOR_ORDER } from '../content/decor'
+import { seating, TABLES } from '../core/clock'
 import { tint } from './palette'
 import { atlasFor } from './person'
 import { groundTexture } from '../ui/skin'
@@ -16,18 +17,14 @@ const SEATS: { slot: string; x: number; y: number; facing: Facing }[] = [
   { slot: 'chairs', x: 536, y: 318, facing: 'r' }, { slot: 'chairs', x: 640, y: 320, facing: 'l' }, { slot: 'bench', x: 436, y: 316, facing: 'r' },
   { slot: 'stools', x: 160, y: 262, facing: 'b' }, { slot: 'bench', x: 292, y: 320, facing: 'l' },
 ]
-/** Seats that share a table. */
-const PAIRS: Record<number, number> = { 0: 1, 1: 0, 3: 4, 4: 3 }
-/** People come in groups, so whoever shares a table arrives together. */
-const GROUPS = [[0, 1], [5], [2, 6], [3, 4], [7]]
-const GUESTS = 12
-
 interface Guest {
+  /** The person, with the shade on the seat and on the floor. */
+  body: Phaser.GameObjects.Container
   image: Phaser.GameObjects.Image
   look: string
   facing: Facing
   seat: number
-  mate?: Guest
+  mate: Guest | undefined
   next: number
   poses: [string, number][]
 }
@@ -46,16 +43,16 @@ export class Room extends Phaser.GameObjects.Container {
   private crowns: { image: Phaser.GameObjects.Image; phase: number }[] = []
   private motes = Array.from({ length: 16 }, (_, i) => ({ x: 120 + ((i * 97) % 420), y: 110 + ((i * 53) % 210), s: 0.4 + ((i * 7) % 5) / 6 }))
   private guests: Guest[] = []
+  /** Where guests are drawn, for each piece of furniture that stands in the room. */
+  private spots = new Map<string, Phaser.GameObjects.Container>()
   private clock = 0
 
   constructor(
     scene: Phaser.Scene,
     public time: Time,
     private placed: Record<string, string>,
-    /** Who has dropped in today. The same number always brings the same guests; -1 leaves the seats empty. */
-    private crowd = -1,
-    /** Known faces who sit down today instead of a stranger. */
-    private pals: readonly string[] = [],
+    /** Who has been served today, one party after the other. They are the ones who sit at the tables. */
+    private parties: readonly (readonly string[])[] = [],
   ) {
     super(scene, 0, 0)
     this.back = this.layer(false)
@@ -64,6 +61,7 @@ export class Room extends Phaser.GameObjects.Container {
     this.front = this.layer(true)
     this.resting = scene.add.container()
     this.air = scene.add.graphics()
+    this.fill()
     this.add([this.back, this.glow, this.people, this.front, this.resting, this.air])
     scene.add.existing(this)
   }
@@ -75,6 +73,7 @@ export class Room extends Phaser.GameObjects.Container {
     if (!front) {
       this.crowns = []
       this.guests = []
+      this.spots.clear()
       box.add(scene.add.image(0, 0, `room-${this.time}`).setOrigin(0))
       this.street = new Street(scene, this.time)
       box.add(this.street)
@@ -86,7 +85,7 @@ export class Room extends Phaser.GameObjects.Container {
       const style = this.placed[slot]
       if (!style || FRONT.has(slot) !== front) continue
       // On a stool people turn their back to us, so the seat goes over them.
-      if (!front && slot === 'stools') this.seat(box, slot)
+      if (!front && slot === 'stools') this.spot(box, slot)
       for (const name of [`${slot}-${style}-shadow`, `${slot}-${style}`]) {
         if (!scene.textures.get(atlas).has(name)) continue
         const image = scene.add.image(0, 0, atlas, name).setOrigin(0).setName(slot)
@@ -102,32 +101,60 @@ export class Room extends Phaser.GameObjects.Container {
           this.crowns.push({ image: crown, phase: 0 })
         }
       }
-      if (!front && slot !== 'stools') this.seat(box, slot)
+      if (!front && slot !== 'stools') this.spot(box, slot)
     }
     return box
   }
 
-  /** Puts today's guests on a piece of furniture, right after it is drawn. */
-  private seat(box: Phaser.GameObjects.Container, slot: string) {
-    if (this.crowd < 0) return
-    const busy = this.time === 'morning' ? 4 : this.time === 'noon' ? 7 : 5
-    const taken = GROUPS.map((_, i) => GROUPS[(i + this.crowd) % GROUPS.length]!).flat().slice(0, busy)
-    SEATS.forEach((seat, i) => {
-      if (seat.slot !== slot || !taken.includes(i)) return
-      const look = this.pals[taken.indexOf(i)] ?? `crowd-${((this.crowd * 5 + i * 7) % GUESTS) + 1}`
-      const image = this.scene.add.image(seat.x - 34, seat.y - 68, atlasFor(this.scene, look), `${look}-sit-${seat.facing}`).setOrigin(0)
-      if (seat.facing !== 'b') {
-        // Shade on the seat, and on the floor under the shoes.
-        const feet = seat.x + (seat.facing === 'r' ? 12 : -13)
-        box.add(this.scene.add.image(seat.x - 17, seat.y - 9, groundTexture(this.scene, 32, 12, false)).setOrigin(0))
-        box.add(this.scene.add.image(feet - 13, seat.y + 26, groundTexture(this.scene, 26, 8, false)).setOrigin(0))
-      }
-      box.add(image)
-      const guest: Guest = { image, look, facing: seat.facing, seat: i, next: 1 + i * 0.7, poses: [] }
-      const mate = this.guests.find((g) => g.seat === PAIRS[i])
-      if (mate) [guest.mate, mate.mate] = [mate, guest]
-      this.guests.push(guest)
+  private spot(box: Phaser.GameObjects.Container, slot: string) {
+    const spot = this.scene.add.container()
+    this.spots.set(slot, spot)
+    box.add(spot)
+  }
+
+  /** Everyone who has been served so far takes a seat. Whoever is in `away` stands at the counter again. */
+  seat(parties: readonly (readonly string[])[], away: readonly string[] = []) {
+    this.parties = parties
+    this.fill(away, 500)
+  }
+
+  /** Brings the seats up to date: some people leave, others sit down, the rest stay as they are. */
+  private fill(away: readonly string[] = [], fade = 0) {
+    const seats = SEATS.flatMap((seat, i) => (this.spots.has(seat.slot) ? [i] : []))
+    const plan = seating(this.parties, seats)
+    for (const [seat, look] of plan) if (away.includes(look)) plan.delete(seat)
+    this.guests = this.guests.filter((guest) => {
+      if (plan.get(guest.seat) === guest.look) return true
+      if (fade) this.scene.tweens.add({ targets: guest.body, alpha: 0, duration: fade, onComplete: () => guest.body.destroy() })
+      else guest.body.destroy()
+      return false
     })
+    for (const [seat, look] of plan) {
+      if (this.guests.some((guest) => guest.seat === seat)) continue
+      const guest = this.sitDown(seat, look)
+      if (fade) this.scene.tweens.add({ targets: guest.body.setAlpha(0), alpha: 1, duration: fade })
+      this.guests.push(guest)
+    }
+    for (const guest of this.guests) {
+      const table = TABLES.find((t) => t.includes(guest.seat))
+      guest.mate = this.guests.find((g) => g !== guest && table?.includes(g.seat))
+    }
+  }
+
+  private sitDown(i: number, look: string): Guest {
+    const { scene } = this
+    const { slot, x, y, facing } = SEATS[i]!
+    const body = scene.add.container()
+    if (facing !== 'b') {
+      // Shade on the seat, and on the floor under the shoes.
+      const feet = x + (facing === 'r' ? 12 : -13)
+      body.add(scene.add.image(x - 17, y - 9, groundTexture(scene, 32, 12, false)).setOrigin(0))
+      body.add(scene.add.image(feet - 13, y + 26, groundTexture(scene, 26, 8, false)).setOrigin(0))
+    }
+    const image = scene.add.image(x - 34, y - 68, atlasFor(scene, look), `${look}-sit-${facing}`).setOrigin(0)
+    body.add(image)
+    this.spots.get(slot)!.add(body)
+    return { body, image, look, facing, seat: i, mate: undefined, next: 1 + i * 0.7, poses: [] }
   }
 
   /** Lines up a few poses for a guest: which one, and for how many seconds. */
@@ -170,6 +197,7 @@ export class Room extends Phaser.GameObjects.Container {
     const old = [this.back, this.front]
     this.back = this.layer(false)
     this.front = this.layer(true)
+    this.fill()
     this.addAt(this.back, 1)
     this.addAt(this.front, this.getIndex(old[1]!) + 1)
     if (duration <= 0) {

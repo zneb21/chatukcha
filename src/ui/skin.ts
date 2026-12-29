@@ -7,7 +7,7 @@ import { upload } from '../render/texture'
 const cut = (row: number, r: number) => (row >= r ? 0 : r <= 5 ? Math.max(0, r - 1 - row * 2 + (row ? 0 : 1)) : Math.round(r - Math.sqrt(Math.max(0, r * r - (r - row - 0.5) ** 2))))
 
 /** A rectangle with true pixel-round corners, or a pill when the radius is half its height. */
-function slab(p: Pixels, x0: number, y0: number, x1: number, y1: number, r: number, paint: RGB | ((x: number, y: number) => RGB)) {
+export function slab(p: Pixels, x0: number, y0: number, x1: number, y1: number, r: number, paint: RGB | ((x: number, y: number) => RGB)) {
   r = Math.min(r, Math.floor((y1 - y0 + 1) / 2), Math.floor((x1 - x0 + 1) / 2))
   for (let y = y0; y <= y1; y++) {
     const inset = cut(Math.min(y - y0, y1 - y), r)
@@ -21,7 +21,7 @@ function dropShade(p: Pixels, x0: number, y0: number, x1: number, y1: number, r:
   for (let i = 3; i < p.data.length; i += 4) if (p.data[i]) p.data[i] = 72
 }
 
-function cached(scene: Phaser.Scene, key: string, width: number, height: number, draw: (p: Pixels) => void) {
+export function cached(scene: Phaser.Scene, key: string, width: number, height: number, draw: (p: Pixels) => void) {
   if (scene.textures.exists(key)) return key
   const p = new Pixels(width, height)
   draw(p)

@@ -44,9 +44,12 @@ export function followWindow(game: Phaser.Game) {
     const now = sizeOf(view)
     if (now === last) return
     last = now
-    document.documentElement.style.setProperty('--pixel', `${zoomFor(view)}px`)
-    game.scale.setZoom(zoomFor(view))
+    const zoom = zoomFor(view)
+    document.documentElement.style.setProperty('--pixel', `${zoom}px`)
+    // At 1x Phaser's resize leaves the previous CSS size in place. Apply zoom last
+    // so it updates both the canvas and the input bounds using the new dimensions.
     game.scale.resize(view.width, view.height)
+    game.scale.setZoom(zoom)
   }
   window.addEventListener('resize', apply)
   window.addEventListener('orientationchange', () => setTimeout(apply, 200))

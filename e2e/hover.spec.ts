@@ -1,13 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the game is only reachable through the window here */
 import { expect as check, test, type Page } from '@playwright/test'
 import { MENU } from '../src/content/menu'
-import { openGame, playShop, seconds } from './player'
+import { openGame, playShop, press, seconds } from './player'
 
 // Safari's engine draws only a few frames a second on a computer without its graphics card.
 const expect = check.configure({ timeout: 30_000 })
 
-/** Opens the bench at the last station with tea in the jug and an empty large cup. */
-async function ready(page: Page) {
+async function openBench(page: Page) {
   await openGame(page)
   await page.evaluate(async () => {
     const { game, session } = window as any
@@ -17,6 +16,11 @@ async function ready(page: Page) {
     game.scene.start('Shop')
   })
   await playShop(page, ({ step }) => Boolean(step), 240 * seconds)
+}
+
+/** Opens the bench at the last station with tea in the jug and an empty large cup. */
+async function ready(page: Page) {
+  await openBench(page)
   await page.evaluate(() => {
     const shop = (window as any).game.scene.getScene('Shop')
     const { bench } = shop
@@ -44,6 +48,66 @@ const go = async (page: Page, x: number, y: number) => {
   const at = await spot(page, x, y)
   await page.mouse.move(at.x, at.y, { steps: 6 })
 }
+
+test('the guide waits for the tea to land before a tap can start the milk', async ({ page }) => {
+  test.setTimeout(300 * seconds)
+  await openBench(page)
+  await page.evaluate(() => {
+    const shop = (window as any).game.scene.getScene('Shop')
+    Object.defineProperty(shop.station.mix.kitchen, 'tapToPour', { value: true })
+    Object.assign(shop.order.wish, { drinkId: 'cha-yen', sugar: 'lite' })
+    shop.bench.teas.thai = { left: 4, quality: 1, age: 0 }
+    shop.go('mix')
+  })
+  await page.waitForFunction(() => !(window as any).game.scene.getScene('Shop').sliding)
+  const during = await page.evaluate(() => {
+    const shop = (window as any).game.scene.getScene('Shop')
+    shop.station.mix.addBase('thai')
+    return shop.hint().gesture.kind
+  })
+  expect(during).toBe('wait')
+  const milk = await playShop(page, ({ kind }) => kind === 'hold', 15 * seconds)
+  expect(milk?.step).toBe('sweeten:')
+  const { x, y } = milk!.at!
+  await page.touchscreen.tap(x, y)
+  const sweetness = () => page.evaluate(() => (window as any).game.scene.getScene('Shop').bench.mix.sweet)
+  await expect.poll(sweetness).toBeGreaterThan(0)
+  await page.touchscreen.tap(x, y)
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('Shop').station.mix.pouring)).toBeNull()
+})
+
+test('can close the recipe book and pour after resizing the screen', async ({ page }) => {
+  test.setTimeout(480 * seconds)
+  await ready(page)
+  await press(page, 'Recipes')
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.isActive('Book'))).toBe(true)
+  const { width, height } = page.viewportSize()!
+  // A browser bar comes and goes, and the last change is back to where it began.
+  for (const [w, h] of [[0.8, 0.9], [1, 1.15], [0.9, 1], [1, 1]] as const) {
+    await page.setViewportSize({ width: Math.round(width * w), height: Math.round(height * h) })
+    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => done())))
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const { scale, canvas } = (window as any).game
+          const { x, y, width, height } = canvas.getBoundingClientRect()
+          const near = (a: number, b: number) => Math.abs(a - b) < 1
+          return {
+            size: near(width, scale.width * scale.zoom) && near(height, scale.height * scale.zoom),
+            taps: near(scale.canvasBounds.x, x) && near(scale.canvasBounds.y, y) && near(scale.canvasBounds.width, width) && near(scale.canvasBounds.height, height),
+          }
+        }),
+      )
+      .toEqual({ size: true, taps: true })
+  }
+  await press(page, 'Close')
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.isActive('Shop'))).toBe(true)
+  await go(page, 202, 358)
+  await page.mouse.down()
+  await go(page, 352, 270)
+  await expect.poll(async () => (await cup(page)).level).toBeGreaterThan(0.1)
+  await page.mouse.up()
+})
 
 test('pours while it hovers, stops away from the cup, and goes on when it comes back', async ({ page }) => {
   test.setTimeout(480 * seconds)

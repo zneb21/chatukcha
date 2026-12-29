@@ -5,11 +5,10 @@ import { file } from './files'
 const TIMES = ['morning', 'noon', 'evening', 'rain']
 const IMAGES = ['front-day', 'front-night', 'bench-morning', 'bench-evening', ...TIMES.map((t) => `room-${t}`)]
 const ATLASES = ['props', 'effects', 'people', ...TIMES.map((t) => `decor-${t}`), ...(FRIENDS.length ? ['friends'] : [])]
+/** Short sounds. Each tune is fetched when it is first needed: see audio.ts. */
 const SOUNDS = [
   'tap', 'place', 'perfect', 'scoop', 'pour', 'steep', 'ready', 'lift', 'pull', 'plop', 'ice', 'shake', 'whisk', 'smear', 'blend', 'torch', 'seal', 'slide', 'spill',
   'door', 'coins', 'buy', 'oops', 'happy', 'page', 'voice', 'fanfare',
-  'music-title', 'music-day', 'music-groove', 'music-rain', 'music-rush', 'music-festival',
-  'heat-day', 'heat-groove', 'heat-rain', 'heat-rush', 'heat-festival',
 ]
 
 /** The street outside, light or dark like the player's own. */

@@ -38,7 +38,8 @@ def model():
     mesh(v, [(i, i + 1, n + i + 1, n + i) for i in range(n - 1)] + [(i, 2 * n + i, 2 * n + i + 1, i + 1) for i in range(n - 1)], "ceiling", True)
     tube("led", [(x, WALL - 27.6, edge(x) + 5) for x in xs], 1.7)
     for x, length, seed in ((-336, 74, 3), (-322, 50, 4), (322, 78, 5), (338, 54, 6), (178, 26, 8), (190, 38, 9)):
-        vine("leaf", x, WALL - 30, edge(x) + 2, length, seed)
+        # They hang from the ceiling, in front of the light ribbon.
+        vine("leaf", x, WALL - 30, edge(x) + 110, length + 108, seed)
     return kit
 
 

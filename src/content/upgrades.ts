@@ -39,7 +39,7 @@ export const UPGRADES: readonly Upgrade[] = [
     { text: 'The pour slows down near the line.', price: 480, day: 16 } ] },
   { id: 'ladle', name: 'Swirl spatula', group: 'Build', tiers: [{ text: 'Swirls cover the cup faster.', price: 360, day: 17 }] },
   { id: 'sealer', name: 'Sealer', group: 'Build', tiers: [{ text: 'Seals at a tap.', price: 240, day: 8 }] },
-  { id: 'fan', name: 'Ceiling fan', group: 'Comfort', tiers: [
+  { id: 'fan', name: 'Desk fan', group: 'Comfort', tiers: [
     { text: 'Customers wait a little longer.', price: 220, day: 5 },
     { text: 'Customers wait longer still.', price: 520, day: 20 } ] },
   { id: 'music', name: 'Speakers', group: 'Comfort', tiers: [

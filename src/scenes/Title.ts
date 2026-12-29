@@ -63,7 +63,7 @@ export class Title extends StageScene {
     const latest = session.latest
     const free = session.slots.findIndex((slot) => !slot)
     const [x, y, width] = [LEFT + 11, view.top + 128, 206]
-    panel(this, x, y, width, latest === null ? 100 : 148)
+    panel(this, x, y, width, latest === null ? 100 : 160)
     const plate = { width: width - 28, height: 54, font: 'huge' as const }
     if (latest === null) {
       label(this, x + width / 2, y + 14, 'Your tea shop is waiting.', { align: 0.5 })
@@ -75,11 +75,11 @@ export class Title extends StageScene {
       session.slot = latest
       this.goTo(session.current.today?.day === session.save.day ? 'Shop' : 'Morning')
     } })
-    new Button(this, x + 14, y + 74, 'Open a new shop', { width: width - 28, height: 32, ramp: 'wall', onTap: () => {
+    new Button(this, x + 14, y + 77, 'Open a new shop', { width: width - 28, height: 34, ramp: 'wall', onTap: () => {
       if (free >= 0) this.goTo('Names', { slot: free })
       else this.goTo('Shops', { message: 'All three places are taken. Close one to open a new shop.' })
     } })
-    new Button(this, x + 14, y + 110, 'My shops and backups', { width: width - 28, height: 26, font: 'small', ramp: 'wall', onTap: () => this.goTo('Shops') })
+    new Button(this, x + 14, y + 117, 'My shops and backups', { width: width - 28, height: 28, font: 'small', ramp: 'wall', onTap: () => this.goTo('Shops') })
   }
 
   update(_time: number, delta: number) {

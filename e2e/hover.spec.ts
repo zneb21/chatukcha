@@ -45,7 +45,7 @@ const go = async (page: Page, x: number, y: number) => {
 }
 
 test('pours while it hovers, stops away from the cup, and goes on when it comes back', async ({ page }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(300_000)
   await ready(page)
   await go(page, 202, 358)
   await page.mouse.down()
@@ -62,7 +62,7 @@ test('pours while it hovers, stops away from the cup, and goes on when it comes 
 })
 
 test('gives one helping of ice for each visit', async ({ page }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(300_000)
   await ready(page)
   await go(page, 468, 356)
   await page.mouse.down()

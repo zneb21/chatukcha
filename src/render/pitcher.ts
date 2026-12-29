@@ -3,7 +3,7 @@ import { Drink } from './drink'
 import { LEAN } from './ice'
 import { shade, type Ramp, type RGB } from './palette'
 import { hash, noise, Pixels } from './pixels'
-import { upload } from './texture'
+import { pace, upload } from './texture'
 import tools from './tools.json'
 
 /** What clear glass looks like with nothing in it. */
@@ -125,7 +125,7 @@ export class Glass extends Phaser.GameObjects.Container {
     if (landing) stirred.rain(landing > 0 ? 1 : 0, Math.abs(landing))
     stirred.step(seconds, null)
     if ((this.due -= seconds) > 0) return
-    this.due = Math.max(-0.03, this.due) + 0.032
+    this.due = Math.max(-0.03, this.due) + pace(0.032, seconds)
     this.shown = ''
     this.fill(...this.latest)
   }

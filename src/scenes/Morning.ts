@@ -1,7 +1,7 @@
 import { play, playMusic } from '../audio/audio'
 import { chapterFor } from '../content/chapters'
 import { drinkById } from '../content/menu'
-import { customersFor, planDay, seated } from '../core/day'
+import { customersFor } from '../core/day'
 import { goalOf, isRainy, rankFor, specialOf, starsOf, themeOf, turnWeek } from '../core/endless'
 import { session } from '../game/session'
 import { Fx } from '../render/fx'
@@ -34,7 +34,7 @@ export class Morning extends StageScene {
     const opening = chapter.from === save.day
     const theme = themeOf(save)
     playMusic(theme?.music ?? chapter.music)
-    this.room = new Room(this, isRainy(save) ? 'rain' : 'morning', save.placed, save.day, seated(save.day, planDay(save)))
+    this.room = new Room(this, isRainy(save) ? 'rain' : 'morning', save.placed)
     const { cx, top } = this.view
     const width = 316
     const card = this.add.container(cx, 0)

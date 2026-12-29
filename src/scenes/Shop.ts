@@ -3,8 +3,9 @@ import { heatMusic, play, playMusic, playNote, speak } from '../audio/audio'
 import { chapterFor } from '../content/chapters'
 import { ADDONS, drinkById } from '../content/menu'
 import { REMARKS } from '../content/remarks'
+import { minutesAt } from '../core/clock'
 import { Bench, nextStep, type Step } from '../core/bench'
-import { characterById, planDay, seated, WALK_IN_CONFUSED, WALK_IN_HAPPY, WALK_IN_HELLO, type Visit } from '../core/day'
+import { characterById, planDay, WALK_IN_CONFUSED, WALK_IN_HAPPY, WALK_IN_HELLO, type Visit } from '../core/day'
 import { isRainy, themeOf } from '../core/endless'
 import type { Bottom, Drink } from '../core/drinks'
 import type { Order } from '../core/orders'
@@ -24,6 +25,7 @@ import { stockFor, type Gesture, type Kitchen, type Station } from '../stations/
 import { MixStation } from '../stations/mix'
 import { Button } from '../ui/button'
 import { GAME_LESSONS, Guide, LESSONS, MOVE_ON } from '../ui/guide'
+import { Clock } from '../ui/clock'
 import { Chip } from '../ui/kit'
 import { nicheTexture } from '../ui/skin'
 import { Slip } from '../ui/slip'
@@ -89,7 +91,7 @@ export class Shop extends StageScene {
     // Regulars may ask for drinks that are resting today, so the counter holds whatever is ordered as well.
     const wishes = this.today.visits.flatMap((v) => v.orders.map((o) => o.wish))
     const stock = stockFor([...new Set([...save.board, ...wishes.map((w) => w.drinkId)])].map(drinkById), [...new Set([...addons, ...wishes.flatMap((w) => (w.addon ? [w.addon] : []))])])
-    this.room = new Room(this, this.timeOfDay(), save.placed, save.day, seated(save.day, this.today.visits))
+    this.room = new Room(this, this.timeOfDay(), save.placed, this.parties())
     const chapter = chapterFor(save.day)
     playMusic(themeOf(save)?.music ?? chapter.music)
     heatMusic((save.stats.streak - 1) / 5)
@@ -146,6 +148,11 @@ export class Shop extends StageScene {
     return slot.today
   }
 
+  /** Everyone who has had their drink today, party by party. */
+  private parties() {
+    return this.today.visits.slice(0, this.today.next).map((v) => [v.look, ...(v.company ?? [])])
+  }
+
   private timeOfDay(): Time {
     if (isRainy(session.save)) return 'rain'
     const t = this.today.next / this.today.visits.length
@@ -163,17 +170,24 @@ export class Shop extends StageScene {
 
   private hudTop!: Phaser.GameObjects.Container
   private pauseButton!: Button
+  private watch!: Clock
+  /** What the clock shows, and how many seconds the present customer has been here. */
+  private minutes = 0
+  private waited = 0
 
   private buildHud() {
     const { save } = session
     const { view } = this
     this.hudTop = this.add.container(view.left, view.top)
-    const day = new Chip(this, 12, 10, 'icon-day', `Day ${save.day}`)
+    this.waited = 0
+    this.minutes = minutesAt(this.today.next, this.today.visits.length)
+    this.watch = new Clock(this, 10, 8, save.day, isRainy(save))
+    this.watch.show(this.minutes)
     this.shownMoney = save.money
-    this.money = new Chip(this, day.wide + 20, 10, 'icon-coin', '', 104)
+    this.money = new Chip(this, this.watch.wide + 18, 16, 'icon-coin', '', 104)
     this.showMoney()
     this.pauseButton = new Button(this, view.width - 42, 10, '', { icon: 'icon-pause', width: 30, height: 30, onTap: () => this.pause() })
-    this.hudTop.add([day, this.money, this.pauseButton])
+    this.hudTop.add([this.watch, this.money, this.pauseButton])
 
     this.bar = this.add.container(0, 0)
     this.slip = new Slip(this, 72, view.top + 10, this.bench, () => this.openBook())
@@ -245,6 +259,8 @@ export class Shop extends StageScene {
     const voice = who?.voice ?? 1 + (plan.look.charCodeAt(plan.look.length - 1) % 6)
     const name = who?.name ?? null
 
+    this.waited = 0
+    this.room.seat(this.parties(), [plan.look, ...(plan.company ?? [])])
     const person = new Person(this, this.view.left - 80, COUNTER, visit.look)
     this.person = person
     this.room.people.add(person)
@@ -326,6 +342,8 @@ export class Shop extends StageScene {
     await person.walkTo(this.view.right + 80, 1)
     person.destroy()
     this.person = null
+    // With the drink in hand they look for a seat at the back.
+    this.room.seat(this.parties())
   }
 
   /** "Ano po?" gives a clearer hint for free. Asking twice names the drink, for a slightly smaller tip. */
@@ -617,6 +635,7 @@ export class Shop extends StageScene {
     this.person?.update(delta)
     for (const friend of this.company) friend.update(delta)
     this.fx.update(delta)
+    this.passTime(seconds)
     if (!this.making) return
     this.station[this.at].tick(seconds)
     // Tea keeps steeping while the player looks elsewhere.
@@ -626,6 +645,15 @@ export class Shop extends StageScene {
     this.guide.update(delta)
     if (!teaching && this.patienceTotal) this.patience = Math.max(0, this.patience - seconds / this.patienceTotal)
     this.sun.setFrame(`sun-${Math.floor(this.patience * 8.99)}`).setVisible(this.patienceTotal !== null)
+  }
+
+  /** The clock creeps on while somebody is being served, and skips ahead once they have their drink. It rushes nobody. */
+  private passTime(seconds: number) {
+    const { today } = this
+    if (this.person && !this.settled) this.waited += seconds
+    const goal = minutesAt(today.next, today.visits.length, this.person && !this.settled ? Math.min(0.8, this.waited / 90) : 0)
+    if (goal > this.minutes) this.minutes = Math.min(goal, this.minutes + seconds * 75)
+    this.watch.show(this.minutes)
   }
 
   /** New gestures are shown at once, known ones only after a long pause on the first day. */

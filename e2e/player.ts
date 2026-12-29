@@ -159,6 +159,8 @@ export async function openGame(page: Page) {
   await page.locator('html[data-scene=ready]').waitFor({ timeout: 30 * seconds })
   const { width, height } = page.viewportSize()!
   await page.mouse.click(width / 2, height / 2)
+  // The next screen opens behind a curtain. A test that goes elsewhere before that would find both screens open.
+  await page.waitForFunction(() => document.documentElement.dataset.scene !== 'ready' && !(window as any).game.scene.isActive('Curtain'), undefined, { timeout: 60 * seconds, polling: 100 })
 }
 
 export const served = (page: Page): Promise<number> => page.evaluate(() => (window as any).game.scene.getScene('Shop').today?.takings.served ?? 0)

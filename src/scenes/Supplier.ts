@@ -12,8 +12,8 @@ import { Fx } from '../render/fx'
 import { lookOf } from '../render/look'
 import { tint } from '../render/palette'
 import { Button } from '../ui/button'
-import { eveningBar, heading, label, pesos, purse } from '../ui/kit'
-import { nicheTexture, paperTexture } from '../ui/skin'
+import { eveningBar, label, pesos, purse } from '../ui/kit'
+import { alcoveTexture, nicheTexture, paperTexture, plasterWall } from '../ui/skin'
 import { StageScene } from './stage'
 
 type Tab = 'recipes' | 'tools' | 'board'
@@ -32,6 +32,8 @@ export class Supplier extends StageScene {
   private fx!: Fx
   private tab: Tab = 'recipes'
   private page = 0
+  /** Where things stand in a niche. */
+  private ledge = 0
 
   constructor() {
     super('Supplier')
@@ -42,8 +44,8 @@ export class Supplier extends StageScene {
     this.tab = tab
     const { view } = this
     const { save } = session
-    this.add.image(0, 0, 'bench-evening').setOrigin(0)
-    heading(this, 176, view.top + 24, { recipes: 'New recipes', tools: 'Better tools', board: "Today's menu" }[tab])
+    plasterWall(this)
+    label(this, 68, view.top + 14, { recipes: 'New recipes', tools: 'Better tools', board: "Today's menu" }[tab], { font: 'huge', ramp: 'teal', step: 1 })
     purse(this, 638, view.top + 11, save.money)
     const cards = { recipes: () => this.recipes(save).concat(this.soon(save).slice(0, Math.max(0, PER_PAGE - recipesForSale(save).length))), tools: () => this.tools(save), board: () => this.board(save) }[tab]()
     const pages = Math.max(1, Math.ceil(cards.length / PER_PAGE))
@@ -52,9 +54,11 @@ export class Supplier extends StageScene {
     // Cards grow to fill taller screens.
     const gap = Math.min(100, Math.floor((410 - top) / 3))
     const spare = Math.max(0, Math.floor((gap - 8 - HEIGHT) / 2))
+    this.ledge = HEIGHT + spare - 10
     cards.slice(this.page * PER_PAGE, (this.page + 1) * PER_PAGE).forEach((draw, i) => {
       const box = this.add.container(66 + (i % 2) * (WIDTH + 8), top + spare + Math.floor(i / 2) * gap)
-      box.add(this.add.image(0, -spare, paperTexture(this, WIDTH, HEIGHT + spare * 2)).setOrigin(0))
+      box.add(this.add.image(0, -spare, alcoveTexture(this, WIDTH, HEIGHT + spare * 2)).setOrigin(0))
+      box.add(this.add.image(7, 5 - spare, nicheTexture(this, 54, HEIGHT + spare * 2 - 12)).setOrigin(0))
       draw(box)
     })
     if (!cards.length) this.add.image(view.cx, 236, paperTexture(this, 420, 36)).setOrigin(0.5, 0)
@@ -85,7 +89,7 @@ export class Supplier extends StageScene {
   private recipes(save: Save) {
     return recipesForSale(save).map((drink) => (box: Phaser.GameObjects.Container) => {
       const price = recipePrice(drink)
-      box.add([this.add.image(6, 5, nicheTexture(this, 52, 64)).setOrigin(0), drinkPicture(this, 32, 61, drink)])
+      box.add(drinkPicture(this, 34, this.ledge, drink))
       box.add(label(this, 62, 9, drink.name, { width: 208, ramp: 'red', step: 1 }))
       const made = label(this, 62, 9 + (drink.name.length > 30 ? 24 : 13), drink.made, { width: 146 })
       box.add(made)
@@ -93,15 +97,14 @@ export class Supplier extends StageScene {
       // A long description takes the room below it, so the price moves above the button.
       const full = made.y + made.height > 56
       box.add(label(this, full ? WIDTH - 9 : 62, full ? 26 : 56, `${full ? 'Sells' : 'Sells for'} ${pesos(sells)}`, { ramp: 'teal', step: 1, align: full ? 1 : 0 }))
-      box.add(new Button(this, WIDTH - 72, 40, pesos(price), { width: 64, height: 26, font: 'small', sound: null, onTap: () => this.bought(buyRecipe(session.save, drink.id), box) }).setEnabled(save.money >= price))
+      box.add(new Button(this, WIDTH - 72, 40, pesos(price), { width: 64, height: 26, font: 'small', ramp: 'wall', sound: null, onTap: () => this.bought(buyRecipe(session.save, drink.id), box) }).setEnabled(save.money >= price))
     })
   }
 
   /** What the supplier brings later, so there is always something to look forward to. */
   private soon(save: Save) {
     return MENU.filter((d) => d.day > save.day).sort((a, b) => a.day - b.day).map((drink) => (box: Phaser.GameObjects.Container) => {
-      box.add([this.add.image(6, 6, nicheTexture(this, 52, 62)).setOrigin(0), drinkPicture(this, 32, 60, drink)])
-      box.add(this.add.rectangle(7, 7, 50, 60, tint('teal', 1), 0.55).setOrigin(0))
+      box.add(drinkPicture(this, 34, this.ledge, drink).setAlpha(0.55))
       box.add(label(this, 66, 12, drink.name, { width: 204, ramp: 'teal', step: 1 }))
       box.add(label(this, 66, 52, `Arrives on day ${drink.day}`, { ramp: 'stone', step: 1 }))
     })
@@ -113,14 +116,13 @@ export class Supplier extends StageScene {
       const upgrade = upgradeById(id)
       const next = nextTier(save, id)
       const have = tier(save, id)
-      box.add(this.add.image(6, 5, nicheTexture(this, 62, 64)).setOrigin(0))
-      box.add(this.add.image(37, 68, 'props', `thumb-${id}`).setOrigin(0.5, 1))
+      box.add(this.add.image(37, this.ledge, 'props', `thumb-${id}`).setOrigin(0.5, 1))
       box.add(label(this, 72, 9, upgrade.name, { ramp: 'red', step: 1 }))
       const level = this.add.graphics()
       for (let i = 0; i < upgrade.tiers.length; i++) level.fillStyle(i < have ? tint('mango', 1) : tint('wall', 1)).fillRoundedRect(WIDTH - 18 - (upgrade.tiers.length - i) * 10, 9, 8, 8, 2).fillStyle(i < have ? tint('mango', 3) : tint('wall', 3)).fillRect(WIDTH - 17 - (upgrade.tiers.length - i) * 10, 10, 6, 5)
       box.add(level)
       box.add(label(this, 72, 23, next?.text ?? upgrade.tiers[have - 1]?.text ?? '', { width: next ? 130 : 196 }))
-      if (next) box.add(new Button(this, WIDTH - 72, 40, pesos(next.price), { width: 64, height: 26, font: 'small', sound: null, onTap: () => this.bought(buyUpgrade(session.save, id), box) }).setEnabled(save.money >= next.price))
+      if (next) box.add(new Button(this, WIDTH - 72, 40, pesos(next.price), { width: 64, height: 26, font: 'small', ramp: 'wall', sound: null, onTap: () => this.bought(buyUpgrade(session.save, id), box) }).setEnabled(save.money >= next.price))
       else box.add(label(this, WIDTH - 14, 56, have === upgrade.tiers.length ? 'Best there is' : 'More later', { align: 1, ramp: 'teal', step: 1 }))
     })
   }
@@ -128,12 +130,12 @@ export class Supplier extends StageScene {
   private board(save: Save) {
     return save.recipes.map(drinkById).map((drink) => (box: Phaser.GameObjects.Container) => {
       const on = save.board.includes(drink.id)
-      box.add([this.add.image(6, 5, nicheTexture(this, 52, 64)).setOrigin(0), drinkPicture(this, 32, 61, drink)])
+      box.add(drinkPicture(this, 34, this.ledge, drink))
       box.add(label(this, 62, 9, drink.name, { width: 208, ramp: 'red', step: 1 }))
       box.add(label(this, 62, 34, drink.id === 'cha-yen' ? 'Always on the menu' : on ? 'On the menu' : 'Resting', { ramp: on ? 'teal' : 'stone', step: 1 }))
       box.add(label(this, 62, 52, `${save.board.length} of ${BOARD_SIZE} places used`))
       if (drink.id === 'cha-yen') return
-      box.add(new Button(this, WIDTH - 82, 40, on ? 'Take off' : 'Put on', { width: 74, height: 26, font: 'small', ramp: on ? 'wall' : 'mango', onTap: () => {
+      box.add(new Button(this, WIDTH - 82, 40, on ? 'Take off' : 'Put on', { width: 74, height: 26, font: 'small', ramp: on ? 'wall' : 'teal', onTap: () => {
         session.save = toggleBoard(session.save, drink.id)
         void session.keep()
         this.again()

@@ -3,7 +3,7 @@ import { session } from '../game/session'
 import { tint, type Ramp } from '../render/palette'
 import type { StageScene } from '../scenes/stage'
 import { Button } from './button'
-import { bandTexture, chipTexture, signTexture } from './skin'
+import { chipTexture } from './skin'
 
 export function label(scene: Phaser.Scene, x: number, y: number, text: string, options: { font?: 'huge' | 'big' | 'small'; ramp?: Ramp; step?: number; width?: number; align?: 0 | 0.5 | 1 } = {}) {
   const { font = 'small', ramp = 'ink', step = 1, width, align = 0 } = options
@@ -15,18 +15,14 @@ export function label(scene: Phaser.Scene, x: number, y: number, text: string, o
   return t
 }
 
-/** A heading on a sign with light bulbs. */
-export function heading(scene: Phaser.Scene, x: number, y: number, text: string, ramp: Ramp = 'red') {
-  const words = scene.add.bitmapText(0, 0, 'big', text).setTint(tint('wall', 5))
-  const cloth = scene.add.image(0, 0, signTexture(scene, Math.ceil(words.width) + 48, ramp))
-  words.setPosition(-Math.round(words.width / 2), -9)
-  return scene.add.container(x, y, [cloth, words])
-}
+/** The title of a page, printed on the paper just below its top edge at `y`. */
+export const heading = (scene: Phaser.Scene, x: number, y: number, text: string, ramp: Ramp = 'red') => label(scene, x, y + 8, text, { font: 'big', align: 0.5, ramp, step: 1 })
 
-/** A short title on a dark strip, as on the printed menu. */
+/** The name of a group on a form, with a dotted line to the edge of the page. */
 export function band(scene: Phaser.Scene, x: number, y: number, width: number, text: string) {
-  scene.add.image(x, y, bandTexture(scene, width)).setOrigin(0)
-  return label(scene, x + 14, y + 5, text, { ramp: 'wall', step: 5 })
+  const words = label(scene, x + 8, y + 4, text, { ramp: 'red', step: 1 })
+  for (let dot = words.x + Math.ceil(words.width) + 6; dot < x + width - 6; dot += 5) scene.add.rectangle(dot, y + 11, 2, 1, tint('mango', 2)).setOrigin(0)
+  return words
 }
 
 export const pesos = (amount: number) => `₱${Math.round(amount).toLocaleString('en-US')}`
@@ -68,9 +64,9 @@ export function eveningBar(scene: StageScene, active: 'Supplier' | 'Decorate' | 
   if (session.save.recipes.length > 14) items.push({ text: 'Menu', icon: 'icon-build', on: tab === 'board', go: () => scene.scene.start('Supplier', { tab: 'board' }) })
   let x = 66
   for (const { text, icon, on, go } of items) {
-    const button = new Button(scene, x, 413, text, { height: 30, icon, ramp: on ? 'mango' : 'wall', onTap: () => !on && go() })
+    const button = new Button(scene, x, 413, text, { height: 30, icon, ramp: on ? 'teal' : 'wall', onTap: () => !on && go() })
     x += button.width + 5
   }
-  const next = new Button(scene, 0, 412, `Day ${session.save.day}`, { height: 32, ramp: 'red', icon: 'icon-next', onTap: () => scene.goTo('Morning') })
+  const next = new Button(scene, 0, 412, `Day ${session.save.day}`, { height: 32, icon: 'icon-next', onTap: () => scene.goTo('Morning') })
   next.setX(638 - next.width)
 }

@@ -96,63 +96,122 @@ export function paperTexture(scene: Phaser.Scene, width: number, height: number,
   })
 }
 
-/** The board round a panel, outside its measured size, and how far its awning stands above it. */
-const FRAME = 6
-const AWNING = 22
-const STRIPE = 16
+/** How far a clipboard reaches past its paper: on every side, and above it, where the clip is. */
+const BOARD = 9
+const CLIP = 18
+/** The metal round a tray. */
+const EDGE = 4
 
-/** The striped awning of a street stall. Each stripe ends in a round flap. */
-function awning(p: Pixels, x0: number, x1: number, y0: number, deep: number) {
-  const count = Math.round((x1 - x0 + 1) / STRIPE / 2) * 2 + 1
-  const wide = (x1 - x0 + 1) / count
-  for (let x = x0; x <= x1; x++) {
-    const i = Math.floor((x - x0) / wide)
-    const u = ((x - x0) / wide - i) * 2 - 1
-    const end = deep - 7 + Math.round(7 * Math.sqrt(Math.max(0, 1 - u * u)))
-    const pale = i % 2 === 1
-    for (let y = 0; y <= end; y++) {
-      const flap = y > deep - 9
-      const color = y === end || Math.abs(u) > 0.99 && flap ? shade(pale ? 'wall' : 'mango', pale ? 1 : 0)
-        : y === 0 ? shade(pale ? 'white' : 'mango', pale ? 3 : 4)
-        : flap ? shade(pale ? 'wall' : 'mango', pale ? 3 : 2)
-        : shade(pale ? 'wall' : 'mango', pale ? 5 : 3)
-      p.set(x, y0 + y, color)
-    }
-    // The flaps shade the paper behind them.
-    for (let y = end + 1; y <= end + 3; y++) if (p.filled(x, y0 + y)) p.set(x, y0 + y, shade('ink', 1), 60)
-  }
-  p.row(x0, x1, y0 + deep - 9, shade('mango', 1))
-}
-
-/** A board with a sheet of paper on it. Tall ones carry an awning. The paper has exactly the size asked for. */
+/** A sheet of paper on something from the shop. Tall ones hang on a wooden clipboard, low ones lie in an orange tray. The paper has exactly the size asked for. */
 export function panel(scene: Phaser.Scene, x: number, y: number, width: number, height: number, align = 0) {
-  const roof = height >= 100 ? AWNING : FRAME
-  const side = FRAME + 5
-  const key = cached(scene, `panel-${width}x${height}`, width + side * 2 + 4, height + roof + FRAME + 9, (p) => {
-    const [x0, x1] = [5, width + side * 2 - 6]
-    const y0 = roof - FRAME
-    const y1 = roof + height + FRAME + 2
-    dropShade(p, x0 + 6, y0 + 6, x1 + 6, y1 + 6, 4)
-    slab(p, x0, y0, x1, y1, 4, shade('ink', 0))
-    slab(p, x0 + 1, y0 + 1, x1 - 1, y1 - 1, 3, shade('teal', 0))
-    slab(p, x0 + 1, y0 + 1, x1 - 1, y1 - 4, 3, shade('teal', 2))
-    slab(p, x0 + 2, y0 + 2, x1 - 2, y1 - 4, 3, shade('teal', 1))
-    slab(p, side, roof, side + width - 1, roof + height - 1, 2, shade('wall', 3))
-    slab(p, side, roof + 1, side + width - 1, roof + height - 1, 2, shade('wall', 5))
-    if (roof === AWNING) {
-      // A printed line runs round the paper and steps in at the corners.
-      const [l, r, b] = [side + 4, side + width - 5, roof + height - 5]
-      p.row(l + 5, r - 5, b, shade('mango', 3))
-      for (let py = roof + 6; py <= b - 5; py++) for (const px of [l, r]) p.set(px, py, shade('mango', 3))
-      for (const [px, dir] of [[l, 1], [r, -1]] as const) for (let i = 0; i <= 5; i++) {
-        p.set(px + dir * i, b - 5, shade('mango', 3))
-        p.set(px + dir * 5, b - 5 + i, shade('mango', 3))
-      }
-      awning(p, 0, width + side * 2 - 1, 0, AWNING + 7)
-    } else for (let py = 0; py < 3; py++) p.row(side, side + width - 1, roof + py, shade('mango', py === 2 ? 1 : 3))
+  const tall = height >= 100
+  const side = tall ? BOARD : EDGE
+  const above = tall ? CLIP : EDGE
+  const key = cached(scene, `panel-${width}x${height}`, width + side * 2 + 6, height + above + side + 9, (p) => {
+    const [w, y0, y1] = [width + side * 2 - 1, above - side, above + height + side]
+    dropShade(p, 6, y0 + 7, w + 6, y1 + 8, 8)
+    if (tall) {
+      const grain = (gx: number, gy: number) => Math.sin(gx * 0.05 + gy * 0.9 + Math.sin(gx * 0.017) * 3) > 0.8
+      slab(p, 0, y0, w, y1 + 2, 8, shade('wood', 1))
+      slab(p, 1, y0 + 1, w - 1, y1 - 1, 7, (gx, gy) => shade('wood', gy === y0 + 1 ? 6 : grain(gx, gy) ? 4 : 5))
+      slab(p, side + 2, above + 3, side + width + 1, above + height + 1, 1, shade('wood', 2))
+    } else {
+      slab(p, 0, y0, w, y1 + 2, 7, shade('mango', 0))
+      slab(p, 1, y0 + 1, w - 1, y1, 6, shade('mango', 4))
+      slab(p, 1, y0 + 2, w - 1, y1, 6, shade('mango', 3))
+    }
+    slab(p, side, above, side + width - 1, above + height - 1, 3, shade('wall', 3))
+    slab(p, side, above, side + width - 1, above + height - 2, 3, shade('white', 3))
+    slab(p, side, above + 1, side + width - 1, above + height - 2, 3, shade('wall', 5))
+    if (!tall) return
+    // The steel clip: a jaw that holds the paper, and a round grip with a hole above it.
+    const c = Math.round(w / 2)
+    slab(p, c - 13, 0, c + 13, 16, 8, shade('ink', 1))
+    slab(p, c - 12, 1, c + 12, 16, 7, shade('stone', 4))
+    slab(p, c - 12, 1, c + 12, 3, 3, shade('white', 3))
+    slab(p, c - 4, 4, c + 4, 10, 4, shade('ink', 1))
+    slab(p, c - 3, 5, c + 3, 9, 3, shade('wood', 4))
+    slab(p, c - 31, 12, c + 31, above + 5, 3, shade('ink', 1))
+    slab(p, c - 30, 13, c + 30, above + 4, 2, shade('stone', 2))
+    slab(p, c - 30, 13, c + 30, above + 1, 2, shade('stone', 4))
+    p.row(c - 28, c + 28, 14, shade('white', 3))
   })
   const image = scene.add.image(Math.round(x), Math.round(y), key)
-  return image.setDisplayOrigin(side + Math.round(width * align), roof)
+  return image.setDisplayOrigin(side + Math.round(width * align), above)
+}
+
+/** An open book: two pages between green covers, with the fold `spine` pixels from the left. */
+export function bookPages(scene: Phaser.Scene, x: number, y: number, width: number, height: number, spine: number) {
+  const key = cached(scene, `book-${width}x${height}-${spine}`, width + 20, height + 24, (p) => {
+    const [w, h] = [width + 15, height + 15]
+    dropShade(p, 5, 8, w + 4, h + 8, 6)
+    slab(p, 0, 0, w, h + 2, 6, shade('teal', 0))
+    slab(p, 1, 1, w - 1, h - 1, 5, shade('teal', 2))
+    slab(p, 2, 2, w - 1, h - 1, 5, shade('teal', 1))
+    // The edges of the pages below, then the two open ones, which bend down into the fold.
+    slab(p, 5, 6, w - 5, h - 4, 3, shade('wall', 1))
+    slab(p, 6, 6, w - 6, h - 6, 3, shade('wall', 3))
+    slab(p, 8, 5, w - 8, h - 8, 3, (px) => {
+      const d = Math.abs(px - 8 - spine)
+      return d < 1 ? shade('wall', 0) : d < 3 ? shade('wall', 1) : d < 7 ? shade('wall', 3) : d < 12 ? shade('wall', 4) : shade('wall', 5)
+    })
+  })
+  return scene.add.image(Math.round(x) - 8, Math.round(y) - 8, key).setOrigin(0)
+}
+
+/** The letter board by the door: green felt with grooves in an orange frame, hung from a small hook. */
+export function letterBoard(scene: Phaser.Scene, width: number, height: number) {
+  const key = cached(scene, `letters-${width}x${height}`, width + 22, height + 36, (p) => {
+    const [w, y0, h] = [width + 15, 12, height + 27]
+    dropShade(p, 6, y0 + 7, w + 6, h + 8, 5)
+    const c = Math.round(w / 2)
+    for (let i = 0; i < 12; i++) for (const s of [-1, 1]) p.row(c + s * i * 3, c + s * i * 3 + 2, i, shade('wood', 1))
+    slab(p, c - 2, 0, c + 2, 4, 2, shade('stone', 2))
+    slab(p, 0, y0, w, h + 2, 5, shade('mango', 0))
+    slab(p, 1, y0 + 1, w - 1, h - 1, 4, shade('mango', 4))
+    slab(p, 1, y0 + 2, w - 1, h - 1, 4, shade('mango', 3))
+    slab(p, 7, y0 + 7, w - 7, h - 7, 2, shade('mango', 0))
+    slab(p, 8, y0 + 8, w - 8, h - 8, 1, (_x, py) => shade('teal', (py - y0) % 4 === 1 ? 0 : 1))
+    // The frame throws a little shade on the felt.
+    p.row(8, w - 8, y0 + 8, shade('ink', 1))
+    p.row(8, w - 8, y0 + 9, shade('teal', 0))
+  })
+  return scene.add.image(-Math.round(width / 2) - 8, -20, key).setOrigin(0)
+}
+
+/** A rounded niche in the plaster with a light strip along its edge, and a stone ledge to stand things on. */
+export function alcoveTexture(scene: Phaser.Scene, width: number, height: number, lit = true): string {
+  return cached(scene, `alcove-${width}x${height}-${lit}`, width, height, (p) => {
+    const [w, h] = [width - 1, height - 1]
+    const r = Math.min(16, Math.round(height / 4))
+    slab(p, 0, 0, w, h, r, shade('wall', lit ? 2 : 1))
+    slab(p, 1, 1, w, h, r, shade('white', 3))
+    slab(p, 1, 1, w - 1, h - 1, r - 1, lit ? shade('mango', 4) : shade('wall', 2))
+    slab(p, 2, 2, w - 2, h - 1, r - 2, lit ? shade('white', 3) : shade('wall', 3))
+    slab(p, 4, 4, w - 3, h - 2, r - 4, shade('wall', lit ? 4 : 2))
+    // The light fades in steps from the strip to the middle.
+    slab(p, 7, 7, w - 5, h - 2, r - 5, shade('wall', lit ? 5 : 3))
+    const ledge = h - 8
+    for (let y = ledge; y <= h - 2; y++) for (let x = 4; x <= w - 4; x++) if (p.filled(x, y)) p.set(x, y, shade('stone', y === ledge ? 4 : y < h - 3 ? 3 : 2))
+  })
+}
+
+/** The plaster wall the niches are cut into, with the wavy light strip of the shop above them. */
+export function plasterWall(scene: Phaser.Scene) {
+  const key = cached(scene, 'plaster', 704, 448, (p) => {
+    const wave = (x: number) => 60 + Math.sin(x * 0.012 + 0.6) * 9 + Math.sin(x * 0.027) * 4
+    for (let x = 0; x < 704; x++) {
+      const edge = Math.round(wave(x))
+      for (let y = 0; y < 448; y++) {
+        const cloud = Math.sin(x * 0.011 + y * 0.017) + Math.sin(x * 0.023 - y * 0.013 + 2) + Math.sin(y * 0.031 + 1) * 0.6
+        let tone = cloud > 0.9 ? 4 : 3
+        if (y < edge) tone = 4
+        p.set(x, y, y === edge || y === edge + 1 ? shade('white', 3) : y > edge && y < edge + 5 ? shade('mango', 4) : y > edge && y < edge + 11 ? shade('wall', 5) : shade('wall', tone))
+      }
+      for (let y = 404; y < 448; y++) p.set(x, y, y === 404 ? shade('mango', 4) : y < 407 ? shade('mango', 3) : y === 407 ? shade('mango', 0) : shade('stone', y === 408 ? 4 : 3))
+    }
+  })
+  return scene.add.image(0, 0, key).setOrigin(0)
 }
 
 /** The metal round the lit board, and how far its feet reach below it. */
@@ -239,21 +298,25 @@ export function bandTexture(scene: Phaser.Scene, width: number, height = 17): st
   })
 }
 
-/** A photo for a drink or a face: bright paper behind it, a table in front, and a white edge. */
+/** A small arch for a drink or a face: lit from behind, with a stone ledge in front. */
 export function nicheTexture(scene: Phaser.Scene, width: number, height: number): string {
   return cached(scene, `niche-${width}x${height}`, width, height, (p) => {
-    const w = width - 1
-    const h = height - 1
-    slab(p, 0, 0, w, h, 4, shade('teal', 1))
-    slab(p, 1, 1, w - 1, h - 1, 3, shade('white', 3))
-    const table = h - Math.max(8, Math.round(h * 0.1))
-    const [cx, cy] = [w / 2, table]
-    for (let y = 3; y <= h - 3; y++)
-      for (let x = 3; x <= w - 3; x++) {
-        // Rays spread from behind whoever is in the picture.
-        const ray = Math.floor(((Math.atan2(cy - y, x - cx) / Math.PI) * 14 + 28) % 2)
-        p.set(x, y, y >= table ? shade('teal', y === table ? 4 : 3) : shade('mango', ray ? 4 : 3))
+    const [w, h] = [width - 1, height - 1]
+    const ledge = h - Math.max(7, Math.round(h * 0.1))
+    const arch = (inset: number, paint: RGB) => {
+      const r = Math.min(26, w / 2 - 2) - inset
+      for (let y = inset; y <= h - inset; y++) {
+        const cut = y - inset < r ? Math.round(r - Math.sqrt(Math.max(0, r * r - (r - (y - inset) - 0.5) ** 2))) : 0
+        p.row(inset + cut, w - inset - cut, y, paint)
       }
+    }
+    arch(0, shade('wall', 1))
+    arch(1, shade('white', 3))
+    arch(3, shade('mango', 4))
+    arch(5, shade('mango', 3))
+    // The light is strongest behind the thing itself.
+    for (let y = 8; y < ledge; y++) for (let x = 6; x < w - 5; x++) if (Math.hypot((x - w / 2) / (w * 0.42), (y - ledge) / (h * 0.74)) < 1) p.set(x, y, shade('mango', 4))
+    for (let y = ledge; y <= h - 1; y++) p.row(1, w - 1, y, shade(y === ledge ? 'white' : 'stone', y === ledge ? 3 : y > h - 3 ? 2 : 4))
   })
 }
 

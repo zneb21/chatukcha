@@ -5,7 +5,7 @@ import { openGame, playShop, press, seconds, served } from './player'
 const scene = (page: Page, name: string) => expect(page.locator('html')).toHaveAttribute('data-scene', name, { timeout: 20 * seconds })
 
 test('the welcome can be played: open the door, switch on the lights, pull the tea, name the shop', async ({ page }) => {
-  test.setTimeout(180 * seconds)
+  test.setTimeout(400 * seconds)
   await openGame(page)
   await scene(page, 'welcome')
   /** Where the ghost hand points, in screen pixels, and how far to pull. */

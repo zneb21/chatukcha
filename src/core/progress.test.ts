@@ -5,7 +5,7 @@ import { REMARKS } from '../content/remarks'
 import { ADDONS, drinkById, MENU } from '../content/menu'
 import { UPGRADES } from '../content/upgrades'
 import { customersOn, planDay } from './day'
-import { bank, BOARD_SIZE, buyRecipe, buyUpgrade, equipment, newSave, patienceFor, place, receiveGift, recipePrice, sell, toggleBoard, upgradesForSale, type Save } from './progress'
+import { bank, BOARD_SIZE, buyRecipe, buyUpgrade, equipment, furnish, newSave, patienceFor, place, receiveGift, recipePrice, sell, toggleBoard, upgradesForSale, type Save } from './progress'
 import { play, verdict } from './simulate'
 
 describe('forty days', () => {
@@ -112,6 +112,20 @@ describe('shopping', () => {
     const save = place(receiveGift(receiveGift(rich, 'rug:sun'), 'rug:teal'), 'rug:teal')
     expect(save.placed.rug).toBe('teal')
     expect(place(save, 'rug:teal').placed.rug).toBeUndefined()
+  })
+
+  it('gives an older shop its first furniture without moving what is there', () => {
+    const old = { ...newSave('A', 'B', 'standard'), decor: ['stools:wood'], placed: { stools: 'wood' } }
+    const save = furnish(old)
+    expect(save.placed).toMatchObject({ stools: 'wood', tables: 'marble', lamps: 'dome' })
+    expect(furnish(save)).toBe(save)
+  })
+
+  it('lets a gift replace what came with the shop, but not what the player chose', () => {
+    expect(receiveGift(rich, 'lamps:woven').placed.lamps).toBe('woven')
+    const chosen = receiveGift(receiveGift(rich, 'lamps:stripe'), 'lamps:woven')
+    expect(chosen.placed.lamps).toBe('stripe')
+    expect(chosen.decor).toContain('lamps:woven')
   })
 
   it('keeps Cha Yen on the board and the board within its size', () => {

@@ -162,7 +162,16 @@ export function receiveGift(save: Save, id: string): Save {
   if (save.decor.includes(id)) return save
   const [slot] = id.split(':') as [string]
   const next = { ...save, decor: [...save.decor, id] }
-  return save.placed[slot] ? next : place(next, id)
+  // A gift takes the place of what came with the shop, but never of something the player chose.
+  const chosen = save.placed[slot] && !STARTING_DECOR.includes(`${slot}:${save.placed[slot]}`)
+  return chosen ? next : place(next, id)
+}
+
+/** Shops from before the first room had furniture get theirs too. Anything already placed stays. */
+export function furnish(save: Save): Save {
+  const missing = STARTING_DECOR.filter((id) => !save.decor.includes(id))
+  if (!missing.length) return save
+  return { ...save, decor: [...save.decor, ...missing], placed: { ...Object.fromEntries(missing.map((id) => id.split(':') as [string, string])), ...save.placed } }
 }
 
 /** Puts a drink on the menu board or takes it off. Cha Yen always stays, so there is always something to sell. */

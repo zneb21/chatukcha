@@ -25,7 +25,7 @@ Around that sits a whole shop. You brew leaves in a cloth filter, mix, shake, wh
 
 <img src="docs/media/serve.gif" width="100%" alt="Gameplay: a customer takes a drink at the counter while other guests sit at the tables behind.">
 
-There are 39 drinks, 40 days, a festival at the end, and an empty room that slowly becomes yours. The default pace has no timers at all.
+There are 39 drinks, 40 days, a festival at the end, and a quiet room that slowly becomes yours. The default pace has no timers at all.
 
 <h2><img src="docs/media/sign-look.png" height="44" alt="Look around"></h2>
 

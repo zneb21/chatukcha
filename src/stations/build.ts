@@ -81,7 +81,7 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
     if (groups.length)
       groups.forEach(({ list, kind }, page) => {
         const box = add(scene.add.container())
-        const gap = Math.min(48, 288 / Math.max(1, list.length - 1))
+        const gap = Math.min(48, 276 / Math.max(1, list.length - 1))
         const from = Math.max(256, 352 - ((list.length - 1) * gap) / 2)
         list.forEach((extra, i) => {
           const tub = stand(scene.add.image(Math.round(from + i * gap), LEDGE, 'props', `tub-${extra}`), `tub-${extra}`)

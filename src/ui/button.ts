@@ -1,7 +1,7 @@
 import Phaser from 'phaser'
 import { play } from '../audio/audio'
 import { tint, type Ramp } from '../render/palette'
-import { buttonTexture, type ButtonState } from './skin'
+import { badgeTexture, buttonTexture, lineTexture, type ButtonState } from './skin'
 
 /** Smallest comfortable touch target, about 9 mm on both tablets. */
 export const TOUCH = 24
@@ -20,6 +20,8 @@ interface Options {
   note?: string
   /** Picture from the props sheet, drawn before the label. */
   icon?: string
+  /** A thick key unless it says otherwise: a round badge for one picture, or a plain line on a menu. */
+  shape?: 'key' | 'badge' | 'line'
   /** Sound for a tap, or null for buttons that make their own. */
   sound?: string | null
   onTap: () => void
@@ -48,7 +50,7 @@ export class Button extends Phaser.GameObjects.Container {
     const width = options.width ?? Math.max(TOUCH, Math.ceil(this.label.width) + (text ? 20 : 12) + iconWidth)
     const height = Math.max(TOUCH, options.height ?? 26)
     this.setSize(width, height)
-    this.face = scene.add.image(0, 0, buttonTexture(scene, width, height, this.ramp, 'idle')).setOrigin(0)
+    this.face = scene.add.image(0, 0, this.skin(width, height, 'idle')).setOrigin(0)
     this.add([this.face, this.label])
     if (options.icon) {
       this.icon = scene.add.image(0, 0, 'props', options.icon)
@@ -99,16 +101,28 @@ export class Button extends Phaser.GameObjects.Container {
     return this.state2 !== 'off'
   }
 
+  private skin(width: number, height: number, state: ButtonState) {
+    if (this.options.shape === 'badge') return badgeTexture(this.scene, width, state)
+    if (this.options.shape === 'line') return lineTexture(this.scene, width, height, state)
+    return buttonTexture(this.scene, width, height, this.ramp, state)
+  }
+
   private paint(state: ButtonState) {
     this.state2 = state
-    this.face.setTexture(buttonTexture(this.scene, this.width, this.height, this.ramp, state))
+    this.face.setTexture(this.skin(this.width, this.height, state))
     // Rows from the top of the letters' box to the capitals, and their height.
     const [above, high] = CAPITALS[this.options.font ?? 'big']
+    if (this.options.shape === 'line') {
+      // The words start at the left like every line of a menu, and the picture closes it on the right.
+      this.label.setPosition(8, Math.round((this.height - high) / 2) - above).setTint(tint('teal', 0))
+      this.icon?.setPosition(this.width - ICON / 2 - 6, Math.round(this.height / 2))
+      return
+    }
     const sink = state === 'down' ? 3 : 0
     const gap = this.icon && this.label.text ? 4 : 0
     const wide = this.label.width + (this.icon ? ICON + gap : 0)
     const x = Math.round((this.width - wide) / 2)
-    this.icon?.setPosition(x + ICON / 2, Math.round(this.height / 2) - 2 + sink).setAlpha(state === 'off' ? 0.5 : 1)
+    this.icon?.setPosition(x + ICON / 2, Math.round(this.height / 2) - (this.options.shape === 'badge' ? 0 : 2) + sink).setAlpha(state === 'off' ? 0.5 : 1)
     this.label.setPosition(x + (this.icon ? ICON + gap : 0), Math.round((this.height - 4 - high - (this.note ? 15 : 0)) / 2) - above + 1 + sink)
     this.note?.setPosition(Math.round((this.width - this.note.width) / 2), this.height - 21 + sink)
     const pale = state !== 'off' && ['teal', 'moss', 'berry', 'red', 'cocoa', 'blue', 'ube'].includes(this.ramp)

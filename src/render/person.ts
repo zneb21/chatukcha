@@ -30,6 +30,8 @@ export class Person extends Phaser.GameObjects.Container {
   /** Holds the arms once they lie on a counter that is drawn in front of the body. */
   private top: Phaser.GameObjects.Container | null = null
   private cup: CupView | null = null
+  /** Sips still to take off the drink, as a share of what was in it. */
+  private drunk = 0
   private mood: Mood = 'neutral'
   private clock = Math.random() * 5
   private blinkAt = 2
@@ -114,7 +116,8 @@ export class Person extends Phaser.GameObjects.Container {
   /** Puts a small cup in the customer's hand. */
   give(shape: 'smallR' | 'smallL' | 'smallT', look: CupLook) {
     this.cup?.destroy()
-    this.cup = new CupView(this.scene, 0, 0, shape, { ...look, sealed: false, straw: look.straw ?? 'mango' })
+    this.cup = new CupView(this.scene, 0, 0, shape, { ...look, sealed: false, straw: look.straw ?? 'mango' }).wake()
+    this.drunk = 0
     const box = this.top ?? this
     box.addAt(this.cup, box.getIndex(this.arm))
     this.raise(false)
@@ -135,6 +138,8 @@ export class Person extends Phaser.GameObjects.Container {
     this.shades[1]?.setVisible(false)
     this.cup?.setPosition(x - WIDTH / 2, y - HEIGHT + (up ? 22 : 18))
     this.setMood(up ? 'sip' : 'neutral')
+    this.cup?.live?.jolt(0.5)
+    if (up) this.drunk = 0.4
   }
 
   /** Paints the whole figure one flat colour, for impact frames. */
@@ -149,6 +154,16 @@ export class Person extends Phaser.GameObjects.Container {
   update(delta: number) {
     const s = delta / 1000
     this.clock += s
+    if (this.cup) {
+      if (this.drunk > 0) {
+        // Up the straw it goes.
+        const sip = Math.min(this.drunk, s * 0.55)
+        this.drunk -= sip
+        this.cup.look = { ...this.cup.look, layers: this.cup.look.layers.map((l) => ({ ...l, amount: l.amount * (1 - sip) })) }
+        this.cup.repaint()
+      }
+      this.cup.tick(s)
+    }
     const breath = Math.sin(this.clock * 2) > 0.2 ? 1 : 0
     for (const part of [this.head, this.face]) part.y = -HEIGHT + breath
     if (this.talking > 0) {

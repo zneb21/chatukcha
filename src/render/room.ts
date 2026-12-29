@@ -1,6 +1,7 @@
 import Phaser from 'phaser'
 import { DECOR_ORDER } from '../content/decor'
 import { tint } from './palette'
+import { atlasFor } from './person'
 import { groundTexture } from '../ui/skin'
 import { Street } from './street'
 
@@ -53,6 +54,8 @@ export class Room extends Phaser.GameObjects.Container {
     private placed: Record<string, string>,
     /** Who has dropped in today. The same number always brings the same guests; -1 leaves the seats empty. */
     private crowd = -1,
+    /** Known faces who sit down today instead of a stranger. */
+    private pals: readonly string[] = [],
   ) {
     super(scene, 0, 0)
     this.back = this.layer(false)
@@ -111,8 +114,8 @@ export class Room extends Phaser.GameObjects.Container {
     const taken = GROUPS.map((_, i) => GROUPS[(i + this.crowd) % GROUPS.length]!).flat().slice(0, busy)
     SEATS.forEach((seat, i) => {
       if (seat.slot !== slot || !taken.includes(i)) return
-      const look = `crowd-${((this.crowd * 5 + i * 7) % GUESTS) + 1}`
-      const image = this.scene.add.image(seat.x - 34, seat.y - 68, 'people', `${look}-sit-${seat.facing}`).setOrigin(0)
+      const look = this.pals[taken.indexOf(i)] ?? `crowd-${((this.crowd * 5 + i * 7) % GUESTS) + 1}`
+      const image = this.scene.add.image(seat.x - 34, seat.y - 68, atlasFor(this.scene, look), `${look}-sit-${seat.facing}`).setOrigin(0)
       if (seat.facing !== 'b') {
         // Shade on the seat, and on the floor under the shoes.
         const feet = seat.x + (seat.facing === 'r' ? 12 : -13)

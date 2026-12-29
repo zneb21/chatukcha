@@ -11,7 +11,7 @@ import { hash } from '../render/pixels'
 import { Glass } from '../render/pitcher'
 import { Dial } from '../ui/dial'
 import { trayTexture } from '../ui/skin'
-import { ART, BASE_NAMES, carry, dress, Grounds, LEDGE, mixName, pourer, spout, stand, TOOL_NAMES, tray, UPPER, upperShelf, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
+import { ART, BASE_NAMES, carry, dress, Goal, Grounds, LEDGE, mixName, pourer, spout, stand, tipFrom, TOOL_NAMES, tray, UPPER, upperShelf, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
 
 const JUG = { x: 376, y: 384 }
 const SHORT: Partial<Record<Base, string>> = { thai: 'Thai', green: 'Jasmine', black: 'Black', tuki: 'Tuki' }
@@ -50,6 +50,9 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
   private pouring: ReturnType<typeof hum> | null = null
   private level = 0
   private clock = 0
+  private goal: Goal
+  /** Where condensed milk leaves the tin. */
+  private from = { x: 0, y: 0 }
   /** True while tea is on its way into the jug. */
   private busy = false
   /** Set while a blend has the right texture. */
@@ -65,7 +68,8 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
     const add = <T extends Phaser.GameObjects.GameObject>(o: T) => (this.shelf.add(o), o)
 
     const free = () => !this.game && !this.busy
-    const over = ({ x, y }: { x: number; y: number }) => Math.abs(x - JUG.x) < 58 && y > 226 && y < 414
+    this.goal = new Goal(scene, this.shelf, () => ({ x: JUG.x, y: JUG.y - 56, half: 25, foot: JUG.y + 6 }))
+    const { goal } = this
     // Syrups on the wall.
     const perRow = 15
     if (stock.flavours.length) {
@@ -75,7 +79,7 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
         const row = Math.floor(i / perRow)
         const bottle = add(scene.add.image((rows > 1 ? 118 : 352 - ((stock.flavours.length - 1) * 33) / 2) + (i % perRow) * 33, rows === 1 || row > 0 ? LEDGE : UPPER + 2, 'props', `bottle-${flavour}`))
         stand(bottle, `bottle-${flavour}`)
-        carry(kitchen, bottle, bottle, { free, over, drop: () => this.addFlavour(flavour, bottle) }, 2)
+        carry(kitchen, bottle, bottle, { free, goal, tip: { x: 0, y: -30 }, drop: () => this.addFlavour(flavour, bottle) }, 2)
         this.bottles.set(flavour, bottle)
       })
     }
@@ -103,11 +107,11 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
       if (isTea(base)) {
         const glass = new Glass(scene, 0, 0, 'pitcher')
         box.add([glass, note])
-        carry(kitchen, glass.glass, box, { free, over, drop: () => this.addBase(base) })
+        carry(kitchen, glass.glass, box, { free, goal, tip: tipFrom('pitcher', 'pitcher-60'), drop: () => this.addBase(base) })
         this.bases.set(base, { box, glass, note })
       } else {
         const carton = stand(scene.add.image(0, 0, 'props', `carton-${base}`), `carton-${base}`)
-        carry(kitchen, carton, box, { free, over, drop: () => this.addBase(base) })
+        carry(kitchen, carton, box, { free, goal, tip: tipFrom(`carton-${base}`, `carton-${base}-60`), drop: () => this.addBase(base) })
         box.add([carton, note])
         this.bases.set(base, { box, note })
       }
@@ -115,19 +119,19 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
       this.grounds.under(box, isTea(base) ? 44 : 36, 0, { box: !isTea(base) })
     })
 
-    this.jug = add(new Glass(scene, JUG.x, JUG.y, 'pitcher'))
+    this.jug = add(new Glass(scene, JUG.x, JUG.y, 'pitcher').wake())
     this.grounds.under(this.jug, 44)
     this.flow = add(scene.add.graphics())
     this.sweet = add(scene.add.graphics())
     this.tin = add(stand(scene.add.image(TIN.x, TIN.y, 'props', 'tin'), 'tin'))
     this.grounds.under(this.tin, 32)
-    carry(kitchen, this.tin, this.tin, { free, over, pour: { start: () => (this.startSweet(), this.pouring !== null), stop: () => this.stopSweet(true), flows: () => this.pouring !== null } }, 8)
+    carry(kitchen, this.tin, this.tin, { free, goal, tip: tipFrom('tin', 'tin-60'), pour: { start: () => (this.startSweet(), this.pouring !== null), stop: () => this.stopSweet(true), flows: () => this.pouring !== null, follow: (at) => this.aim(at) } }, 8)
     scene.input.on('pointerup', this.release, this)
     for (const technique of stock.techniques) {
       const { x, y, frame } = TOOLS[technique]
       const tool = add(stand(scene.add.image(x, y, 'props', frame), frame))
       this.grounds.under(tool, { none: 24, pull: 42, shake: 30, whisk: 26, blend: 62 }[technique])
-      carry(kitchen, tool, tool, { free, over, drop: () => this.start(technique) })
+      carry(kitchen, tool, tool, { free, goal, tip: { x: 0, y: -20 }, drop: () => this.start(technique) })
       add(scene.add.bitmapText(x, y + { none: 9, pull: 14, shake: 11, whisk: 10, blend: 18 }[technique], 'small', TOOL_NAMES[technique]).setOrigin(0.5, 0).setTint(tint('ink', 1)))
       this.tools.set(technique, tool)
     }
@@ -214,6 +218,8 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
           y: JUG.y - 62, duration: 80, yoyo: true, repeat: 1,
           onYoyo: () => {
             playNote('plop', bench.mix.flavours.length)
+            this.jug.cloud(tone.ramp, tone.tone, 2.4)
+            this.jug.shake(26)
             fx.spray(JUG.x + this.offset(), JUG.y - 50, tone.ramp, tone.tone, 7, { spread: 18, up: 30 })
           },
         },
@@ -231,9 +237,15 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
     bench.startSweetening()
     this.pouring = hum('pour', 0.5)
     this.pouring.rate(0.6)
-    const tip = spout('tin-60')
     this.shelf.bringToTop(this.tin)
-    this.tin.setFrame('tin-60').setOrigin(0.5).setPosition(Math.round(JUG.x + 8 - tip.x), Math.round(318 - tip.y))
+    this.tin.setFrame('tin-60').setOrigin(0.5)
+    this.aim({ x: JUG.x + 8, y: 318 })
+  }
+
+  private aim(at: { x: number; y: number }) {
+    const tip = spout('tin-60')
+    this.from = at
+    this.tin.setPosition(Math.round(at.x - tip.x), Math.round(at.y - tip.y))
   }
 
   private stopSweet(force = false) {
@@ -241,7 +253,8 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
     this.pouring.stop()
     this.pouring = null
     this.flow.clear()
-    stand(this.tin.setFrame('tin'), 'tin').setPosition(TIN.x, TIN.y)
+    stand(this.tin.setFrame('tin'), 'tin')
+    if (!this.tin.getData('held')) this.tin.setPosition(TIN.x, TIN.y)
     this.kitchen.changed('sweeten')
   }
 
@@ -287,6 +300,8 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
   tick(seconds: number) {
     this.clock += seconds
     this.grounds.tick()
+    this.goal.tick(seconds)
+    if (this.shelf.visible) this.jug.tick(seconds, this.busy ? 0.9 : this.pouring ? 0.3 : 0)
     // A name stays off the glass while it is carried.
     for (const { box, note } of this.bases.values()) note.setVisible(!box.getData('held'))
     const { bench } = this.kitchen
@@ -294,12 +309,13 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
     if (this.pouring) {
       bench.sweeten(seconds * 0.55)
       this.flow.clear()
-      stream(this.flow, JUG.x + 8, 318, JUG.y - 30, 'white', 2.6, 4, this.clock * 0.4)
+      stream(this.flow, this.from.x, this.from.y, JUG.y - 30, 'white', 2.6, 4, this.clock * 0.4)
+      this.jug.cloud('white', 2.8, seconds * 9)
       this.drawSweet()
     }
     const { mix } = bench
     const tone = mix.sweet > 0.15 || mix.flavours.length || !mix.base ? mixTone(mix) : TEA_TONES[mix.base].plain
-    this.jug.fill(mix.base ? this.level * 0.62 + mix.sweet * 0.06 + mix.flavours.length * 0.03 : mix.flavours.length * 0.08, tone.ramp, tone.tone, this.pouring ? Math.sin(this.clock * 12) : 0, bench.mixed ? mix.quality * 0.7 : 0)
+    this.jug.fill(mix.base ? this.level * 0.62 + mix.sweet * 0.06 + mix.flavours.length * 0.03 : mix.flavours.length * 0.08, tone.ramp, tone.tone, 0, bench.mixed ? mix.quality * 0.7 : 0)
   }
 
   // Techniques ------------------------------------------------------------------------------------------------
@@ -312,7 +328,7 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
       const spoon = stand(scene.add.image(JUG.x - 4, JUG.y - 24, 'props', 'spoon'), 'spoon')
       this.shelf.addAt(spoon, this.shelf.getIndex(this.jug))
       let beats = 0
-      scene.tweens.add({ targets: spoon, x: JUG.x + 9, duration: 90, yoyo: true, repeat: 4, onRepeat: () => playNote('whisk', beats++), onComplete: () => (spoon.destroy(), this.finish('none', 1)) })
+      scene.tweens.add({ targets: spoon, x: JUG.x + 9, duration: 90, yoyo: true, repeat: 4, onRepeat: () => (playNote('whisk', beats++), this.jug.shake(30)), onComplete: () => (spoon.destroy(), this.finish('none', 1)) })
       return
     }
     this.shelf.setVisible(false)

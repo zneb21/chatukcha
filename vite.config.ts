@@ -32,6 +32,13 @@ export default defineConfig(({ mode }) => ({
         // Only a name with a fingerprint in it can be trusted never to change. Everything else is compared by contents.
         dontCacheBustURLsMatching: /^assets\/.+-[\w-]{8}\.\w+$/,
         globPatterns: ['**/*.{js,css,html,png,xml,json,m4a,woff}'],
+        // The tunes are most of the weight. They are saved right after the game itself, so that it opens offline much sooner.
+        globIgnores: ['**/assets/{music,heat}-*.m4a'],
+        runtimeCaching: [{
+          urlPattern: /\/assets\/(music|heat)-.+\.m4a$/,
+          handler: 'CacheFirst',
+          options: { cacheName: 'tunes', expiration: { maxEntries: 14 }, cacheableResponse: { statuses: [200] } },
+        }],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
       },
     }),

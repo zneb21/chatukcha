@@ -248,7 +248,8 @@ def scoop(tea):
 
     tube("wood:5", [(10, 0, 2), (24, 0, 6), (34, 0, 10)], 2.4)
     lathe("wood:5.4", 0, 0, -6, [(5, 0), (11, 4), (13, 10), (11.4, 10), (9, 5), (0.1, 4)])
-    heap(LEAVES[tea][0], 0, 0, 3, 11, 46, 7)
+    if tea:
+        heap(LEAVES[tea][0], 0, 0, 3, 11, 46, 7)
 
 
 RING = 129
@@ -458,6 +459,7 @@ def tools():
         out[f"scoop-{t}"] = (lambda t=t: scoop(t), 72, 40, 26, 16, 0)
         for wet in (False, True):
             out[f"filter-{t}" + ("-wet" if wet else "")] = (lambda t=t, wet=wet: sock(t, wet), 78, 74, 24, 58, 0)
+    out["scoop"] = (lambda: scoop(None), 72, 40, 26, 16, 0)
     out["filter"] = (lambda: sock(None, False), 78, 74, 24, 58, 0)
     out["stand"] = (stand, 84, 150, 42, 23, 0)
     out["kettle"] = (kettle, 88, 78, 52, 16, 0)

@@ -21,6 +21,9 @@ export interface Visit {
 export const CROWD = ['crowd-1', 'crowd-2', 'crowd-3', 'crowd-4', 'crowd-5', 'crowd-6', 'crowd-7', 'crowd-8', 'crowd-9', 'crowd-10', 'crowd-11', 'crowd-12']
 
 const everyone: readonly Character[] = [...CAST, ...FRIENDS]
+/** People who come by more often than others: whoever made the game, and their friends. */
+export const PALS: readonly string[] = ['zneb', ...FRIENDS.map((c) => c.id)]
+const isPal = (c: Character) => PALS.includes(c.id)
 export const characterById = (id: string) => everyone.find((c) => c.id === id)
 export const allCharacters = () => everyone
 
@@ -59,7 +62,11 @@ export function planDay(save: Save): Visit[] {
     return { look: first!.id, who: first!, beat: null, orders, company: rest.map((c) => c.id) }
   }
 
-  if (save.day === 1) return everyone.filter((c) => c.story[0]?.day === 1).slice(0, total).map((c) => visit(c, c.story[0]!))
+  if (save.day === 1) {
+    // P'Nok always comes first, then the pals. Whoever does not fit in comes tomorrow.
+    const [first, ...rest] = everyone.filter((c) => c.story[0]?.day === 1)
+    return [first!, ...rest.filter(isPal), ...rest.filter((c) => !isPal(c))].slice(0, total).map((c) => visit(c, c.story[0]!))
+  }
 
   const due = everyone.map((c) => [c, dueBeat(save, c)] as const).filter((x): x is readonly [Character, Beat] => x[1] !== null)
   // The oldest promises come first; the last night welcomes everybody.
@@ -73,7 +80,10 @@ export function planDay(save: Save): Visit[] {
   // The festival drink is what people came for: every other guest asks for it on its first day.
   if (fresh.includes(MINE)) for (let i = 0; i < 4; i++) wanted.splice(Math.max(0, wanted.length - i * 2), 0, MINE)
 
-  const regulars = random.shuffle(everyone.filter((c) => !here.has(c.id) && (save.beats[c.id] ?? 0) > 0))
+  const met = everyone.filter((c) => !here.has(c.id) && (save.beats[c.id] ?? 0) > 0)
+  const pals = random.shuffle(met.filter(isPal)).slice(0, 3).filter(() => random.chance(0.6))
+  // The last ones in this list come first.
+  const regulars = [...random.shuffle(met.filter((c) => !pals.includes(c))), ...pals]
   const crowd = random.shuffle(CROWD)
   const others: Visit[] = []
   for (let i = 0; stories.length + others.length < total; i++) {
@@ -91,6 +101,12 @@ export function planDay(save: Save): Visit[] {
   if (party) others.splice(Math.floor(total / 2), 0, party)
   // Nobody is in two places at once.
   return others.filter((v) => v === party || !(party && (v.look === party.look || party.company!.includes(v.look)) && !v.beat)).slice(0, total)
+}
+
+/** Pals who sit at a table today. Whoever comes to the counter cannot sit down as well. */
+export function seated(day: number, visits: readonly { look: string; company?: string[] | undefined }[]): string[] {
+  const busy = new Set(visits.flatMap((v) => [v.look, ...(v.company ?? [])]))
+  return new Random(day * 131).shuffle(PALS.filter((id) => !busy.has(id))).slice(0, 3)
 }
 
 export const WALK_IN_HELLO = ['Hi po!', 'Hello! First time here.', 'Pabili po!', 'Wow, ang ganda dito.', 'My friend sent me.', 'Is this the place from the video?', 'Good day!', 'It smells amazing in here.']

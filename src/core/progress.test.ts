@@ -4,7 +4,7 @@ import { DECOR } from '../content/decor'
 import { REMARKS } from '../content/remarks'
 import { ADDONS, drinkById, MENU } from '../content/menu'
 import { UPGRADES } from '../content/upgrades'
-import { customersOn, planDay } from './day'
+import { customersOn, PALS, planDay } from './day'
 import { bank, BOARD_SIZE, buyRecipe, buyUpgrade, equipment, furnish, newSave, patienceFor, place, receiveGift, recipePrice, sell, toggleBoard, upgradesForSale, type Save } from './progress'
 import { play, verdict } from './simulate'
 
@@ -43,8 +43,11 @@ describe('planDay', () => {
     for (const day of [2, 9, 20, 40]) expect(planDay(rich(day))).toHaveLength(customersOn(day))
   })
 
-  it('opens with the six people who teach the game', () => {
-    expect(planDay(newSave('A', 'B', 'cozy')).map((v) => v.look)).toEqual(['pnok', 'remy', 'jonjon', 'kiko', 'tan', 'bea'])
+  it("opens with P'Nok, then the pals, then the others who teach the game", () => {
+    const looks = planDay(newSave('A', 'B', 'cozy')).map((v) => v.look)
+    const pals = looks.filter((look) => PALS.includes(look))
+    expect(pals).toContain('zneb')
+    expect(looks).toEqual(['pnok', ...pals, ...['remy', 'jonjon', 'kiko', 'tan', 'bea'].slice(0, 5 - pals.length)])
   })
 
   it('is the same every time for the same save', () => {
@@ -117,7 +120,7 @@ describe('shopping', () => {
   it('gives an older shop its first furniture without moving what is there', () => {
     const old = { ...newSave('A', 'B', 'standard'), decor: ['stools:wood'], placed: { stools: 'wood' } }
     const save = furnish(old)
-    expect(save.placed).toMatchObject({ stools: 'wood', tables: 'marble', lamps: 'dome' })
+    expect(save.placed).toMatchObject({ stools: 'wood', tables: 'marble', bench: 'cream', sign: 'mango' })
     expect(furnish(save)).toBe(save)
   })
 

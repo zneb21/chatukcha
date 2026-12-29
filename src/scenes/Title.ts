@@ -1,13 +1,16 @@
 import type Phaser from 'phaser'
-import { playMusic } from '../audio/audio'
+import { playMusic, playNote } from '../audio/audio'
+import { MENU } from '../content/menu'
 import { street } from '../game/assets'
 import { session, settings } from '../game/session'
 import { canFillScreen, fillScreen } from '../platform/device'
+import type { CupView } from '../render/cupView'
 import { Fx } from '../render/fx'
 import { tint } from '../render/palette'
 import { Button } from '../ui/button'
 import { label } from '../ui/kit'
-import { panel } from '../ui/skin'
+import { lightbox } from '../ui/skin'
+import { drinkPicture } from './Supplier'
 import { StageScene } from './stage'
 import { Ride } from '../render/ride'
 
@@ -23,6 +26,7 @@ export class Title extends StageScene {
   private ride!: Ride
   private glow!: Phaser.GameObjects.Graphics
   private clock = 0
+  private cup!: CupView
   private night = false
 
   constructor() {
@@ -54,37 +58,48 @@ export class Title extends StageScene {
       ['icon-about', () => this.goTo('Credits')],
     ]
     if (canFillScreen()) corner.push(['icon-full', () => void fillScreen()])
-    corner.forEach(([icon, onTap], i) => new Button(this, view.right - 42 - i * 36, view.top + 12, '', { icon, width: 30, height: 30, ramp: 'wall', onTap }))
+    corner.forEach(([icon, onTap], i) => new Button(this, view.right - 48 - i * 42, view.top + 11, '', { icon, width: 36, height: 36, shape: 'badge', onTap }))
   }
 
-  /** Under the logo: the shop as you left it, and below it a new one. */
+  /** Under the logo, a lit board on the pavement: the shop as you left it, and below it the smaller choices. */
   private menu() {
     const { view } = this
     const latest = session.latest
-    const free = session.slots.findIndex((slot) => !slot)
-    const [x, y, width] = [LEFT + 11, view.top + 128, 206]
-    panel(this, x, y, width, latest === null ? 100 : 160)
-    const plate = { width: width - 28, height: 54, font: 'huge' as const }
-    if (latest === null) {
-      label(this, x + width / 2, y + 14, 'Your tea shop is waiting.', { align: 0.5 })
-      new Button(this, x + 14, y + 32, 'Open shop', { ...plate, note: 'Day 1 starts here', onTap: () => this.goTo('Names', { slot: 0 }) })
+    const slot = latest === null ? null : session.slots[latest]!
+    const free = session.slots.findIndex((s) => !s)
+    const width = 206
+    const height = slot ? 162 : 128
+    const [x, y] = [LEFT + 11, Math.min(view.top + 130, 418 - height)]
+    lightbox(this, x, y, width, height)
+    const wide = width - 24
+    // The last drink you learned stands on the board like the special of the day, taller than its frame. Tap it and it swirls.
+    const special = slot && MENU.find((d) => d.id === slot.save.recipes.at(-1))
+    this.cup = drinkPicture(this, x + width - 42, y + 58, special ?? MENU[0]!, false).wake()
+    this.cup.setInteractive().on('pointerdown', () => {
+      this.cup.live?.jolt(1.6)
+      playNote('ice', 2, 0.5)
+    })
+    label(this, x + 14, y + 12, slot ? `Day ${slot.save.day}` : 'Hello!', { font: 'huge', ramp: 'teal', step: 0 })
+    label(this, x + 14, y + 38, slot ? slot.save.shop : 'Your tea shop is waiting.', { ramp: 'red', step: 1, width: width - 92 })
+    if (!slot) {
+      new Button(this, x + 12, y + 72, 'Open shop', { width: wide, height: 44, font: 'huge', onTap: () => this.goTo('Names', { slot: 0 }) })
       return
     }
-    const { save } = session.slots[latest]!
-    new Button(this, x + 14, y + 14, `Day ${save.day}`, { ...plate, note: `Continue ${save.shop}`, onTap: () => {
-      session.slot = latest
+    new Button(this, x + 12, y + 66, 'Continue', { width: wide, height: 38, font: 'huge', onTap: () => {
+      session.slot = latest!
       this.goTo(session.current.today?.day === session.save.day ? 'Shop' : 'Morning')
     } })
-    new Button(this, x + 14, y + 77, 'Open a new shop', { width: width - 28, height: 34, ramp: 'wall', onTap: () => {
+    new Button(this, x + 12, y + 107, 'Open a new shop', { width: wide, height: 25, font: 'small', shape: 'line', icon: 'icon-shop', onTap: () => {
       if (free >= 0) this.goTo('Names', { slot: free })
       else this.goTo('Shops', { message: 'All three places are taken. Close one to open a new shop.' })
     } })
-    new Button(this, x + 14, y + 117, 'My shops and backups', { width: width - 28, height: 28, font: 'small', ramp: 'wall', onTap: () => this.goTo('Shops') })
+    new Button(this, x + 12, y + 132, 'My shops and backups', { width: wide, height: 25, font: 'small', shape: 'line', icon: 'icon-book', onTap: () => this.goTo('Shops') })
   }
 
   update(_time: number, delta: number) {
     this.clock += delta / 1000
     this.fx.update(delta)
+    this.cup.tick(delta / 1000)
     // The tuk-tuk stops at the shop for a while, then goes on its round.
     this.ride.tour(this.clock)
     const g = this.glow.clear()

@@ -3,14 +3,15 @@ import { fingerAt } from '../scenes/stage'
 import { hum, play, playNote } from '../audio/audio'
 import type { Step } from '../core/bench'
 import type { Bottom, Foam, Liquid, Size, Swirl, Top } from '../core/drinks'
-import { CUPS, RISE } from '../render/cup'
+import { CUPS, MARGIN, RISE } from '../render/cup'
 import { CupView } from '../render/cupView'
+import type { Pour } from '../render/drink'
 import { stream } from '../render/fx'
 import { EXTRA_TONES, lookOf, mixTone, TEA_TONES } from '../render/look'
 import { tint } from '../render/palette'
 import { Glass } from '../render/pitcher'
 import { Button } from '../ui/button'
-import { ART, carry, EXTRA_NAMES, Grounds, LEDGE, pourer, reach, scoopOf, spout, stand, tray, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
+import { ART, carry, EXTRA_NAMES, Goal, Grounds, LEDGE, pourer, reach, scoopOf, spout, stand, tipFrom, tray, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
 
 const CUP = { x: 350, y: 388 }
 const ICE = { x: 468, y: 378 }
@@ -46,7 +47,9 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
   private iceNote: Phaser.GameObjects.BitmapText
   private serveButton: Button
   private tubNote: Phaser.GameObjects.BitmapText
-  private pouring: { liquid: Liquid; sound: ReturnType<typeof hum>; flying: Phaser.GameObjects.Container } | null = null
+  private pouring: { liquid: Liquid; sound: ReturnType<typeof hum>; flying: Phaser.GameObjects.Container; tip: { x: number; y: number }; from: { x: number; y: number }; time: number } | null = null
+  private goal!: Goal
+  private mat!: Goal
   private piping: { kind: Foam; tub: Phaser.GameObjects.Image; home: { x: number; y: number }; sound: ReturnType<typeof hum> } | null = null
   private tool: { kind: 'swirl'; swirl: Swirl; image: Phaser.GameObjects.Image } | { kind: 'torch'; image: Phaser.GameObjects.Image } | null = null
   private flame: Phaser.GameObjects.Sprite | null = null
@@ -65,7 +68,8 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
 
     if (!stock.bottoms.length && !stock.swirls.length && !stock.foams.length && !stock.tops.length) wallShelf(kitchen, this, ['cup', 'cup', 'cup', 'cup', 'tin'], 250)
     const free = () => !this.busy
-    const over = ({ x, y }: { x: number; y: number }) => Math.abs(x - CUP.x) < 58 && y > this.rim - 84 && y < CUP.y + 22
+    this.goal = new Goal(scene, this, () => ({ x: CUP.x, y: this.rim, half: CUPS[kitchen.bench.cup.size ?? 'R'].top / 2, foot: CUP.y + 4 }))
+    const { goal } = this
     const lifted = () => this.dropTool()
     const scoop = (extra: Extra) => () => scoopOf(kitchen, this, EXTRA_TONES[extra].ramp, EXTRA_TONES[extra].tone)
     /** Tubs sit in containers that swap, so each page keeps its own shadows. */
@@ -90,9 +94,9 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
           this.tubs.set(`${kind}:${extra}`, tub)
           this.pageOf.set(`${kind}:${extra}`, page)
           if (kind === 0 && (stock.swirls as Extra[]).includes(extra)) reach(tub, { down: () => this.pickSwirl(extra as Swirl) }, 0)
-          else if (kind === 0) carry(kitchen, tub, tub, { free, over, lifted, taken: scoop(extra), drop: (at) => this.dropBottom(extra as Bottom, tub, at) }, 0)
-          else if ((stock.foams as Extra[]).includes(extra)) carry(kitchen, tub, tub, { free, over, lifted, pour: { start: () => (this.startFoam(extra as Foam, tub), this.piping !== null), stop: () => this.stopFoam(true), flows: () => this.piping !== null } }, 0)
-          else carry(kitchen, tub, tub, { free, over, lifted, taken: scoop(extra), drop: (at) => this.sprinkle(extra as Top, tub, at) }, 0)
+          else if (kind === 0) carry(kitchen, tub, tub, { free, goal, lifted, taken: scoop(extra), drop: (at) => this.dropBottom(extra as Bottom, tub, at) }, 0)
+          else if ((stock.foams as Extra[]).includes(extra)) carry(kitchen, tub, tub, { free, goal, tip: { x: -22, y: -2 }, lifted, pour: { start: () => (this.startFoam(extra as Foam, tub), this.piping !== null), stop: () => this.stopFoam(true), flows: () => this.piping !== null, follow: ({ x, y }) => tub.setPosition(x + 22, y + 2) } }, 0)
+          else carry(kitchen, tub, tub, { free, goal, lifted, taken: scoop(extra), drop: (at) => this.sprinkle(extra as Top, tub, at) }, 0)
         })
         this.pages.push(box)
       })
@@ -109,16 +113,21 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
     tray(kitchen, this, 'slate', 288, 344, 414, 408)
     tray(kitchen, this, 'stone', 426, 252, 644, 408)
 
+    this.mat = new Goal(scene, this, () => ({ x: CUP.x, y: CUP.y - 30, half: 30, foot: CUP.y + 26 }), 60)
     stock.sizes.forEach((size, i) => {
       const view = new CupView(scene, 94 + i * 48, 292, `small${size}`, { layers: [] })
       add(view)
       this.grounds.under(view, 18)
-      carry(kitchen, view, view, { free, over: ({ x, y }) => x > 280 && x < 420 && y > 240, drop: () => this.choose(size) }, 4)
+      carry(kitchen, view, view, { free, goal: this.mat, tip: { x: 0, y: -14 }, drop: () => this.choose(size) }, 4)
       add(scene.add.bitmapText(view.x, 300, 'small', { R: 'Regular', L: 'Large', T: 'Titan' }[size]).setOrigin(0.5, 0).setTint(tint('ink', 1)))
       this.sizes.set(size, view)
     })
 
-    const pourOf = (liquid: Liquid) => ({ free, over, lifted, pour: { start: () => (this.startPour(liquid), this.pouring !== null), stop: () => this.stopPour(true), flows: () => this.pouring !== null } })
+    const pourOf = (liquid: Liquid) => ({
+      free, goal, lifted,
+      tip: liquid === 'mix' ? tipFrom('pitcher', 'pitcher-60') : tipFrom(`carton-${liquid}`, `carton-${liquid}-60`),
+      pour: { start: () => (this.startPour(liquid), this.pouring !== null), stop: () => this.stopPour(true), flows: () => this.pouring !== null, follow: (at: { x: number; y: number }) => this.aim(at) },
+    })
     for (const liquid of ['lemonade', 'milk', 'mix'] as const) {
       if (liquid !== 'mix' && !stock.liquids.includes(liquid)) continue
       const { x, y } = SOURCES[liquid]
@@ -139,7 +148,7 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
 
     const bucket = add(stand(scene.add.image(ICE.x, ICE.y, 'props', 'ice'), 'ice'))
     this.grounds.under(bucket, 50)
-    carry(kitchen, bucket, bucket, { free, over, lifted, taken: () => scoopOf(kitchen, this, 'blue', 5), drop: (at) => (at && kitchen.bench.cup.ice === 2 ? this.no(bucket, 'Plenty of ice already') : this.addIce()) })
+    carry(kitchen, bucket, bucket, { free, goal, lifted, taken: () => scoopOf(kitchen, this, 'blue', 5), drop: (at) => (at && kitchen.bench.cup.ice === 2 ? this.no(bucket, 'Plenty of ice already') : this.addIce()) })
     this.iceNote = add(scene.add.bitmapText(ICE.x, ICE.y + 17, 'small', '').setOrigin(0.5, 0).setTint(tint('ink', 1)))
     if (stock.torch) {
       this.torch = add(stand(scene.add.image(TORCH.x, TORCH.y, 'props', 'torch'), 'torch'))
@@ -256,7 +265,7 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
   }
 
   private dropBottom(kind: Bottom, tub: Phaser.GameObjects.Image, at: { x: number; y: number } | null) {
-    const { bench, fx } = this.kitchen
+    const { bench } = this.kitchen
     this.dropTool()
     if (this.busy || this.needsCup()) return
     if (!bench.addBottom(kind)) return this.no(tub, 'That is plenty')
@@ -264,7 +273,6 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
     playNote('scoop', 2, 0.6)
     this.toss(tub, kind, at, () => {
       for (let i = 0; i < 3; i++) this.scene.time.delayedCall(i * 55, () => playNote('plop', i * 2, 0.8))
-      if (bench.level > 0) fx.show('splash', CUP.x + this.offset(), this.levelY(bench.level) - 12, { fps: 18 })
       this.refresh()
       this.kitchen.changed('bottom')
     })
@@ -398,10 +406,19 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
     bench.startStroke()
     const frame = liquid === 'mix' ? 'pitcher-60' : (`carton-${liquid}-60` as const)
     const tip = spout(frame)
-    const flying = pourer(scene, frame, liquid === 'mix' ? mixTone(bench.mix) : TEA_TONES[liquid].plain).setPosition(Math.round(CUP.x - tip.x), Math.round(this.rim - 24 - tip.y))
+    const flying = pourer(scene, frame, liquid === 'mix' ? mixTone(bench.mix) : TEA_TONES[liquid].plain)
     this.add(flying)
     box.setVisible(false)
-    this.pouring = { liquid, sound: hum('pour'), flying }
+    this.pouring = { liquid, sound: hum('pour'), flying, tip, from: { x: 0, y: 0 }, time: 0 }
+    this.aim({ x: CUP.x, y: this.rim - 24 })
+  }
+
+  /** Holds the spout of whatever is pouring at this place. */
+  private aim(at: { x: number; y: number }) {
+    if (!this.pouring) return
+    const { flying, tip } = this.pouring
+    this.pouring.from = at
+    flying.setPosition(Math.round(at.x - tip.x), Math.round(at.y - tip.y))
   }
 
   private stopPour(force = false) {
@@ -435,7 +452,7 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
     const { tub, home, sound } = this.piping
     this.piping = null
     sound.stop()
-    tub.setPosition(home.x, home.y)
+    if (!tub.getData('held')) tub.setPosition(home.x, home.y)
     this.flow.clear()
     this.dirty = true
     this.kitchen.changed('foam')
@@ -449,7 +466,7 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
     bench.setIce(level)
     if (level) {
       play('ice')
-      fx.spray(CUP.x + this.offset(), this.rim + 6, 'blue', 4, 10, { spread: 40, up: 70 })
+      fx.spray(CUP.x + this.offset(), this.rim + 2, 'blue', 4, 6, { spread: 40, up: 70 })
       if (this.cup) this.scene.tweens.add({ targets: this.cup, y: CUP.y + 1, duration: 50, yoyo: true })
     } else play('slide', { volume: 0.5 })
     this.refresh()
@@ -532,7 +549,7 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
       this.cup = null
     }
     if (cup.size && !this.cup) {
-      this.cup = new CupView(this.scene, CUP.x, CUP.y, cup.size, lookOf(cup))
+      this.cup = new CupView(this.scene, CUP.x, CUP.y, cup.size, lookOf(cup)).wake()
       this.addAt(this.cup, this.getIndex(this.flow))
     }
     if (this.cup) {
@@ -583,14 +600,20 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
     if (this.pouring) {
       const { liquid, sound } = this.pouring
       const tone = liquid === 'mix' ? mixTone(bench.mix) : TEA_TONES[liquid].plain
-      if (!bench.pour(liquid, seconds * 0.4)) {
+      this.pouring.time += seconds
+      // The cup fills once the stream has reached it.
+      const landed = this.cup?.live?.landed || this.pouring.time > 0.3
+      if (landed && !bench.pour(liquid, seconds * 0.4)) {
         play('spill')
         fx.spray(CUP.x + this.offset(), this.rim + 4, tone.ramp, tone.tone, 22, { spread: 90, up: 60 })
         this.stopPour(true)
       } else {
         sound.rate(0.75 + bench.level * 0.75)
         this.flow.clear()
-        stream(this.flow, CUP.x, this.rim - 20, this.levelY(bench.level), tone.ramp, tone.tone, 6, this.clock)
+        // The cup paints the stream itself, as far up as its picture goes.
+        const { from } = this.pouring
+        const top = this.rim - MARGIN.top + 6
+        if (from.y < top) stream(this.flow, from.x, from.y, top, tone.ramp, tone.tone, 7, this.clock)
         this.dirty = true
       }
     }
@@ -598,9 +621,11 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
       const tone = EXTRA_TONES[this.piping.kind]
       bench.addFoam(this.piping.kind, seconds * 0.55)
       this.flow.clear()
-      stream(this.flow, CUP.x + 4, this.rim - 24, this.rim - (bench.cup.foam?.amount ?? 0) * 6, tone.ramp, tone.tone, 8, this.clock * 0.3)
+      stream(this.flow, this.piping.tub.x - 22, this.piping.tub.y - 2, this.rim - (bench.cup.foam?.amount ?? 0) * 6, tone.ramp, tone.tone, 8, this.clock * 0.3)
       this.dirty = true
     }
+    this.goal.tick(seconds)
+    this.mat.tick(seconds)
     this.grounds.tick()
     for (const g of this.pageGrounds.values()) g.tick()
     // The whole bench warms a little while the flame is on, and cools when it leaves.
@@ -612,10 +637,18 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
     }
     if (this.dirty && this.cup) {
       this.dirty = false
-      this.cup.look = { ...lookOf(bench.cup), hot: this.wasHot, slosh: this.pouring ? 2.5 * Math.sin(this.clock * 12) : 0 }
+      this.cup.look = { ...lookOf(bench.cup), hot: this.wasHot }
       this.cup.repaint()
       this.drawLines()
     }
+    this.cup?.tick(seconds, this.falling())
+  }
+
+  /** The stream as the cup sees it: from its own middle, and up from its floor. */
+  private falling(): Pour | null {
+    if (!this.pouring) return null
+    const { x, y } = this.pouring.from
+    return { x: x - CUP.x, y: Math.min(CUP.y - 1 - y, CUP.y - this.rim + MARGIN.top - 7), width: 7, milk: false }
   }
 
   gesture(step: Step): Gesture {

@@ -29,7 +29,7 @@ def parts(folder):
     images, _ = figure.person_images(folder / "folk", look)
     out = {f"pnok-{k}": images[k] for k in ("body", "head", "blink", "happy", "laugh", "arm-lean", "arm-rest")}
     for f in sorted((folder / "stall").glob("*-?.npz")):
-        out[f.stem] = paint(np.load(f), edge=0.45 if f.stem[0] in "pw" else 1)
+        out[f.stem] = paint(np.load(f), edge=0.45 if f.stem[0] in "pwm" else 1)
     return out
 
 

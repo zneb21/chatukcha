@@ -155,6 +155,81 @@ export function panel(scene: Phaser.Scene, x: number, y: number, width: number, 
   return image.setDisplayOrigin(side + Math.round(width * align), roof)
 }
 
+/** The metal round the lit board, and how far its feet reach below it. */
+const RIM = 9
+const FEET = 16
+
+/** A lit menu board on two feet, in the shop's own perforated orange metal. The bright face has exactly the size asked for. */
+export function lightbox(scene: Phaser.Scene, x: number, y: number, width: number, height: number) {
+  const key = cached(scene, `lightbox-${width}x${height}`, width + RIM * 2 + 14, height + RIM * 2 + FEET + 4, (p) => {
+    const [w, h] = [width + RIM * 2 - 1, height + RIM * 2 - 1]
+    // Where it stands, the shade falls away from the sun like every other shadow in the street.
+    for (let i = 0; i < 9; i++) slab(p, 16 + i, h + FEET - 9 + i, w - 4 + i, h + FEET - 7 + i, 1, shade('ink', 1))
+    for (let i = 3; i < p.data.length; i += 4) if (p.data[i]) p.data[i] = 84
+    for (const fx of [22, w - 34]) {
+      slab(p, fx, h - 4, fx + 12, h + FEET - 3, 1, shade('mango', 0))
+      slab(p, fx + 1, h - 4, fx + 8, h + FEET - 5, 1, shade('mango', 2))
+      slab(p, fx - 4, h + FEET - 6, fx + 16, h + FEET - 1, 2, shade('mango', 0))
+      slab(p, fx - 3, h + FEET - 5, fx + 15, h + FEET - 3, 2, shade('mango', 3))
+    }
+    slab(p, 0, 0, w, h + 3, 20, shade('mango', 0))
+    slab(p, 1, 1, w - 1, h + 2, 19, shade('mango', 1))
+    slab(p, 1, 1, w - 1, h - 1, 19, shade('mango', 4))
+    slab(p, 1, 2, w - 1, h - 1, 19, shade('mango', 3))
+    // Holes in the metal, like the columns inside.
+    const hole = (cx: number, cy: number) => {
+      slab(p, cx - 1, cy - 1, cx + 2, cy + 2, 2, shade('mango', 0))
+      p.row(cx, cx + 1, cy + 2, shade('mango', 4))
+    }
+    for (let i = 0, n = Math.round((w - 44) / 9); i <= n; i++) for (const cy of [4, h - 5]) hole(Math.round(22 + ((w - 45) * i) / n), cy)
+    for (let i = 0, n = Math.round((h - 44) / 9); i <= n; i++) for (const cx of [4, w - 5]) hole(cx, Math.round(22 + ((h - 45) * i) / n))
+    // The face glows brightest along its edge, where the tubes are.
+    slab(p, RIM - 1, RIM - 1, w - RIM + 1, h - RIM + 1, 13, shade('mango', 0))
+    slab(p, RIM, RIM, w - RIM, h - RIM, 12, shade('white', 3))
+    slab(p, RIM + 3, RIM + 3, w - RIM - 3, h - RIM - 3, 10, shade('wall', 5))
+  })
+  return scene.add.image(Math.round(x) - RIM, Math.round(y) - RIM, key).setOrigin(0)
+}
+
+/** A card on two strings in the window of an empty shop, with a key on it. */
+export function leaseTexture(scene: Phaser.Scene): string {
+  return cached(scene, 'lease', 60, 44, (p) => {
+    for (let i = 0; i < 12; i++) for (const s of [0, 1]) p.set(s ? 30 + i : 29 - i, i, shade('wall', 1))
+    slab(p, 6, 11, 53, 42, 3, shade('red', 0))
+    slab(p, 7, 12, 52, 40, 2, shade('red', 2))
+    slab(p, 9, 14, 50, 38, 2, shade('wall', 5))
+    slab(p, 15, 20, 26, 31, 6, shade('mango', 0))
+    slab(p, 16, 21, 25, 30, 5, shade('mango', 3))
+    slab(p, 19, 24, 22, 27, 2, shade('wall', 5))
+    slab(p, 26, 24, 44, 27, 0, shade('mango', 0))
+    p.row(26, 43, 25, shade('mango', 3))
+    for (const x of [36, 41]) slab(p, x, 27, x + 2, 31, 0, shade('mango', 0))
+  })
+}
+
+/** A round enamel badge for a single picture. */
+export function badgeTexture(scene: Phaser.Scene, size: number, state: ButtonState): string {
+  return cached(scene, `badge-${size}-${state}`, size + 3, size + 6, (p) => {
+    const e = size - 1
+    const sink = state === 'down' ? 3 : 0
+    dropShade(p, 3, 5, e + 3, e + 5, 99)
+    slab(p, 0, sink, e, e + 3, 99, shade('mango', 0))
+    slab(p, 1, sink + 1, e - 1, e - 1 + sink, 99, shade('mango', 4))
+    slab(p, 1, sink + 2, e - 1, e - 1 + sink, 99, shade('mango', 3))
+    slab(p, 3, sink + 3, e - 3, e - 3 + sink, 99, shade('mango', 0))
+    slab(p, 4, sink + 4, e - 4, e - 4 + sink, 99, shade('wall', 3))
+    slab(p, 4, sink + 5, e - 4, e - 4 + sink, 99, shade('white', 3))
+  })
+}
+
+/** A line on a menu: only words until a finger rests on it. */
+export function lineTexture(scene: Phaser.Scene, width: number, height: number, state: ButtonState): string {
+  return cached(scene, `line-${width}x${height}-${state}`, width, height, (p) => {
+    if (state === 'down') slab(p, 0, 1, width - 1, height - 2, 5, shade('mango', 4))
+    else for (let x = 4; x < width - 4; x += 4) p.row(x, x + 1, 0, shade('mango', 2))
+  })
+}
+
 /** A dark strip with a short title, as on the printed menu. */
 export function bandTexture(scene: Phaser.Scene, width: number, height = 17): string {
   return cached(scene, `band-${width}x${height}`, width, height, (p) => {

@@ -1,4 +1,5 @@
 import { shade, type Ramp, type RGB } from './palette'
+import type { Live } from './live'
 import { hash, noise, Pixels } from './pixels'
 
 /** One liquid in the cup. Amounts are shares of a full cup, listed from the bottom up. */
@@ -73,7 +74,7 @@ const TINT = [232, 244, 248] as const
  * Paints from back to front. Heights are measured on the axis of the cup; `wall` bends a row round its front, so
  * every layer, stripe and print follows the glass.
  */
-export function paintCup(out: Pixels, shape: CupShape, look: CupLook) {
+export function paintCup(out: Pixels, shape: CupShape, look: CupLook, live: Live | null = null) {
   out.clear()
   const big = shape.top > 40
   const giant = shape.top > 90
@@ -105,7 +106,7 @@ export function paintCup(out: Pixels, shape: CupShape, look: CupLook) {
   }
 
   const full = shape.height - (big ? 7 : 4)
-  const total = look.layers.reduce((sum, l) => sum + l.amount, 0)
+  const total = live ? live.level / full : look.layers.reduce((sum, l) => sum + l.amount, 0)
   const surface = Math.round(y1 - total * full)
   const last = look.layers.at(-1)
 
@@ -117,7 +118,8 @@ export function paintCup(out: Pixels, shape: CupShape, look: CupLook) {
 
   // Liquids.
   let floor = y1
-  look.layers.forEach((layer, index) => {
+  if (live) live.paintBody(out, cx, y1)
+  else look.layers.forEach((layer, index) => {
     const top = floor - layer.amount * full
     const next = look.layers[index + 1]
     for (let y = Math.ceil(top); y <= Math.round(floor); y++) {
@@ -172,11 +174,12 @@ export function paintCup(out: Pixels, shape: CupShape, look: CupLook) {
       }
     }
 
-  paintBottom(out, look, left, right, y1, big, dip)
+  paintBottom(out, live ? { ...look, bottom: live.bottom } : look, left, right, y1, big, dip)
+  live?.paintSinking(out, cx, y1)
 
   // Ice under the surface shows as clear edges; the cubes on top are drawn after it.
   const size = giant ? 23 : big ? 12 : 5
-  const ice = look.ice ?? 0
+  const ice = live ? 0 : (look.ice ?? 0)
   // Ice lies in a heap on whatever is at the bottom. Once the drink is deeper than the heap, it floats.
   const under = Math.min(shape.height * 0.4, (look.bottom ?? []).reduce((sum, b) => sum + b.scoops, 0) * (big ? 7 : 3))
   const heap = y1 - under - Math.ceil(ice / 3) * (size - 1)
@@ -213,7 +216,8 @@ export function paintCup(out: Pixels, shape: CupShape, look: CupLook) {
   resting(false)
 
   // The surface, seen from above.
-  if (last && total > 0)
+  if (live) live.paintInside(out, cx, y1)
+  else if (last && total > 0)
     disc(surface, half(surface) - 1, (x, y, u, v) => {
       const bubble = look.froth && hash(x >> 1, y >> 1, 4) > 1.15 - look.froth * 0.5
       const edge = u * u + v * v > 0.86 ? (v < 0 ? -0.6 : 0.9) : 0
@@ -279,6 +283,8 @@ export function paintCup(out: Pixels, shape: CupShape, look: CupLook) {
     wall(left(y) + (big ? 6 : 3), y, shade('white', 3))
     if (big && gap > 3 && gap < 17) wall(left(y) + 7, y, shade('white', 3))
   }
+
+  if (live) live.paintSweat(out, cx, y1)
 
   if (look.sealed) {
     // Film pressed over the rim, tight enough to shine.
@@ -370,6 +376,7 @@ function paintBottom(out: Pixels, look: CupLook, left: Edge, right: Edge, y1: nu
   }
 }
 
+export type Piece = NonNullable<CupLook['bottom']>[number]['kind']
 const PIECES: Record<NonNullable<CupLook['bottom']>[number]['kind'], { ramp: Ramp; tone: number; alt?: Ramp; round: boolean }> = {
   pearls: { ramp: 'cocoa', tone: 0.6, alt: 'mango', round: true },
   small: { ramp: 'white', tone: 2, round: true },
@@ -381,7 +388,7 @@ const PIECES: Record<NonNullable<CupLook['bottom']>[number]['kind'], { ramp: Ram
   berries: { ramp: 'blue', tone: 1, round: true },
 }
 
-function paintPiece(out: Pixels, kind: keyof typeof PIECES, x: number, y: number, size: number, pick: number) {
+export function paintPiece(out: Pixels, kind: keyof typeof PIECES, x: number, y: number, size: number, pick: number) {
   const { ramp, tone, alt, round } = PIECES[kind]
   const honey = alt && pick > 0.68
   const use = honey ? alt : ramp

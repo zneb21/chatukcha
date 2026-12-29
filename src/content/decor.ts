@@ -26,8 +26,8 @@ const list: [slot: string, day: number, price: number, styles: [style: string, n
   ['cat', 17, 500, [['orange', 'Chai the cat'], ['grey', 'Chai in grey'], ['cream', 'Chai in cream']]],
 ]
 
-/** What the shop has on the first day: enough to sit down in. The big pieces are for the player to choose. */
-export const STARTING_DECOR = ['till:classic', 'cups:party', 'stools:green', 'window:snake', 'tables:marble', 'chairs:green', 'lamps:dome', 'shelf:jars']
+/** What the shop has on the first day: the whole look of the real place. Money buys other colours, and extras such as art, lamps, a rug and a cat. */
+export const STARTING_DECOR = ['till:classic', 'cups:party', 'stools:green', 'window:snake', 'tables:marble', 'chairs:green', 'shelf:jars', 'bench:cream', 'planter:moss', 'tree:olive', 'sign:mango', 'neon:sunshine']
 
 export const DECOR: readonly Decor[] = list.flatMap(([slot, day, price, styles]) =>
   styles.map(([style, name], i) => ({ id: `${slot}:${style}`, slot, style, name, price: Math.round((price * (1 + i * 0.15)) / 10) * 10, day: day + i * 5 })),

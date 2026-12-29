@@ -4,8 +4,24 @@ let opening: Promise<IDBDatabase | null> | null = null
 
 export const storageStatus = { working: true }
 
+/** Safari sometimes never answers the first request. How long to wait for each, and how often to ask. */
+const PATIENCE = 2000
+const TRIES = 3
+
 function open(): Promise<IDBDatabase | null> {
-  opening ??= new Promise((resolve) => {
+  opening ??= (async () => {
+    for (let i = 0; i < TRIES; i++) {
+      const db = await Promise.race([ask(), new Promise<undefined>((late) => setTimeout(late, PATIENCE))])
+      if (db !== undefined) return db
+    }
+    storageStatus.working = false
+    return null
+  })()
+  return opening
+}
+
+function ask(): Promise<IDBDatabase | null> {
+  return new Promise((resolve) => {
     try {
       const request = indexedDB.open('chatukcha', 1)
       request.onupgradeneeded = () => request.result.createObjectStore('data')
@@ -19,7 +35,6 @@ function open(): Promise<IDBDatabase | null> {
       resolve(null)
     }
   })
-  return opening
 }
 
 export async function load<T>(key: string): Promise<T | undefined> {

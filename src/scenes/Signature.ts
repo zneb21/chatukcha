@@ -1,11 +1,12 @@
 import { play, playMusic, playNote } from '../audio/audio'
 import { CREATION_PRICE, create, flavoursFor, foamsFor, insidesFor, CHOICES, toDrink, type Creation } from '../core/creation'
+import { isTea } from '../core/drinks'
 import { idealCup } from '../core/scoring'
 import { session } from '../game/session'
 import { CupView } from '../render/cupView'
 import { Fx } from '../render/fx'
 import { lookOf, mixTone } from '../render/look'
-import { BASE_NAMES, EXTRA_NAMES, FLAVOUR_NAMES } from '../stations/kitchen'
+import { BASE_NAMES, EXTRA_NAMES, FLAVOUR_NAMES, LEDGE, stand, tray } from '../stations/kitchen'
 import { Button } from '../ui/button'
 import { textBox } from '../ui/input'
 import { heading, label, pesos } from '../ui/kit'
@@ -14,6 +15,8 @@ import { StageScene } from './stage'
 
 const FIRST = ['Midnight', 'Tuk-Tuk', 'Sunday', 'Lantern', 'Golden', 'Rainy', 'Velvet', 'Arcade', 'Lucky', 'Quiet']
 const SECOND = ['Cloud', 'Parade', 'Tiger', 'Sunrise', 'Holiday', 'Secret', 'Garden', 'Encore', 'Kiss', 'Avenue']
+/** Where the drink stands. */
+const CUP = { x: 156, y: 396 }
 const any = <T>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]!
 const madeUp = () => `${any(FIRST)} ${any(SECOND)}`
 
@@ -22,6 +25,7 @@ export class Signature extends StageScene {
   private fx!: Fx
   private draft!: Creation
   private cup!: CupView
+  private pantry!: Phaser.GameObjects.Container
   private notes: Phaser.GameObjects.BitmapText[] = []
   private clock = 0
 
@@ -79,8 +83,10 @@ export class Signature extends StageScene {
       new Button(this, 584, at, '>', { width: 34, height: 28, ramp: 'wall', sound: null, onTap: () => turn(1) })
     })
     label(this, 252, y + 226, `Sells for ${pesos(CREATION_PRICE)} in the large cup`, { ramp: 'stone', step: 1 })
+    tray({ scene: this }, this.add.container(), 'slate', CUP.x - 58, CUP.y - 26, CUP.x + 58, CUP.y + 14)
+    this.pantry = this.add.container()
+    this.cup = new CupView(this, CUP.x, CUP.y, 'giant', { layers: [] })
     this.fx = new Fx(this, this.add.container())
-    this.cup = new CupView(this, 150, 372, 'L', { layers: [] })
     show()
     new Button(this, 500, 410, 'Put it on the menu', { ramp: 'mango', height: 32, onTap: () => {
       session.save = create(session.save, { ...this.draft, name: name.value.trim() || madeUp() })
@@ -89,21 +95,32 @@ export class Signature extends StageScene {
       play('perfect')
       this.input.enabled = false
       this.fx.petals(view)
-      this.fx.show('burst', 150, 320, { fps: 12 })
+      this.fx.show('burst', CUP.x, CUP.y - 90, { fps: 12 })
       void this.fx.banner(session.save.creation!.name, view.cx, 330, 'red', 1500).then(() => this.goTo('Supplier', { tab: 'board' }))
     } }).setX(636 - 174)
   }
 
+  /** What goes into the drink stands around it. */
+  private fetch() {
+    const { base, flavour, inside, foam, top } = this.draft
+    const put = (frame: string, x: number, y: number) => this.pantry.add(stand(this.add.image(x, y, 'props', frame), frame))
+    this.pantry.removeAll(true)
+    ;[inside, foam, top].filter((e) => e !== null).forEach((extra, i) => put(`tub-${extra}`, 92 + i * 52, LEDGE))
+    put(isTea(base) ? `jar-${base}` : `carton-${base}`, 86, CUP.y - 62)
+    if (flavour) put(`bottle-${flavour}`, 220, CUP.y - 58)
+  }
+
   private pour() {
+    this.fetch()
     const drink = toDrink(this.draft)
     const cup = idealCup(drink, { drinkId: drink.id, size: 'L', sugar: 'signature', ice: 'regular' })
     this.cup.look = { ...lookOf({ ...cup, sealed: false }), straw: 'mango' }
     this.cup.repaint()
     const tone = mixTone(cup.mix!)
-    this.fx.spray(150, 292, tone.ramp, tone.tone, 12, { spread: 50, up: 90 })
+    this.fx.spray(CUP.x, CUP.y - 116, tone.ramp, tone.tone, 12, { spread: 50, up: 90 })
     this.tweens.killTweensOf(this.cup)
-    this.cup.setY(372)
-    this.tweens.add({ targets: this.cup, y: 366, duration: 80, yoyo: true, ease: 'Quad.out' })
+    this.cup.setY(CUP.y)
+    this.tweens.add({ targets: this.cup, y: CUP.y - 6, duration: 80, yoyo: true, ease: 'Quad.out' })
   }
 
   update(_time: number, delta: number) {

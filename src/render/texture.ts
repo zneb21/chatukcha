@@ -1,6 +1,9 @@
 import type Phaser from 'phaser'
 import type { Pixels } from './pixels'
 
+/** Seconds until a moving drink is painted again. A device that is struggling already paints it every second frame. */
+export const pace = (wish: number, frame: number) => (frame > 0.045 ? Math.max(wish, frame * 1.6) : wish)
+
 /** What each moving picture showed last. */
 const shown = new WeakMap<Pixels, Uint32Array>()
 

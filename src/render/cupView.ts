@@ -3,7 +3,7 @@ import { CUPS, cupSize, foot, paintCup, type CupLook } from './cup'
 import type { Pour } from './drink'
 import { Live } from './live'
 import { Pixels } from './pixels'
-import { upload } from './texture'
+import { pace, upload } from './texture'
 
 let count = 0
 /** Seconds between two pictures of a cup that is alive. */
@@ -48,7 +48,7 @@ export class CupView extends Phaser.GameObjects.Image {
     this.live.step(seconds, pour)
     this.due -= seconds
     if (this.due > 0) return
-    this.due = Math.max(-FRAME, this.due) + (this.live.calm ? FRAME * 2 : FRAME)
+    this.due = Math.max(-FRAME, this.due) + pace(this.live.calm ? FRAME * 2 : FRAME, seconds)
     this.paint()
   }
 

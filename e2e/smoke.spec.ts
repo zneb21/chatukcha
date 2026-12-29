@@ -197,6 +197,13 @@ test('a shop that cannot be read comes back from its spare copy', async ({ page 
   expect(await page.evaluate(() => (window as any).session.slots[0]?.save.name)).toBe('Tester')
 })
 
+/** What still hangs over the workbench from the conversation at the counter. There should be nothing. */
+const leftovers = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    const shop = (window as any).game.scene.getScene('Shop')
+    return [...(shop.speech.visible ? ['speech'] : []), ...shop.choices.list.map(() => 'choice'), ...(shop.hudTop.visible ? ['top bar'] : [])]
+  })
+
 test('a drink that came out wrong can be made again from an empty bench', async ({ page }) => {
   test.setTimeout(300 * seconds)
   await openGame(page)
@@ -208,6 +215,7 @@ test('a drink that came out wrong can be made again from an empty bench', async 
     game.scene.start('Shop')
   })
   await playShop(page, ({ step }) => Boolean(step), 240 * seconds)
+  expect(await leftovers(page)).toEqual([])
   // An empty, sealed cup is wrong for everyone.
   await page.evaluate(() => {
     const shop = (window as any).game.scene.getScene('Shop')
@@ -218,6 +226,7 @@ test('a drink that came out wrong can be made again from an empty bench', async 
   expect(await served(page)).toBe(0)
   await playShop(page, ({ step }) => Boolean(step), 240 * seconds)
   expect(await page.evaluate(() => (window as any).game.scene.getScene('Shop').bench.cup)).toMatchObject({ size: null, sealed: false })
+  expect(await leftovers(page)).toEqual([])
   while ((await served(page)) < 1) {
     let turns = 0
     await playShop(page, () => ++turns > 5, 240 * seconds)

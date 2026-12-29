@@ -1,6 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the game is only reachable through the window here */
-import { expect, test, type Page } from '@playwright/test'
+import { expect as check, test, type Page } from '@playwright/test'
 import { openGame, playShop } from './player'
+
+// Safari's engine draws only a few frames a second on a computer without its graphics card.
+const expect = check.configure({ timeout: 30_000 })
 
 /** Opens the bench at the last station with tea in the jug and an empty large cup. */
 async function ready(page: Page) {
@@ -42,13 +45,14 @@ const go = async (page: Page, x: number, y: number) => {
 }
 
 test('pours while it hovers, stops away from the cup, and goes on when it comes back', async ({ page }) => {
+  test.setTimeout(120_000)
   await ready(page)
   await go(page, 202, 358)
   await page.mouse.down()
   await go(page, 352, 270)
   await expect.poll(async () => (await cup(page)).level).toBeGreaterThan(0.1)
   await go(page, 202, 330)
-  await page.waitForTimeout(100)
+  await expect.poll(() => page.evaluate(() => Boolean((window as any).game.scene.getScene('Shop').station.build.pouring))).toBe(false)
   const away = (await cup(page)).level
   await page.waitForTimeout(400)
   expect((await cup(page)).level).toBe(away)
@@ -58,6 +62,7 @@ test('pours while it hovers, stops away from the cup, and goes on when it comes 
 })
 
 test('gives one helping of ice for each visit', async ({ page }) => {
+  test.setTimeout(120_000)
   await ready(page)
   await go(page, 468, 356)
   await page.mouse.down()

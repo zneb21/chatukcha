@@ -91,7 +91,8 @@ const plateTexture = (scene: Phaser.Scene, width: number) =>
 
 /** The shop's clock: a round window with the hour of the day in it, and next to it the day and the time. */
 export class Clock extends Phaser.GameObjects.Container {
-  readonly wide = 138
+  /** Grows with the day, so that even the ten thousandth has room. */
+  readonly wide: number
   private glass: Phaser.GameObjects.Image
   private time: Phaser.GameObjects.BitmapText
   private shown = -1
@@ -104,9 +105,10 @@ export class Clock extends Phaser.GameObjects.Container {
     private rain: boolean,
   ) {
     super(scene, x, y)
+    const words = scene.add.bitmapText(60, 9, 'big', `Day ${day}`).setTint(tint('wall', 5))
+    this.wide = Math.max(138, 60 + Math.ceil(words.width) + 14)
     const plate = scene.add.image(MID - 4, 7, plateTexture(scene, this.wide - MID + 4)).setOrigin(0)
     this.glass = scene.add.image(0, 0, windowTexture(scene, 10 * 60, rain)).setOrigin(0)
-    const words = scene.add.bitmapText(60, 9, 'big', `Day ${day}`).setTint(tint('wall', 5))
     this.time = scene.add.bitmapText(60, 27, 'big', '').setTint(tint('mango', 4))
     this.add([plate, words, this.time, this.glass])
     scene.add.existing(this)

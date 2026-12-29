@@ -30,18 +30,26 @@ export const pesos = (amount: number) => `₱${Math.round(amount).toLocaleString
 /** A number that matters, on an enamel pill with its picture on the left end. */
 export class Chip extends Phaser.GameObjects.Container {
   private words: Phaser.GameObjects.BitmapText
+  private plate: Phaser.GameObjects.Image
 
-  constructor(scene: Phaser.Scene, x: number, y: number, icon: string, text: string, readonly wide = 0) {
+  constructor(scene: Phaser.Scene, x: number, y: number, icon: string, text: string, public wide = 0) {
     super(scene, Math.round(x), Math.round(y))
     this.words = scene.add.bitmapText(0, 4, 'big', text).setTint(tint('wall', 5))
     this.wide = Math.max(wide, Math.ceil(this.words.width) + 44)
-    this.add([scene.add.image(0, 0, chipTexture(scene, this.wide)).setOrigin(0), scene.add.image(13, 12, 'props', icon), this.words])
+    this.plate = scene.add.image(0, 0, chipTexture(scene, this.wide)).setOrigin(0)
+    this.add([this.plate, scene.add.image(13, 12, 'props', icon), this.words])
     this.setText(text)
     scene.add.existing(this)
   }
 
   setText(text: string) {
     this.words.setText(text)
+    const needed = Math.ceil(this.words.width) + 44
+    if (needed > this.wide) {
+      // In steps, because a number that counts up would need a new plate for every digit.
+      this.wide = Math.ceil(needed / 8) * 8
+      this.plate.setTexture(chipTexture(this.scene, this.wide))
+    }
     // The number stands in the middle of what the picture leaves free.
     this.words.setX(Math.round(26 + (this.wide - 38 - this.words.width) / 2))
     return this

@@ -44,7 +44,7 @@ export const CUPS = {
   L: { top: 56, bottom: 41, height: 88 },
   T: { top: 52, bottom: 40, height: 104 },
   /** Only for the loading screen. */
-  giant: { top: 112, bottom: 82, height: 152 },
+  giant: { top: 94, bottom: 70, height: 118 },
   smallR: { top: 26, bottom: 19, height: 36 },
   smallL: { top: 26, bottom: 18, height: 43 },
   smallT: { top: 25, bottom: 18, height: 52 },

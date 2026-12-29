@@ -134,6 +134,7 @@ export class Shop extends StageScene {
     this.portrait.setY(this.view.top + 10)
     this.hudTop.setPosition(this.view.left, this.view.top)
     this.pauseButton.setX(this.view.width - 42)
+    this.placeMoney()
     this.guide.moveNote(this.view.top + 8)
   }
 
@@ -184,7 +185,7 @@ export class Shop extends StageScene {
     this.watch = new Clock(this, 10, 8, save.day, isRainy(save))
     this.watch.show(this.minutes)
     this.shownMoney = save.money
-    this.money = new Chip(this, this.watch.wide + 18, 16, 'icon-coin', '', 104)
+    this.money = new Chip(this, 0, 12, 'icon-coin', '', 104)
     this.showMoney()
     this.pauseButton = new Button(this, view.width - 42, 10, '', { icon: 'icon-pause', width: 30, height: 30, onTap: () => this.pause() })
     this.hudTop.add([this.watch, this.money, this.pauseButton])
@@ -210,6 +211,12 @@ export class Shop extends StageScene {
 
   private showMoney() {
     this.money.setText(`₱${Math.round(this.shownMoney).toLocaleString('en-US')}`)
+    this.placeMoney()
+  }
+
+  /** The till stands left of the pause button, and grows away from it. */
+  private placeMoney() {
+    this.money.setX(this.view.width - 50 - this.money.wide)
   }
 
   private setPortrait(look: string) {
@@ -557,7 +564,7 @@ export class Shop extends StageScene {
     const coins = Math.min(9, 2 + Math.floor(net / 25))
     const start = this.shownMoney
     play('coins')
-    this.fx.coins(from, { x: this.view.left + 108, y: this.view.top + 22 }, coins, (i) => {
+    this.fx.coins(from, { x: this.view.left + this.money.x + 13, y: this.view.top + 24 }, coins, (i) => {
       this.shownMoney = i === coins - 1 ? target : start + ((target - start) * (i + 1)) / coins
       this.showMoney()
     })

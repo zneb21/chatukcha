@@ -85,8 +85,8 @@ export class Welcome extends StageScene {
     const picture = this.add.image(0, 0, street()).setOrigin(0).setTint(early)
     this.ride = new Ride(this, false)
     this.fx = new Fx(this, this.add.container())
-    const guide = (this.guide = new Person(this, this.view.left - 90, 462, 'pnok'))
-    this.speech = new Speech(this, 72, 362)
+    const guide = (this.guide = new Person(this, this.view.left - 90, this.view.bottom + 14, 'pnok'))
+    this.speech = new Speech(this, 72, this.view.bottom - 56)
     void (async () => {
       await this.wait(1500)
       await guide.walkTo(210)
@@ -166,6 +166,7 @@ export class Welcome extends StageScene {
       const lines = ['Nice and tall!', 'Listen to it foam.', 'Perfect!']
       void this.fx.banner(lines[count - 1]!, view.cx, view.top + 74, count === PULLS ? 'red' : 'teal', count === PULLS ? 1100 : 600)
       if (count < PULLS) return
+      hint.forEach((part) => part.destroy())
       play('perfect')
       this.fx.petals(view)
       this.time.delayedCall(1500, () => this.finish(true))
@@ -173,7 +174,7 @@ export class Welcome extends StageScene {
     this.fx = new Fx(this, this.add.container())
     this.speech = new Speech(this, 72, 366)
     this.point = { x: view.cx + 40, y: 240, up: 110 }
-    this.hintLine('Hold the upper pitcher. Pull it up high, then come back down. Three times!')
+    const hint = this.hintLine('Hold the upper pitcher. Pull it up high, then come back down. Three times!')
   }
 
   /** One sentence at the bottom of the screen. */
@@ -181,9 +182,10 @@ export class Welcome extends StageScene {
     const words = this.add.bitmapText(0, 0, 'big', text).setTint(tint('wall', 5))
     const width = Math.ceil(words.width) + 40
     const y = 408
-    this.add.image(this.view.cx, y, bandTexture(this, width, 28)).setOrigin(0.5, 0)
+    const band = this.add.image(this.view.cx, y, bandTexture(this, width, 28)).setOrigin(0.5, 0)
     words.setPosition(Math.round(this.view.cx - words.width / 2), y + 6)
     this.children.bringToTop(words)
+    return [band, words]
   }
 
   /** On a tablet the game first asks to be installed, because the installed one keeps its own saves. Then the shop gets its name. */

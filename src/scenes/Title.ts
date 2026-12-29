@@ -1,14 +1,16 @@
 import type Phaser from 'phaser'
 import { playMusic, playNote } from '../audio/audio'
 import { MENU } from '../content/menu'
+import { starsOf } from '../core/endless'
 import { street } from '../game/assets'
 import { session, settings } from '../game/session'
 import { canFillScreen, fillScreen } from '../platform/device'
 import type { CupView } from '../render/cupView'
 import { Fx } from '../render/fx'
 import { tint } from '../render/palette'
+import { pwa } from '../platform/pwa'
 import { Button } from '../ui/button'
-import { label } from '../ui/kit'
+import { Chip, label } from '../ui/kit'
 import { lightbox } from '../ui/skin'
 import { drinkPicture } from './Supplier'
 import { StageScene } from './stage'
@@ -28,6 +30,7 @@ export class Title extends StageScene {
   private clock = 0
   private cup!: CupView
   private night = false
+  private saving!: Chip
 
   constructor() {
     super('Title')
@@ -49,6 +52,8 @@ export class Title extends StageScene {
     this.fx = new Fx(this, this.add.container())
 
     this.menu()
+    this.saving = new Chip(this, 0, view.bottom - 36, 'icon-lock', 'Saving for offline play. Keep wifi on.')
+    this.saving.setX(Math.round(view.right - 12 - this.saving.wide)).setVisible(false)
     // The rest waits in the corner, out of the way of the two things people come for.
     const corner: [string, () => void][] = [
       ['icon-gear', () => {
@@ -72,6 +77,7 @@ export class Title extends StageScene {
     const [x, y] = [LEFT + 11, Math.min(view.top + 130, 418 - height)]
     lightbox(this, x, y, width, height)
     const wide = width - 24
+    const stars = slot ? starsOf(slot.save) : 0
     // The last drink you learned stands on the board like the special of the day, taller than its frame. Tap it and it swirls.
     const special = slot && MENU.find((d) => d.id === slot.save.recipes.at(-1))
     this.cup = drinkPicture(this, x + width - 42, y + 58, special ?? MENU[0]!, false).wake()
@@ -80,7 +86,7 @@ export class Title extends StageScene {
       playNote('ice', 2, 0.5)
     })
     label(this, x + 14, y + 12, slot ? `Day ${slot.save.day}` : 'Hello!', { font: 'huge', ramp: 'teal', step: 0 })
-    label(this, x + 14, y + 38, slot ? slot.save.shop : 'Your tea shop is waiting.', { ramp: 'red', step: 1, width: width - 92 })
+    label(this, x + 14, y + 38, slot ? (stars ? `${slot.save.shop}, ${stars} ${stars === 1 ? 'star' : 'stars'}` : slot.save.shop) : 'Your tea shop is waiting.', { ramp: 'red', step: 1, width: width - 92 })
     if (!slot) {
       new Button(this, x + 12, y + 72, 'Open shop', { width: wide, height: 44, font: 'huge', onTap: () => this.goTo('Names', { slot: 0 }) })
       return
@@ -100,6 +106,7 @@ export class Title extends StageScene {
     this.clock += delta / 1000
     this.fx.update(delta)
     this.cup.tick(delta / 1000)
+    this.saving.setVisible(pwa.saved === 'saving')
     // The tuk-tuk stops at the shop for a while, then goes on its round.
     this.ride.tour(this.clock)
     const g = this.glow.clear()

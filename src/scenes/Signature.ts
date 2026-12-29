@@ -44,8 +44,8 @@ export class Signature extends StageScene {
     playMusic('music-festival')
     this.add.image(0, 0, 'bench-evening').setOrigin(0)
     const y = view.top + 46
-    panel(this, 236, y, 392, 252)
-    heading(this, 432, y - 6, 'Your festival drink')
+    panel(this, 236, y - 14, 392, 264)
+    heading(this, 432, y - 14, 'Your festival drink')
     label(this, 252, y + 28, 'Name')
     const name = textBox(this, 312, y + 20, 206, this.draft.name, 22)
     name.addEventListener('input', () => (this.draft.name = name.value.trim() || 'No Name Yet'))
@@ -121,7 +121,7 @@ export class Signature extends StageScene {
     this.fx.spray(CUP.x, CUP.y - 116, tone.ramp, tone.tone, 12, { spread: 50, up: 90 })
     this.tweens.killTweensOf(this.cup)
     this.cup.setY(CUP.y)
-    this.tweens.add({ targets: this.cup, y: CUP.y - 6, duration: 80, yoyo: true, ease: 'Quad.out' })
+    this.tweens.add({ targets: this.cup, y: CUP.y, duration: 80, yoyo: true, ease: 'Quad.out' })
   }
 
   update(_time: number, delta: number) {

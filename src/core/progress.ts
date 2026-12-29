@@ -1,7 +1,7 @@
 import type { Drink, Size } from './drinks'
 import type { Bottom } from './drinks'
 import type { Creation } from './creation'
-import { specialOf, type Week } from './endless'
+import { themeOf, tipBonus, type Week } from './endless'
 import type { Verdict } from './scoring'
 import type { Decor } from '../content/decor'
 import { STARTING_DECOR } from '../content/decor'
@@ -32,6 +32,8 @@ export interface Save {
   creation: Creation | null
   /** Where the numbers stood when this week began. Only used after the festival. */
   week?: Week
+  /** Weekly goals met after the festival. */
+  stars?: number
   stats: { served: number; bright: number; earned: number; tips: number; best: Record<string, number>; streak: number; longest: number }
   savedAt: number
 }
@@ -94,9 +96,8 @@ export function sell(save: Save, drink: Drink, size: Size, addon: Bottom | undef
   const price = verdict.mood === 'confused' ? Math.round(full / 2) : full
   const rate = verdict.mood === 'bright' ? 0.16 : verdict.mood === 'happy' ? 0.08 : 0
   const streak = 1 + Math.min(5, save.stats.streak) * 0.04
-  const special = specialOf(save) === drink.id ? 1.5 : 1
   const rush = save.pace === 'rush' ? 1.25 : 1
-  const tip = Math.round(full * rate * (0.5 + 0.5 * patience) * equipment(save).tips * streak * rush * special * (hints > 1 ? 0.9 : 1))
+  const tip = Math.round(full * rate * (0.5 + 0.5 * patience) * equipment(save).tips * streak * rush * tipBonus(save, drink.id) * (hints > 1 ? 0.9 : 1))
   const cost = Math.round(full * INGREDIENTS)
   return { price, cost, tip, net: price - cost + tip }
 }
@@ -105,8 +106,10 @@ export function sell(save: Save, drink: Drink, size: Size, addon: Bottom | undef
 export function bank(save: Save, drinkId: string, sale: Sale, verdict: Verdict): Save {
   const bright = verdict.mood === 'bright'
   const streak = verdict.mood === 'bright' || verdict.mood === 'happy' ? save.stats.streak + 1 : 0
+  const week = save.week && themeOf(save)?.drinks?.fits(drinkById(drinkId)) ? { ...save.week, featured: (save.week.featured ?? 0) + 1 } : save.week
   return {
     ...save,
+    ...(week ? { week } : {}),
     money: Math.max(0, save.money + sale.net),
     stats: {
       served: save.stats.served + 1,

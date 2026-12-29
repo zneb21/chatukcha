@@ -1,13 +1,15 @@
 import type { Pace } from '../core/progress'
-import { play } from '../audio/audio'
+import { play, playNote } from '../audio/audio'
 import { BRAND } from '../brand'
 import { street } from '../game/assets'
-import { session } from '../game/session'
+import { session, settings } from '../game/session'
 import { keepData } from '../platform/storage'
+import { Fx } from '../render/fx'
+import { tint } from '../render/palette'
 import { Button } from '../ui/button'
 import { textBox } from '../ui/input'
 import { heading, label } from '../ui/kit'
-import { panel } from '../ui/skin'
+import { letterBoard, panel } from '../ui/skin'
 import { StageScene } from './stage'
 
 const PACES: [Pace, string, string][] = [
@@ -30,7 +32,7 @@ export class Names extends StageScene {
     this.add.image(0, 0, street()).setOrigin(0)
     const y = view.top + 34
     panel(this, view.cx, y, 380, 266, 0.5)
-    heading(this, view.cx, y - 6, 'Sign the lease')
+    heading(this, view.cx, y, 'Sign the lease')
     const x = view.cx - 160
     label(this, x, y + 34, 'Your name')
     const name = textBox(this, x, y + 46, 150, 'Boss', 14)
@@ -49,13 +51,51 @@ export class Names extends StageScene {
     }
     choose(pace)
     new Button(this, view.cx - 70, y + 190, 'Open the shop', { width: 140, height: 36, onTap: () => {
-      play('fanfare')
       keepData()
       void session.open(slot, name.value.trim() || 'Boss', shop.value.trim() || `${BRAND.short} Corner`, pace)
       name.remove()
       shop.remove()
-      this.goTo('Morning')
+      void this.light(session.slots[slot]!.save.shop)
     } })
     new Button(this, view.left + 12, view.top + 10, 'Back', { font: 'small', ramp: 'wall', onTap: () => this.goTo('Title') })
+  }
+
+  /** The name goes up over the door, and its letters light up one after another. */
+  private async light(shop: string) {
+    const { view } = this
+    this.input.enabled = false
+    this.children.removeAll(true)
+    this.add.image(0, 0, street()).setOrigin(0)
+    const fx = new Fx(this, this.add.container())
+    const frame = this.game.loop
+    const move = () => fx.update(frame.delta)
+    this.events.on('update', move)
+    this.events.once('shutdown', () => this.events.off('update', move))
+    const [cx, y] = [441, Math.max(view.top + 16, 96)]
+    const words = this.add.bitmapText(0, 0, 'huge', shop)
+    const width = Math.ceil(words.width)
+    words.destroy()
+    letterBoard(this, width + 28, 24).setPosition(cx - Math.round(width / 2) - 22, y - 20)
+    let x = cx - Math.round(width / 2)
+    const letters = [...shop].map((letter, i) => {
+      // Measured with the letters before it, so that the spacing stays as the font wants it.
+      const t = this.add.bitmapText(x, y + 1, 'huge', letter).setTint(tint('teal', 2))
+      const before = this.add.bitmapText(0, 0, 'huge', shop.slice(0, i + 1))
+      x = cx - Math.round(width / 2) + Math.round(before.width)
+      before.destroy()
+      return t
+    })
+    await this.wait(700)
+    for (const [i, letter] of letters.entries()) {
+      letter.setTint(tint('mango', 4))
+      if (letter.text !== ' ') playNote('scoop', i % 8, 0.8)
+      await this.wait(settings.calm ? 20 : 75)
+    }
+    letters.forEach((letter) => letter.setTint(tint('white', 3)))
+    play('fanfare')
+    fx.petals(view, 24)
+    await this.wait(1500)
+    this.input.enabled = true
+    this.goTo('Morning')
   }
 }

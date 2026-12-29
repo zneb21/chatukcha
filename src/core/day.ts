@@ -2,6 +2,7 @@ import { CAST } from '../content/cast'
 import { FRIENDS } from '../content/friends'
 import { ADDONS, drinkById, MINE } from '../content/menu'
 import type { Bottom, Drink } from './drinks'
+import { featured, themeOf } from './endless'
 import { writeOrder, type Order } from './orders'
 import type { Save } from './progress'
 import { Random } from './random'
@@ -29,6 +30,8 @@ export const allCharacters = () => everyone
 
 export const TABLE_DAY = 30
 export const customersOn = (day: number) => Math.min(14, 6 + Math.floor(((day - 1) * 8) / 39))
+/** The number of people coming today. */
+export const customersFor = (save: Save) => customersOn(save.day) + (themeOf(save)?.guests ?? 0)
 
 /** The next story visit of a character, if it is time and the shop sells what they came for. */
 export function dueBeat(save: Save, who: Character): Beat | null {
@@ -44,7 +47,9 @@ export function planDay(save: Save): Visit[] {
   const order = (drink: Drink, who: Character | null, style?: 'direct') =>
     writeOrder({ drink, board: [...board, drink], day: save.day, random, addons, addonName: (a) => ADDONS[a].name, who: who ?? undefined, style })
 
-  const total = customersOn(save.day)
+  const total = customersFor(save)
+  const theme = themeOf(save)
+  const themed = featured(save)
   const visit = (who: Character, beat: Beat | null): Visit => {
     const drink = drinkById(beat?.drink ?? (save.recipes.includes(who.usual) ? who.usual : random.pick(save.board)))
     // Story lines already set the scene, so the order itself stays easy to follow.
@@ -81,16 +86,16 @@ export function planDay(save: Save): Visit[] {
   if (fresh.includes(MINE)) for (let i = 0; i < 4; i++) wanted.splice(Math.max(0, wanted.length - i * 2), 0, MINE)
 
   const met = everyone.filter((c) => !here.has(c.id) && (save.beats[c.id] ?? 0) > 0)
-  const pals = random.shuffle(met.filter(isPal)).slice(0, 3).filter(() => random.chance(0.6))
+  const pals = random.shuffle(met.filter(isPal)).slice(0, 3).filter(() => random.chance(theme?.regulars ? 1 : 0.6))
   // The last ones in this list come first.
   const regulars = [...random.shuffle(met.filter((c) => !pals.includes(c))), ...pals]
   const crowd = random.shuffle(CROWD)
   const others: Visit[] = []
   for (let i = 0; stories.length + others.length < total; i++) {
-    const regular = i % 5 < 2 ? regulars.pop() : undefined
+    const regular = i % 5 < (theme?.regulars ? 4 : 2) ? regulars.pop() : undefined
     if (regular) others.push(visit(regular, null))
     else {
-      const id = wanted.pop() ?? random.pick(save.board)
+      const id = wanted.pop() ?? random.pick(themed.length && random.chance(0.6) ? themed : save.board)
       others.push({ look: crowd[i % crowd.length]!, who: null, beat: null, orders: [order(drinkById(id), null)] })
     }
   }

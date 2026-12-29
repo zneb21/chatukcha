@@ -91,16 +91,16 @@ test('the music comes back after an interruption, even when the tablet lost its 
   await expect.poll(() => heard(page), { timeout: 15 * seconds }).toBe('music-title')
 
   await page.evaluate(() => (window as any).game.sound.context.suspend())
-  expect(await heard(page)).toBe(false)
   await touch()
   await expect.poll(() => heard(page)).toBe('music-title')
 
   // After a call some tablets refuse to wake the old sound, whatever you do.
   await page.evaluate(async () => {
     const { context } = (window as any).game.sound
-    await context.suspend()
     context.resume = () => Promise.reject(new Error('interrupted'))
+    await context.suspend()
   })
+  expect(await heard(page)).toBe(false)
   await touch()
   await page.waitForTimeout(1.8 * seconds)
   await touch()

@@ -40,7 +40,13 @@ export function startAudio(from: Phaser.Game) {
     // Calls, alarms and the lock screen can leave a tablet's sound beyond waking. Then it gets a new start.
     asked ||= performance.now()
     if (frozen || performance.now() - asked > PATIENCE) return replace()
-    void context.resume().then(begin, () => {})
+    void context.resume().then(
+      () => {
+        asked = 0
+        void begin()
+      },
+      () => {},
+    )
   }
   const replace = () => {
     const old = audioContext()

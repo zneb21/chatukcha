@@ -130,7 +130,7 @@ export class Supplier extends StageScene {
       const on = save.board.includes(drink.id)
       box.add([this.add.image(6, 5, nicheTexture(this, 52, 64)).setOrigin(0), drinkPicture(this, 32, 61, drink)])
       box.add(label(this, 62, 9, drink.name, { width: 208, ramp: 'red', step: 1 }))
-      box.add(label(this, 62, 34, on ? 'On the menu' : 'Resting', { ramp: on ? 'teal' : 'stone', step: 1 }))
+      box.add(label(this, 62, 34, drink.id === 'cha-yen' ? 'Always on the menu' : on ? 'On the menu' : 'Resting', { ramp: on ? 'teal' : 'stone', step: 1 }))
       box.add(label(this, 62, 52, `${save.board.length} of ${BOARD_SIZE} places used`))
       if (drink.id === 'cha-yen') return
       box.add(new Button(this, WIDTH - 82, 40, on ? 'Take off' : 'Put on', { width: 74, height: 26, font: 'small', ramp: on ? 'wall' : 'mango', onTap: () => {

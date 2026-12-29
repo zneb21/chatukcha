@@ -164,7 +164,7 @@ export class Book extends Overlay {
       if (on) this.add.image(x + 12, at, bandTexture(this, 230, 23)).setOrigin(0)
       const ink = on ? ({ ramp: 'wall', step: 5 } as const) : ({ ramp: 'ink', step: 1 } as const)
       const name = label(this, x + 26, at + 8, item.name, ink)
-      const end = 'recipe' in item ? pesos(Math.min(...Object.values(item.prices))) : `${session.save.beats[item.id] ?? 0} visits`
+      const end = 'recipe' in item ? pesos(Math.min(...Object.values(item.prices))) : ((n) => `${n} ${n === 1 ? 'visit' : 'visits'}`)(session.save.beats[item.id] ?? 0)
       const price = label(this, x + 230, at + 8, end, { align: 1, ...(on ? { ramp: 'mango', step: 4 } : { ramp: 'red', step: 1 }) })
       for (let dot = name.x + Math.ceil(name.width) + 5; dot < price.x - 4; dot += 5) this.add.rectangle(dot, at + 14, 2, 1, tint(on ? 'teal' : 'mango', on ? 4 : 2)).setOrigin(0)
       this.add.zone(x + 12, at - 1, 230, 25).setOrigin(0).setInteractive().on('pointerdown', () => {

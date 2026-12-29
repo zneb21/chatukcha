@@ -31,7 +31,7 @@ export class Recap extends StageScene {
     // Petals fall behind the receipt, so the numbers stay readable.
     this.petals = new Fx(this, this.add.container())
     const roll = this.add.container(this.view.cx - 112, 448)
-    const height = 268
+    const height = 232
     roll.add(this.add.image(0, 0, paperTexture(this, 224, height, true)).setOrigin(0))
     const rows: [string, string, 'plain' | 'total'][] = [
       ['Drinks served', String(t.served), 'plain'],
@@ -78,7 +78,7 @@ export class Recap extends StageScene {
       if (t.served && t.bright === t.served) {
         play('fanfare')
         this.petals.petals(this.view)
-        void this.fx.banner('Perfect day!', this.view.cx, top + 236, 'teal', 1600)
+        void this.fx.banner('Perfect day!', this.view.cx, top - 22, 'teal', 1600)
       }
       button.setVisible(true)
     })()

@@ -4,7 +4,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "public/assets"
+OUT = ROOT / "src/assets"
 
 BIG_PESO = [
     "..######..",
@@ -114,7 +114,7 @@ def typed():
     cut = subset.Subsetter(options)
     cut.populate(unicodes=[*range(32, 127), *range(0xC0, 0x180), 0x20B1])
     cut.subset(font)
-    subset.save_font(font, str(ROOT / "public/type.woff"), options)
+    subset.save_font(font, str(ROOT / "src/assets/type.woff"), options)
 
 
 if __name__ == "__main__":

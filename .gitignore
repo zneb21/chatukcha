@@ -19,4 +19,4 @@ __pycache__/
 
 # Friends join the public game only after each of them has said yes.
 /friends/
-public/assets/friends.*
+src/assets/friends.*

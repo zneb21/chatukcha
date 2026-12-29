@@ -1,5 +1,6 @@
 import type Phaser from 'phaser'
 import { FRIENDS } from '../content/friends'
+import { file } from './files'
 
 const TIMES = ['morning', 'noon', 'evening', 'rain']
 const IMAGES = ['front-day', 'front-night', 'bench-morning', 'bench-evening', ...TIMES.map((t) => `room-${t}`)]
@@ -17,7 +18,7 @@ export const street = (hour = new Date().getHours()) => (hour >= 18 || hour < 6 
 /** Queues everything that has not arrived yet, so trying again after a lost connection only fetches the rest. */
 export function loadShop(scene: Phaser.Scene) {
   const { load, textures, cache } = scene
-  for (const key of IMAGES) if (!textures.exists(key)) load.image(key, `assets/${key}.png`)
-  for (const key of ATLASES) if (!textures.exists(key)) load.atlas(key, `assets/${key}.png`, `assets/${key}.json`)
-  for (const key of SOUNDS) if (!cache.audio.exists(key)) load.audio(key, `assets/audio/${key}.m4a`)
+  for (const key of IMAGES) if (!textures.exists(key)) load.image(key, file(`${key}.png`))
+  for (const key of ATLASES) if (!textures.exists(key)) load.atlas(key, file(`${key}.png`), file(`${key}.json`))
+  for (const key of SOUNDS) if (!cache.audio.exists(key)) load.audio(key, file(`audio/${key}.m4a`))
 }

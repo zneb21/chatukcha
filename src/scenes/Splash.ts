@@ -1,5 +1,6 @@
 import Phaser from 'phaser'
 import { loadShop, street } from '../game/assets'
+import { file } from '../game/files'
 import { session } from '../game/session'
 import { canFillScreen, detectTablet, fillScreen } from '../platform/device'
 import { bitTexture, type Bit } from '../render/bits'
@@ -51,8 +52,8 @@ export class Splash extends StageScene {
     void document.fonts.load('20px "Shop Hand"').catch(() => {})
     // The window can change size while things load, which starts this screen again.
     if (this.textures.exists('title')) return
-    for (const font of FONTS) this.load.image(font, `assets/${font}.png`).xml(font, `assets/${font}.xml`)
-    this.load.atlas('title', 'assets/title.png', 'assets/title.json')
+    for (const font of FONTS) this.load.image(font, file(`${font}.png`)).xml(font, file(`${font}.xml`))
+    this.load.atlas('title', file('title.png'), file('title.json'))
   }
 
   /** Phaser's own font loader shifts every letter by a pixel when it reads the same sheet twice. This may run any number of times. */
@@ -106,7 +107,7 @@ export class Splash extends StageScene {
     this.load.on('progress', (value: number) => (this.target = Math.min(0.96, value)))
     this.load.on('loaderror', () => (this.failed = true))
     this.load.once('complete', () => (this.failed ? this.offerRetry() : (this.target = 1)))
-    if (!this.textures.exists(street())) this.load.image(street(), `assets/${street()}.png`)
+    if (!this.textures.exists(street())) this.load.image(street(), file(`${street()}.png`))
     loadShop(this)
     this.load.start()
   }

@@ -50,7 +50,7 @@ There are 39 drinks, 40 days, a festival at the end, and an empty room that slow
 
 ```mermaid
 flowchart LR
-  tools["tools/<br>paints the art, plays the music"] --> assets["public/assets"]
+  tools["tools/<br>paints the art, plays the music"] --> assets["src/assets"]
   content["src/content<br>drinks, people, decor"] --> core["src/core<br>the rules"]
   core --> stations["src/stations<br>brew, mix, build"]
   assets --> stations

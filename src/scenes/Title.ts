@@ -11,7 +11,7 @@ import { tint } from '../render/palette'
 import { pwa } from '../platform/pwa'
 import { Button } from '../ui/button'
 import { Chip, label } from '../ui/kit'
-import { lightbox } from '../ui/skin'
+import { chainTexture, lightbox } from '../ui/skin'
 import { drinkPicture } from './Supplier'
 import { StageScene } from './stage'
 import { Ride } from '../render/ride'
@@ -51,7 +51,7 @@ export class Title extends StageScene {
     }
     this.fx = new Fx(this, this.add.container())
 
-    this.menu()
+    this.menu(logo)
     this.saving = new Chip(this, 0, view.bottom - 36, 'icon-lock', 'Saving for offline play. Keep wifi on.')
     this.saving.setX(Math.round(view.right - 12 - this.saving.wide)).setVisible(false)
     // The rest waits in the corner, out of the way of the two things people come for.
@@ -66,8 +66,11 @@ export class Title extends StageScene {
     corner.forEach(([icon, onTap], i) => new Button(this, view.right - 48 - i * 42, view.top + 11, '', { icon, width: 36, height: 36, shape: 'badge', onTap }))
   }
 
-  /** Under the logo, a lit board on the pavement: the shop as you left it, and below it the smaller choices. */
-  private menu() {
+  /**
+   * Under the logo, a lit board on two chains: the shop as you left it, and below it the smaller choices.
+   * It hangs close to the viewer and touches nothing in the street, so the tuk-tuk can pass behind it.
+   */
+  private menu(logo: Phaser.GameObjects.Image) {
     const { view } = this
     const latest = session.latest
     const slot = latest === null ? null : session.slots[latest]!
@@ -76,6 +79,7 @@ export class Title extends StageScene {
     const height = slot ? 162 : 128
     const [x, y] = [LEFT + 11, Math.min(view.top + 130, 418 - height)]
     lightbox(this, x, y, width, height)
+    for (const at of [x + 8, x + width - 14]) this.children.moveBelow(this.add.image(at, view.top, chainTexture(this, y - view.top)).setOrigin(0), logo)
     const wide = width - 24
     const stars = slot ? starsOf(slot.save) : 0
     // The last drink you learned stands on the board like the special of the day, taller than its frame. Tap it and it swirls.

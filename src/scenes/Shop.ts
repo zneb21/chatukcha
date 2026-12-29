@@ -393,6 +393,8 @@ export class Shop extends StageScene {
 
   // At the bench ----------------------------------------------------------------------------------------------
   private async prepare(order: Order): Promise<Verdict> {
+    // The last words of the customer would hang over the bench.
+    this.speech.hide()
     this.setPortrait(this.person!.look)
     this.resetStations()
     this.slip.flip(this.pinned ? 'recipe' : 'order')

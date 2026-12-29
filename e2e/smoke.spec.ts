@@ -3,15 +3,52 @@ import { openGame, playShop, press, seconds, served } from './player'
 
 const scene = (page: Page, name: string) => expect(page.locator('html')).toHaveAttribute('data-scene', name, { timeout: 20 * seconds })
 
+test('the welcome can be played: open the door, switch on the lights, pull the tea, name the shop', async ({ page }) => {
+  test.setTimeout(180 * seconds)
+  await openGame(page)
+  await scene(page, 'welcome')
+  /** Where the ghost hand points, in screen pixels, and how far to pull. */
+  const hand = () =>
+    page.evaluate(() => {
+      const { game } = window as any
+      const s = game.scene.getScene('Welcome')
+      const box = game.canvas.getBoundingClientRect()
+      const k = box.width / s.view.width
+      const at = s.point && !game.scene.isActive('Curtain') ? s.point : null
+      return { on: document.documentElement.dataset.scene === 'welcome', page: s.page, at: at && { x: (at.x - s.view.left) * k, y: (at.y - s.view.top) * k, up: (at.up ?? 0) * k * 1.2 } }
+    })
+  const seen = new Set<string>()
+  const size = page.viewportSize()!
+  for (let now = await hand(); now.on; now = await hand()) {
+    if (now.at) seen.add(now.page)
+    if (now.at?.up) {
+      await page.mouse.move(now.at.x, now.at.y)
+      await page.mouse.down()
+      for (let i = 0; i < 3; i++) {
+        await page.mouse.move(now.at.x, now.at.y - now.at.up, { steps: 6 })
+        await page.waitForTimeout(900)
+        await page.mouse.move(now.at.x, now.at.y, { steps: 6 })
+        await page.waitForTimeout(900)
+      }
+      await page.mouse.up()
+    } else if (now.at) await page.mouse.click(now.at.x, now.at.y)
+    // Anywhere else hurries P'Nok along.
+    else await page.mouse.click(size.width * 0.3, size.height * 0.9)
+    await page.waitForTimeout(250)
+  }
+  expect([...seen]).toEqual(['street', 'room', 'tea'])
+  await scene(page, 'names')
+  await press(page, 'Open the shop')
+  await scene(page, 'morning')
+})
+
 test('a new owner is welcomed once, opens a shop and serves someone, and the shop is still there after a reload', async ({ page }) => {
   test.setTimeout(300 * seconds)
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await openGame(page)
   await scene(page, 'welcome')
-  await press(page, 'Step inside')
-  await press(page, 'Next')
-  await press(page, 'Start')
+  await press(page, 'Skip')
   await scene(page, 'title')
   await press(page, 'Open shop')
   await expect(page.locator('.name-box').first()).toBeVisible()

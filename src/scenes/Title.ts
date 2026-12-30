@@ -10,7 +10,7 @@ import { Fx } from '../render/fx'
 import { tint } from '../render/palette'
 import { pwa } from '../platform/pwa'
 import { Button } from '../ui/button'
-import { Chip, label } from '../ui/kit'
+import { Chip, label, versionTag } from '../ui/kit'
 import { chainTexture, lightbox } from '../ui/skin'
 import { drinkPicture } from './Supplier'
 import { StageScene } from './stage'
@@ -51,8 +51,9 @@ export class Title extends StageScene {
     }
     this.fx = new Fx(this, this.add.container())
 
+    versionTag(this)
     this.menu(logo)
-    this.saving = new Chip(this, 0, view.bottom - 36, 'icon-lock', 'Saving for offline play. Keep wifi on.')
+    this.saving = new Chip(this, 0, view.bottom - 56, 'icon-lock', 'Saving for offline play. Keep wifi on.')
     this.saving.setX(Math.round(view.right - 12 - this.saving.wide)).setVisible(false)
     // The rest waits in the corner, out of the way of the two things people come for.
     const corner: [string, () => void][] = [
@@ -76,7 +77,7 @@ export class Title extends StageScene {
     const slot = latest === null ? null : session.slots[latest]!
     const free = session.slots.findIndex((s) => !s)
     const width = 206
-    const height = slot ? 162 : 128
+    const height = slot ? 162 : 154
     const [x, y] = [LEFT + 11, Math.min(view.top + 130, 418 - height)]
     lightbox(this, x, y, width, height)
     // The chains start behind the letters and come down together with them.
@@ -99,6 +100,7 @@ export class Title extends StageScene {
     label(this, x + 14, y + 38, slot ? (stars ? `${slot.save.shop}, ${stars} ${stars === 1 ? 'star' : 'stars'}` : slot.save.shop) : 'Your tea shop is waiting.', { ramp: 'red', step: 1, width: width - 92 })
     if (!slot) {
       new Button(this, x + 12, y + 72, 'Open shop', { width: wide, height: 44, font: 'huge', onTap: () => this.goTo('Names', { slot: 0 }) })
+      new Button(this, x + 12, y + 117, 'Use a backup', { width: wide, height: 28, font: 'small', shape: 'line', icon: 'icon-book', onTap: () => this.goTo('Shops') })
       return
     }
     new Button(this, x + 12, y + 66, 'Continue', { width: wide, height: 38, font: 'huge', onTap: () => {

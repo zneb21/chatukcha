@@ -11,7 +11,7 @@ import { Pixels } from '../render/pixels'
 import { spouts } from '../render/stall.json'
 import { upload } from '../render/texture'
 import { Button } from '../ui/button'
-import { label } from '../ui/kit'
+import { label, versionTag } from '../ui/kit'
 import { chipTexture } from '../ui/skin'
 import { StageScene } from './stage'
 
@@ -147,6 +147,7 @@ export class Splash extends StageScene {
       this.hurry = this.target === 1
       this.drink.bump(70)
     })
+    versionTag(this)
     this.fetchEverything()
   }
 

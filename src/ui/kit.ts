@@ -15,6 +15,16 @@ export function label(scene: Phaser.Scene, x: number, y: number, text: string, o
   return t
 }
 
+/** Read the running build, even when the device is offline or an update is waiting. */
+export function versionTag(scene: StageScene) {
+  const { right, bottom } = scene.view
+  const tag = label(scene, right - 14, bottom - 20, 'v' + __APP_VERSION__, { align: 1, ramp: 'wall', step: 5 })
+  const back = scene.add.graphics()
+  back.fillStyle(tint('ink', 1), 0.9).fillRoundedRect(tag.x - 6, tag.y - 4, tag.width + 12, 18, 5)
+  scene.children.moveBelow(back, tag)
+  tag.setName('build-version')
+}
+
 /** The title of a page, printed on the paper just below its top edge at `y`. */
 export const heading = (scene: Phaser.Scene, x: number, y: number, text: string, ramp: Ramp = 'red') => label(scene, x, y + 8, text, { font: 'big', align: 0.5, ramp, step: 1 })
 

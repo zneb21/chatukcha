@@ -188,13 +188,21 @@ test('a shop that cannot be read comes back from its spare copy', async ({ page 
         request.onerror = () => reject(new Error('no storage'))
         request.onsuccess = () => {
           const transaction = request.result.transaction('data', 'readwrite')
-          transaction.objectStore('data').put({ save: { version: 1 } }, 'shop-0')
+          transaction.objectStore('data').put({ save: { version: 1, savedAt: 'broken' } }, 'shop-0')
           transaction.oncomplete = () => resolve()
         }
       }),
   )
   await openGame(page)
   expect(await page.evaluate(() => (window as any).session.slots[0]?.save.name)).toBe('Tester')
+  expect(await page.evaluate(async () => {
+    const { session } = window as any
+    session.slot = 0
+    session.save.money = 314
+    if (!await session.keep()) return null
+    await session.start()
+    return session.save.money
+  })).toBe(314)
 })
 
 /** What still hangs over the workbench from the conversation at the counter. There should be nothing. */

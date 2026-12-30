@@ -23,13 +23,22 @@ export class Names extends StageScene {
     super('Names')
   }
 
-  // Keyboards change the window's size, so this screen stays as it is until it is left.
-  protected override layout() {}
+  // Keep focused DOM inputs alive while the keyboard changes the usable screen.
+  private back?: Button
+  private form: { y: number }[] = []
+  private lastTop = 0
+  protected override layout() {
+    this.back?.setX(this.view.left + 12)
+    for (const part of this.form) part.y += this.view.top - this.lastTop
+    this.lastTop = this.view.top
+  }
 
   create({ slot = 0 }: { slot?: number }) {
     this.fresh()
     const { view } = this
     this.add.image(0, 0, street()).setOrigin(0)
+    this.lastTop = view.top
+    const first = this.children.length
     const y = view.top + 34
     panel(this, view.cx, y, 380, 266, 0.5)
     heading(this, view.cx, y, 'Sign the lease')
@@ -57,13 +66,16 @@ export class Names extends StageScene {
       shop.remove()
       void this.light(session.slots[slot]!.save.shop)
     } })
-    new Button(this, view.left + 12, view.top + 10, 'Back', { font: 'small', ramp: 'wall', onTap: () => this.goTo('Title') })
+    const back = new Button(this, view.left + 12, view.top + 10, 'Back', { font: 'small', ramp: 'wall', onTap: () => this.goTo('Title') })
+    this.form = this.children.list.slice(first) as (Phaser.GameObjects.GameObject & { y: number })[]
+    this.back = back
   }
 
   /** The name goes up over the door, and its letters light up one after another. */
   private async light(shop: string) {
     const { view } = this
     this.input.enabled = false
+    this.form = []
     this.children.removeAll(true)
     this.add.image(0, 0, street()).setOrigin(0)
     const fx = new Fx(this, this.add.container())

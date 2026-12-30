@@ -1,4 +1,5 @@
 node_modules/
+.pnpm-store/
 dist/
 dist-android/
 dev-dist/
@@ -17,6 +18,5 @@ keystore.properties
 # Python cache from the art and sound tools
 __pycache__/
 
-# Friends join the public game only after each of them has said yes.
+# Reference files and working art stay local. The game ships the approved atlas.
 /friends/
-src/assets/friends.*

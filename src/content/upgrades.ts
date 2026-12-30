@@ -38,7 +38,7 @@ export const UPGRADES: readonly Upgrade[] = [
     { text: 'Pour lines glow as you get close.', price: 180, day: 3 },
     { text: 'The pour slows down near the line.', price: 480, day: 16 } ] },
   { id: 'ladle', name: 'Swirl spatula', group: 'Build', tiers: [{ text: 'Swirls cover the cup faster.', price: 360, day: 17 }] },
-  { id: 'sealer', name: 'Sealer', group: 'Build', tiers: [{ text: 'Seals at a tap.', price: 240, day: 8 }] },
+  { id: 'sealer', name: 'Sealer', group: 'Build', tiers: [{ text: 'Quick seal. Press lids in an instant.', price: 240, day: 8 }] },
   { id: 'fan', name: 'Desk fan', group: 'Comfort', tiers: [
     { text: 'Customers wait a little longer.', price: 220, day: 5 },
     { text: 'Customers wait longer still.', price: 520, day: 20 } ] },
@@ -51,7 +51,7 @@ export const UPGRADES: readonly Upgrade[] = [
     { text: 'The best tips in the arcade.', price: 900, day: 33 } ] },
   { id: 'helper', name: 'Hire Mika', group: 'Team', tiers: [
     { text: 'Mika keeps the tea pitchers full.', price: 700, day: 25 },
-    { text: 'Mika seals the cups too.', price: 900, day: 31 } ] },
+    { text: 'Mika seals great cups for you too.', price: 900, day: 31 } ] },
 ]
 
 export const upgradeById = (id: UpgradeId): Upgrade => UPGRADES.find((u) => u.id === id)!

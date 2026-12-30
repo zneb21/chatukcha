@@ -69,7 +69,7 @@ export class Bench {
 
   // Brewing ---------------------------------------------------------------------------------------------------
   scoop(tea: Tea): boolean {
-    if (this.brew.time !== null || this.brew.scoops >= 3) return false
+    if (this.brew.time !== null || (this.brew.tea === tea && this.brew.scoops >= SCOOPS)) return false
     if (this.brew.tea !== tea) this.brew = { ...noBrew(), tea }
     this.brew.scoops++
     return true
@@ -227,6 +227,11 @@ export class Bench {
     this.past = []
   }
 
+  /** Mika tops up each pitcher before a new order, including remakes. */
+  refill(teas: readonly Tea[]) {
+    for (const tea of teas) this.teas[tea] = { left: this.gear.servings, quality: 1, age: 0 }
+  }
+
   /** Clears the bench for the next customer. */
   next() {
     this.bin()
@@ -281,7 +286,12 @@ export function nextStep(bench: Bench, drink: Drink, wish: Wish): Step {
   let line = 0
   for (const [i, pour] of recipe.pours.entries()) {
     line += pour.amount
-    if ((cup.pours[i]?.amount ?? 0) < pour.amount * 0.95) return { station: 'build', do: 'pour', target: pour.liquid, to: line }
+    const layer = cup.pours[i]
+    if (layer && layer.liquid !== pour.liquid) return { station: 'build', do: 'restart' }
+    if ((layer?.amount ?? 0) < pour.amount * 0.95) {
+      if (bench.level >= 1 || cup.pours.length > i + 1) return { station: 'build', do: 'restart' }
+      return { station: 'build', do: 'pour', target: pour.liquid, to: line }
+    }
   }
   if (recipe.foam && (cup.foam?.amount ?? 0) < 0.77) return { station: 'build', do: 'foam', target: recipe.foam }
   const top = recipe.tops.find((t) => !cup.tops.includes(t))

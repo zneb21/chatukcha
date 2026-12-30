@@ -54,7 +54,7 @@ export class Shops extends StageScene {
     new Button(this, x + 12, under, `Day ${save.day}`, { width: 164, height: 44, note: `${save.name}, ${pesos(save.money)}`, onTap: enter })
     new Button(this, x + 12, under + 49, 'Back up', { width: 80, height: 28, font: 'small', ramp: 'wall', onTap: () => void exportShop(slot) })
     new Button(this, x + 96, under + 49, 'Close', { width: 80, height: 28, font: 'small', ramp: 'wall', onTap: () => this.confirm(index, `Close ${save.shop} and delete its save? This cannot be undone.`, async () => {
-      await session.remove(index)
+      if (!await session.remove(index)) return void this.scene.restart({ message: 'Could not close the shop. Reopen and try again.' })
       this.scene.restart({ message: 'The shop is closed and its save is gone.' })
     }) })
   }
@@ -68,7 +68,10 @@ export class Shops extends StageScene {
       this.scene.restart({ message: 'That file is not a shop backup, so nothing was changed.' })
       return
     }
-    await session.restore(index, slot)
+    if (!await session.restore(index, slot)) {
+      this.scene.restart({ message: 'Could not save the backup. Reopen and try again.' })
+      return
+    }
     play('buy')
     this.scene.restart({ message: `${slot.save.shop} is back.` })
   }

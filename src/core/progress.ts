@@ -27,6 +27,8 @@ export interface Save {
   placed: Record<string, string>
   /** Story visits already seen, by character. */
   beats: Record<string, number>
+  /** Present from 1.0.5. Earlier shops have only story counts. */
+  customers?: Record<string, { visits: number; happy: number; last: number }>
   lessons: string[]
   /** The signature drink designed for the festival, if any. */
   creation: Creation | null
@@ -57,6 +59,7 @@ export function equipment(save: Save) {
   const t = (id: UpgradeId) => tier(save, id)
   return {
     /** Seconds each side of the ideal steep that still count as good and as perfect. */
+    tiers: save.upgrades,
     steepGood: 2 + t('filter') * 0.5,
     steepPerfect: 0.75 + t('filter') * 0.3,
     servings: 4 + t('pitchers') * 2,

@@ -11,7 +11,7 @@ import { EXTRA_TONES, lookOf, mixTone, TEA_TONES } from '../render/look'
 import { tint } from '../render/palette'
 import { Glass } from '../render/pitcher'
 import { Button } from '../ui/button'
-import { ART, carry, EXTRA_NAMES, Goal, Grounds, LEDGE, pourer, reach, scoopOf, spout, stand, tipFrom, tray, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
+import { ART, carry, EXTRA_NAMES, Goal, Grounds, LEDGE, pourer, reach, scoopOf, shelfLabel, spout, stand, studs, tipFrom, tray, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
 
 const CUP = { x: 350, y: 388 }
 const ICE = { x: 468, y: 378 }
@@ -59,6 +59,19 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
   private dirty = false
   private wasHot = false
   private busy = false
+  get canAssist() {
+    return this.kitchen.gear.helperSeals && !this.busy && !this.pouring && !this.piping && !this.flame && !this.rub
+  }
+
+  assist() {
+    if (!this.canAssist) return
+    this.say('Mika sealed it!')
+    this.seal()
+  }
+
+  get locked() {
+    return this.busy
+  }
   private quiet: Phaser.Time.TimerEvent | null = null
 
   constructor(private kitchen: Kitchen) {
@@ -90,6 +103,7 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
         list.forEach((extra, i) => {
           const tub = stand(scene.add.image(Math.round(from + i * gap), LEDGE, 'props', `tub-${extra}`), `tub-${extra}`)
           box.add(tub)
+          shelfLabel(box, tub, EXTRA_NAMES[extra], Math.floor(gap) - 2)
           grounds(box).under(tub, 40, 0, { depth: 14, box: true })
           this.tubs.set(`${kind}:${extra}`, tub)
           this.pageOf.set(`${kind}:${extra}`, page)
@@ -143,6 +157,8 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
         box.add(carton)
         this.sources.set(liquid, { box })
       }
+      const name = { lemonade: 'Lemonade', milk: 'Milk', mix: 'Mix' }[liquid]
+      add(scene.add.bitmapText(x, 395, 'small', name).setOrigin(0.5, 0).setTint(tint('ink', 1)))
       this.grounds.under(box, liquid === 'mix' ? 44 : 36, 0, { box: liquid !== 'mix' })
     }
 
@@ -158,9 +174,18 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
     this.sealer = add(stand(scene.add.image(SEALER.x, SEALER.y, 'props', 'sealer'), 'sealer'))
     this.grounds.under(this.sealer, 90, 0, { depth: 28, dy: 6, box: true })
     reach(this.sealer, { tap: () => this.seal() })
+    if (kitchen.gear.tapSeal) {
+      add(new Button(scene, 524, 389, 'Quick seal', { font: 'small', width: 91, height: 24, ramp: 'teal', onTap: () => this.seal() }))
+    }
     this.cupSpot = add(scene.add.graphics())
     this.halo = add(scene.add.container())
     this.warmth = add(scene.add.rectangle(0, 0, 704, 448, tint('mango', 2)).setOrigin(0).setAlpha(0))
+    const tiers = kitchen.gear.tiers
+    studs(this, 568, 263, tiers.sealer ?? 0)
+    if (stock.torch) studs(this, 479, 302, tiers.torch ?? 0)
+    studs(this, 309, 392, tiers.guide ?? 0)
+    studs(this, 395, 392, tiers.ladle ?? 0)
+    if (kitchen.gear.helperSeals) add(scene.add.bitmapText(564, 240, 'small', 'Mika on lids').setOrigin(0.5, 0).setTint(tint('teal', 0)))
     this.flow = add(scene.add.graphics())
     this.lines = add(scene.add.graphics())
     this.serveButton = add(new Button(scene, 436, 204, 'Serve!', { ramp: 'mango', width: 84, height: 34, onTap: () => this.serve() }))
@@ -332,7 +357,8 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
     const p = scene.input.activePointer
     const { x, y } = fingerAt(this.kitchen.scene, p)
     const at = { x: x - this.offset(), y }
-    const near = p.isDown && Math.abs(at.x - CUP.x) < 62 && at.y > this.rim - 60 && at.y < CUP.y + 16
+    const width = this.tool?.kind === 'torch' ? this.kitchen.gear.torchWidth : 1
+    const near = p.isDown && Math.abs(at.x - CUP.x) < 62 * width && at.y > this.rim - 60 && at.y < CUP.y + 16
     if (this.tool?.kind === 'swirl') {
       const { swirl, image } = this.tool
       if (p.isDown) image.setPosition(Math.round(at.x + 14), Math.round(at.y))
@@ -364,9 +390,9 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
       this.tool.image.setPosition(nozzle.x + art.w / 2 - art.tip![0]!, nozzle.y + art.h / 2 - art.tip![1]!)
       this.roar ??= hum('torch')
       this.flame ??= fx.show('flame', 0, 0, { loop: true, parent: this, flip: false })
-      this.flame.setPosition(nozzle.x - 22, nozzle.y + 7)
+      this.flame.setScale(width, 1).setPosition(nozzle.x - 22, nozzle.y + 7)
       const moving = this.rub ? Math.abs(at.x - this.rub.x) > 0.4 : false
-      bench.torch(seconds * (moving ? 0.34 : 0.62))
+      bench.torch(seconds * (moving ? 0.34 : 0.62) / (before >= 0.85 ? width * width : 1))
       this.rub = at
       this.dirty = true
       if (Math.random() < 0.45) fx.spray(this.flame.x + this.offset(), this.rim, 'mango', 3, 1, { spread: 34, up: 90, size: Math.random() < 0.3 ? 2 : 1, gravity: 40 })
@@ -481,6 +507,17 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
     if (!bench.seal()) return this.no(this.sealer, bench.cup.size ? 'The cup is empty' : 'Pick a cup first')
     this.busy = true
     this.lines.clear()
+    if (this.kitchen.gear.tapSeal) {
+      play('seal')
+      this.sealer.setFrame('sealer-down')
+      this.refresh()
+      scene.time.delayedCall(150, () => {
+        this.sealer.setFrame('sealer')
+        this.busy = false
+        this.kitchen.changed('seal')
+      })
+      return
+    }
     const size = bench.cup.size!
     const small = new CupView(scene, CUP.x + 60, CUP.y, `small${size}`, lookOf({ ...bench.cup, sealed: false }))
     this.add(small)
@@ -532,6 +569,8 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
 
   /** Clears the bench for a new cup. */
   reset() {
+    this.stopPour(true)
+    this.stopFoam(true)
     this.busy = false
     this.dropTool()
     this.cup?.destroy()
@@ -585,7 +624,9 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
       if (bench.level > mark - 0.02) return
       const y = this.levelY(mark)
       const w = half(y)
-      const color = i === marks.length - 1 ? tint('red', 1.6) : tint('teal', 2)
+      const glowing = this.kitchen.gear.guideGlow && mark - bench.level < 0.15
+      const color = glowing ? tint('mango', 4) : i === marks.length - 1 ? tint('red', 1.6) : tint('teal', 2)
+      if (glowing) g.fillStyle(tint('mango', 2), 0.65).fillRect(CUP.x - w, y - 1, w * 2, 4)
       for (let x = -w + 2; x < w - 2; x += 4) g.fillStyle(color).fillRect(CUP.x + x, y + Math.round(w * RISE * Math.sqrt(1 - (x / w) ** 2)), 2, 1)
       g.fillStyle(color).fillTriangle(CUP.x + w + 3, y, CUP.x + w + 9, y - 4, CUP.x + w + 9, y + 4)
     })
@@ -603,7 +644,10 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
       this.pouring.time += seconds
       // The cup fills once the stream has reached it.
       const landed = this.cup?.live?.landed || this.pouring.time > 0.3
-      if (landed && !bench.pour(liquid, seconds * 0.4)) {
+      const line = this.kitchen.pinned?.recipe.pours.reduce((sum, pour) =>
+        sum >= bench.level + 0.001 ? sum : sum + pour.amount, 0) ?? 0.92
+      const slow = this.kitchen.gear.guideSlow && Math.abs(bench.level - line) < 0.12
+      if (landed && !bench.pour(liquid, seconds * (slow ? 0.16 : 0.4))) {
         play('spill')
         fx.spray(CUP.x + this.offset(), this.rim + 4, tone.ramp, tone.tone, 22, { spread: 90, up: 60 })
         this.stopPour(true)

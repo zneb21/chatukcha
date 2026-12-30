@@ -177,6 +177,11 @@ export function judge(drink: Drink, wish: Wish, made: Made): Verdict {
     lose('dairy', 3)
   }
 
+  // Missing a requested preference cannot earn a perfect reaction.
+  const wrongSugar = usesMix && Math.abs((pouredMix?.sweet ?? 0) - SUGAR_LEVEL[wish.sugar]) > 0.24
+  const wrongIce = made.ice !== ICE_LEVEL[wish.ice]
+  if (wrongSugar || wrongIce) score = Math.min(score, wrongSugar && wrongIce ? 66 : 84)
+  if (wish.addon && !made.bottoms[wish.addon]) score = Math.min(score, 74)
   score = Math.round(score)
   flaws.sort((a, b) => b[1] - a[1])
   return { score, mood: moodFor(score), flaw: flaws[0]?.[0] ?? null }

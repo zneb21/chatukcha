@@ -33,7 +33,13 @@ export class News extends Phaser.Scene {
     const now = new Button(this, WIDTH - 162, 6, 'Update now', { width: 96, height: 30, onTap: () => {
       now.setText('Updating...').setEnabled(false)
       later.setEnabled(false)
-      void session.keepNow().finally(() => {
+      void session.keepNow().then((saved) => {
+        if (!saved) {
+          words.setText('Save failed. Back up first.')
+          now.setText('Retry').setEnabled(true)
+          later.setEnabled(true)
+          return
+        }
         applyUpdate()
         // The app itself keeps running while the browser downloads the new one.
         if (isAndroidApp) this.away()
@@ -70,7 +76,7 @@ export class News extends Phaser.Scene {
   }
 
   update() {
-    const free = !BUSY.some((key) => this.scene.isActive(key))
+    const free = !BUSY.some((key) => this.scene.isActive(key) || this.scene.isPaused(key))
     // Menus bring themselves to the front, and would swallow the taps.
     if (free && this.scene.manager.scenes.at(-1) !== this) this.scene.bringToTop()
     if (free === this.out) return

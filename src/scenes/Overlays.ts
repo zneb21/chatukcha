@@ -1,7 +1,7 @@
 import Phaser from 'phaser'
 import { play } from '../audio/audio'
 import { drinkById } from '../content/menu'
-import { allCharacters } from '../core/day'
+import { allCharacters, friendship } from '../core/day'
 import { featured } from '../core/endless'
 import type { Drink, Size } from '../core/drinks'
 import type { Character } from '../core/story'
@@ -149,14 +149,14 @@ export class Book extends Overlay {
     super('Book')
   }
 
-  create({ from, pin, tab = 'recipes', page = 0, chosen }: { from: string; pin?: (id: string) => void; tab?: 'recipes' | 'people'; page?: number; chosen?: string }) {
+  create({ from, pin, menu, tab = 'recipes', page = 0, chosen }: { from: string; pin?: (id: string) => void; menu?: string[]; tab?: 'recipes' | 'people'; page?: number; chosen?: string }) {
     const { x, y } = this.cover(from, 560, 316, 251)
-    const again = (change: object) => this.scene.restart({ from, pin, tab, page, chosen, ...change })
+    const again = (change: object) => this.scene.restart({ from, pin, menu, tab, page, chosen, ...change })
     ;(['recipes', 'people'] as const).forEach((name, i) => {
       if (pin && i === 1) return
-      new Button(this, x + 16 + i * 92, y + 15, name === 'recipes' ? 'Recipes' : 'People', { width: 88, font: 'small', ramp: tab === name ? 'teal' : 'wall', onTap: () => again({ tab: name, page: 0, chosen: undefined }) })
+      new Button(this, x + 16 + i * 92, y + 15, name === 'recipes' ? 'Recipes' : 'Scrapbook', { width: 88, font: 'small', ramp: tab === name ? 'teal' : 'wall', onTap: () => again({ tab: name, page: 0, chosen: undefined }) })
     })
-    const items = tab === 'recipes' ? (pin ? [...new Set([...session.save.board, ...featured(session.save)])].map(drinkById) : session.save.recipes.map(drinkById)) : allCharacters().filter((c) => (session.save.beats[c.id] ?? 0) > 0 && hasLook(this, c.id))
+    const items = tab === 'recipes' ? (pin ? [...new Set([...session.save.board, ...featured(session.save), ...(menu ?? [])])].map(drinkById) : session.save.recipes.map(drinkById)) : allCharacters().filter((c) => friendship(session.save, c.id).visits > 0 && hasLook(this, c.id))
     const pages = Math.max(1, Math.ceil(items.length / ROWS))
     const open = items.find((i) => i.id === chosen) ?? items[page * ROWS]
     items.slice(page * ROWS, (page + 1) * ROWS).forEach((item, i) => {
@@ -166,7 +166,7 @@ export class Book extends Overlay {
       if (on) this.add.image(x + 12, at, bandTexture(this, 230, 23)).setOrigin(0)
       const ink = on ? ({ ramp: 'wall', step: 5 } as const) : ({ ramp: 'ink', step: 1 } as const)
       const name = label(this, x + 26, at + 8, item.name, ink)
-      const end = 'recipe' in item ? pesos(Math.min(...Object.values(item.prices))) : ((n) => `${n} ${n === 1 ? 'visit' : 'visits'}`)(session.save.beats[item.id] ?? 0)
+      const end = 'recipe' in item ? pesos(Math.min(...Object.values(item.prices))) : ((n) => `${n} ${n === 1 ? 'visit' : 'visits'}`)(friendship(session.save, item.id).visits)
       const price = label(this, x + 230, at + 8, end, { align: 1, ...(on ? { ramp: 'mango', step: 4 } : { ramp: 'red', step: 1 }) })
       // The longest names give way to the price. The page beside the list has them in full.
       for (let n = item.name.length; name.x + name.width > price.x - 6 && n > 8; n--) name.setText(`${item.name.slice(0, n).trimEnd()}...`)
@@ -219,7 +219,14 @@ export class Book extends Overlay {
     label(this, x + 142, y + 10, who.name, { font: 'big', ramp: 'red', step: 1 })
     label(this, x + 142, y + 34, `Usual: ${drinkById(who.usual).name}`, { width: 140, ramp: 'teal', step: 1 })
     const seen = session.save.beats[who.id] ?? 0
-    label(this, x + 142, y + 70, `Visits remembered: ${seen}${seen >= who.story.length ? '. You know the whole story.' : ''}`, { width: 140 })
+    const history = friendship(session.save, who.id)
+    label(this, x + 142, y + 76, history.visits + (history.visits === 1 ? ' visit' : ' visits'))
+    label(this, x + 142, y + 94, 'Story ' + seen + ' of ' + who.story.length)
+    const level = Math.min(5, history.happy)
+    label(this, x + 142, y + 116, 'Friendship ' + level + ' / 5', { ramp: 'red', step: 1 })
+    const meter = this.add.graphics()
+    for (let i = 0; i < 5; i++) meter.fillStyle(tint(i < level ? 'teal' : 'wall', 2)).fillRoundedRect(x + 142 + i * 25, y + 134, 22, 8, 2)
+    label(this, x + 142, y + 151, level === 5 ? 'Friends for life!' : 'Happy visits fill the bar.', { width: 138, ramp: 'teal', step: 1 })
     // The latest things they said, oldest first, for as long as there is room.
     const said = who.story.slice(0, seen).flatMap((beat) => beat.after.at(-1) ?? []).slice(-3)
     let line = y + 186

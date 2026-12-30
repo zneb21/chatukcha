@@ -9,6 +9,7 @@ export interface Order {
   wish: Wish
   /** Other drinks that would also satisfy the request. */
   also: string[]
+  event?: 'lucky' | 'festival'
   style: OrderStyle
   /** What the customer says. */
   text: string
@@ -86,7 +87,7 @@ export function writeOrder({ drink, board, day, random, addons, addonName, who, 
     const mood = random.shuffle(MOODS).find((m) => m.matches(drink))
     if (mood) {
       line = random.pick(mood.lines)
-      also = board.filter((d) => d !== drink && mood.matches(d)).map((d) => d.id)
+      also = board.filter((d) => d.id !== drink.id && d.prices[wish.size] !== undefined && mood.matches(d) && (!wish.addon || !d.recipe.bottoms[wish.addon]) && (wish.sugar === 'signature' || d.recipe.pours.some((p) => p.liquid === 'mix'))).map((d) => d.id)
       if (mood.noDairy) wish.noDairy = true
     } else {
       use = 'describe'

@@ -1,0 +1,46 @@
+import { expect, it } from 'vitest'
+import { FRIENDS } from '../content/friends'
+import { MENU } from '../content/menu'
+import { planDay, remember, customersFor } from './day'
+import { featured, goalOf, specialOf, turnWeek } from './endless'
+import { newSave } from './progress'
+import { play } from './simulate'
+
+it('introduces all eight friends, rotates visits and counts everyone at the table', () => {
+  let save = newSave('Zneb', 'Corner', 'cozy')
+  expect(FRIENDS).toHaveLength(8)
+  let parties = 0
+  for (let day = 1; day <= 40; day++) {
+    save.day = day
+    const lineup = planDay(save)
+    const looks = lineup.flatMap((v) => [v.look, ...(v.company ?? [])])
+    expect(looks.length).toBe(new Set(looks).size)
+    expect(lineup).toHaveLength(customersFor(save))
+    expect(FRIENDS.some((f) => looks.includes(f.id))).toBe(true)
+    for (const v of lineup) {
+      if (v.beat) save.beats[v.look] = (save.beats[v.look] ?? 0) + 1
+      if (v.who) save = remember(save, [v.look, ...(v.company ?? [])], true)
+      if (v.company) {
+        parties++
+        expect(v.company.length + 1).toBe(v.orders.length)
+        save.lessons.push('table')
+      }
+    }
+    if (day === 6) expect(FRIENDS.every((f) => save.customers?.[f.id])).toBe(true)
+  }
+  expect(parties).toBe(1)
+})
+
+it('offers the daily special and enough chances to complete a weekly drink goal', () => {
+  let save = { ...play(90, 8).save, stars: 24, recipes: MENU.map((d) => d.id) }
+  for (let day = 41; day < 41 + 7 * 8; day++) {
+    save = { ...turnWeek({ ...save, day }).save, stars: 24 }
+    const orders = planDay(save).flatMap((v) => v.orders)
+    expect(orders.some((o) => o.wish.drinkId === specialOf(save))).toBe(true)
+    for (const o of orders) for (const id of o.also) expect(MENU.find((d) => d.id === id)?.prices[o.wish.size]).toBeTruthy()
+    const goal = goalOf(save)!
+    if (goal.text.startsWith('Serve') && goal.daysLeft === 7) {
+      expect(orders.filter((o) => featured(save).includes(o.wish.drinkId)).length).toBeGreaterThanOrEqual(Math.ceil(goal.target / 7))
+    }
+  }
+})

@@ -27,6 +27,8 @@ export interface Save {
   placed: Record<string, string>
   /** Story visits already seen, by character. */
   beats: Record<string, number>
+  /** Present from 1.0.5. Earlier shops have only story counts. */
+  customers?: Record<string, { visits: number; happy: number; last: number }>
   lessons: string[]
   /** The signature drink designed for the festival, if any. */
   creation: Creation | null

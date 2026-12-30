@@ -2,7 +2,7 @@ import { CAST } from '../content/cast'
 import { FRIENDS } from '../content/friends'
 import { ADDONS, drinkById, MINE } from '../content/menu'
 import type { Bottom, Drink } from './drinks'
-import { featured, themeOf } from './endless'
+import { featured, goalOf, specialOf, themeOf } from './endless'
 import { writeOrder, type Order } from './orders'
 import type { Save } from './progress'
 import { Random } from './random'
@@ -39,6 +39,21 @@ export function dueBeat(save: Save, who: Character): Beat | null {
   return beat && beat.day <= save.day && (!beat.drink || save.recipes.includes(beat.drink)) ? beat : null
 }
 
+/** Only count a group once. Old saves have a lower bound from story visits. */
+export function friendship(save: Save, id: string) {
+  const seen = save.beats[id] ?? 0
+  return save.customers?.[id] ?? { visits: seen, happy: seen, last: 0 }
+}
+
+export function remember(save: Save, ids: string[], happy: boolean): Save {
+  const customers = { ...save.customers }
+  for (const id of new Set(ids)) {
+    const old = friendship(save, id)
+    customers[id] = { visits: old.visits + 1, happy: old.happy + Number(happy), last: save.day }
+  }
+  return { ...save, customers }
+}
+
 /** Plans a day's customers. The same save always gives the same day. */
 export function planDay(save: Save): Visit[] {
   const random = new Random(save.day * 7919 + save.name.length * 31 + save.recipes.length)
@@ -58,15 +73,6 @@ export function planDay(save: Save): Visit[] {
     return { look: who.id, who, beat, orders }
   }
 
-  /** The friends' table: one long Saturday order, once enough of them know the shop. */
-  const table = (): Visit | null => {
-    const met = [...FRIENDS, ...(FRIENDS.length ? CAST.filter((c) => c.id === 'zneb') : [])].filter((c) => (save.beats[c.id] ?? 0) > 0)
-    if (save.day < TABLE_DAY || save.lessons.includes('table') || met.length < 3) return null
-    const [first, ...rest] = met
-    const orders = met.slice(0, 5).map((c) => order(drinkById(save.recipes.includes(c.usual) ? c.usual : 'cha-yen'), c))
-    return { look: first!.id, who: first!, beat: null, orders, company: rest.map((c) => c.id) }
-  }
-
   if (save.day === 1) {
     // P'Nok always comes first, then the pals. Whoever does not fit in comes tomorrow.
     const [first, ...rest] = everyone.filter((c) => c.story[0]?.day === 1)
@@ -78,34 +84,64 @@ export function planDay(save: Save): Visit[] {
   due.sort((a, b) => a[1].day - b[1].day)
   const stories = due.slice(0, save.day === 40 ? 8 : 4).map(([c, b]) => visit(c, b))
   const here = new Set(stories.map((v) => v.look))
-
-  // New recipes are ordered at least twice on their first day on sale.
-  const fresh = save.recipes.filter((id) => save.board.includes(id) && !(id in save.stats.best) && id !== 'cha-yen')
-  const wanted = random.shuffle(fresh.filter((id) => id !== MINE).flatMap((id) => [id, id]))
-  // The festival drink is what people came for: every other guest asks for it on its first day.
-  if (fresh.includes(MINE)) for (let i = 0; i < 4; i++) wanted.splice(Math.max(0, wanted.length - i * 2), 0, MINE)
-
   const met = everyone.filter((c) => !here.has(c.id) && (save.beats[c.id] ?? 0) > 0)
-  const pals = random.shuffle(met.filter(isPal)).slice(0, 3).filter(() => random.chance(theme?.regulars ? 1 : 0.6))
-  // The last ones in this list come first.
-  const regulars = [...random.shuffle(met.filter((c) => !pals.includes(c))), ...pals]
-  const crowd = random.shuffle(CROWD)
+  // Shuffle ties, then favour the least recently seen friends.
+  const rotate = (people: Character[]) => random.shuffle(people).sort((a, b) =>
+    friendship(save, a.id).last - friendship(save, b.id).last || friendship(save, a.id).visits - friendship(save, b.id).visits)
+  const friends = rotate(met.filter((c) => FRIENDS.includes(c)))
+  const regulars = random.shuffle(met.filter((c) => !FRIENDS.includes(c)))
   const others: Visit[] = []
-  for (let i = 0; stories.length + others.length < total; i++) {
-    const regular = i % 5 < (theme?.regulars ? 4 : 2) ? regulars.pop() : undefined
+  const slots = total - stories.length
+  if (save.day >= TABLE_DAY && !save.lessons.includes('table') && friends.length >= 3 && slots) {
+    const guests = friends.splice(0, 5)
+    const first = guests[0]!
+    const orders = guests.map((c) => order(drinkById(save.recipes.includes(c.usual) ? c.usual : 'cha-yen'), c))
+    others.push({ look: first.id, who: first, beat: null, company: guests.slice(1).map((c) => c.id), orders })
+  } else if (slots && friends.length && !stories.some((v) => v.who && FRIENDS.includes(v.who))) {
+    others.push(visit(friends.shift()!, null))
+  }
+
+  // Reserve real orders for the advertised special and a fair share of this week's goal.
+  const crowd = random.shuffle(CROWD)
+  const walkIn = (id: string) => {
+    const look = crowd.pop()
+    if (look && others.length < slots) others.push({ look, who: null, beat: null, orders: [order(drinkById(id), null)] })
+  }
+  const planned = () => [...stories, ...others].flatMap((v) => v.orders.map((o) => o.wish.drinkId))
+  const special = specialOf(save)
+  if (special && !planned().includes(special)) walkIn(special)
+  const goal = goalOf(save)
+  if (goal && themed.length) {
+    const need = Math.ceil((goal.target - goal.done) / goal.daysLeft) - planned().filter((id) => themed.includes(id)).length
+    for (let i = 0; i < Math.min(slots, need); i++) walkIn(random.pick(themed))
+  }
+  const fresh = random.shuffle(save.board.filter((id) => !(id in save.stats.best) && id !== 'cha-yen'))
+  fresh.sort((a, b) => Number(b === MINE) - Number(a === MINE))
+  for (const id of fresh) {
+    const count = (id === MINE ? 4 : 2) - planned().filter((item) => item === id).length
+    for (let i = 0; i < count && others.length < slots; i++) walkIn(id)
+  }
+  // Keep walk-ins, friends and neighbourhood regulars in the rotation.
+  for (let i = 0; others.length < slots; i++) {
+    const local = i % 5 < (theme?.regulars ? 4 : 2) || !crowd.length
+    const regular = local && (i % 2 ? regulars.shift() ?? friends.shift() : friends.shift() ?? regulars.shift())
     if (regular) others.push(visit(regular, null))
     else {
-      const id = wanted.pop() ?? random.pick(themed.length && random.chance(0.6) ? themed : save.board)
-      others.push({ look: crowd[i % crowd.length]!, who: null, beat: null, orders: [order(drinkById(id), null)] })
+      if (!crowd.length) crowd.push(...random.shuffle(CROWD))
+      walkIn(random.pick(themed.length && random.chance(0.6) ? themed : save.board))
     }
   }
-  // Stories are spread through the day, never back to back if it can be helped.
+  // An occasional visitor pays a bonus for a bright cup. Keep story dialogue intact.
+  const guest = others.find((v) => !v.who)
+  if (guest && save.day >= 7 && (save.day % 7 === 0 || random.chance(0.09))) {
+    const rare = save.creation && save.board.includes(MINE) && save.day % 7 === 0
+    if (rare) guest.orders.push(order(drinkById(MINE), null, 'direct'))
+    guest.orders.at(-1)!.event = rare ? 'festival' : 'lucky'
+  }
+  const queue = random.shuffle(others)
   const gap = total / Math.max(1, stories.length)
-  stories.forEach((story, i) => others.splice(Math.min(others.length, Math.floor(i * gap + gap / 2)), 0, story))
-  const party = table()
-  if (party) others.splice(Math.floor(total / 2), 0, party)
-  // Nobody is in two places at once.
-  return others.filter((v) => v === party || !(party && (v.look === party.look || party.company!.includes(v.look)) && !v.beat)).slice(0, total)
+  stories.forEach((story, i) => queue.splice(Math.min(queue.length, Math.floor(i * gap + gap / 2)), 0, story))
+  return queue
 }
 
 export const WALK_IN_HELLO = ['Hi po!', 'Hello! First time here.', 'Pabili po!', 'Wow, ang ganda dito.', 'My friend sent me.', 'Is this the place from the video?', 'Good day!', 'It smells amazing in here.']

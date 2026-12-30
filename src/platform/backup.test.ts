@@ -1,4 +1,6 @@
 import { expect, test } from 'vitest'
+import { planDay } from '../core/day'
+import { play } from '../core/simulate'
 import { newSave } from '../core/progress'
 import { asShop, readShop } from './backup'
 
@@ -23,4 +25,16 @@ test('refuses corrupt nested data before accepting a restore', () => {
     expect(readShop(file({ save: { ...save, ...damage } }))).toBeNull()
   }
   expect(readShop(file({ today: { day: 1, next: 0, visits: [{}] } }))).toBeNull()
+})
+
+test('loads real order queues from opening day through endless weeks', () => {
+  for (const day of [1, 2, 7, 14, 25, 30, 40, 41, 42, 65]) {
+    const shop = play(90, 0, day - 1).save
+    const visits = planDay(shop).map((v) => ({
+      look: v.look, who: v.who?.id ?? null, beat: v.beat && v.who ? v.who.story.indexOf(v.beat) : null,
+      orders: v.orders, company: v.company,
+    }))
+    const today = { day, visits, next: 0, takings: { sales: 0, cost: 0, tips: 0, served: 0, bright: 0, bestScore: 0, bestDrink: '' } }
+    expect(readShop(file({ save: shop, today })), 'day ' + day).toBeTruthy()
+  }
 })

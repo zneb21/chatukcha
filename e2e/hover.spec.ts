@@ -6,15 +6,15 @@ import { openGame, playShop, press, seconds } from './player'
 // Safari's engine draws only a few frames a second on a computer without its graphics card.
 const expect = check.configure({ timeout: 30_000 })
 
-async function openBench(page: Page) {
+async function openBench(page: Page, board = ['cha-yen']) {
   await openGame(page)
-  await page.evaluate(async () => {
+  await page.evaluate(async (board) => {
     const { game, session } = window as any
     await session.open(0, 'Z', 'CTC', 'cozy')
-    session.save = { ...session.save, day: 3, lessons: ['tour'] }
+    session.save = { ...session.save, day: 3, lessons: ['tour'], board, recipes: board }
     game.scene.getScenes(true).forEach((s: any) => s.scene.stop())
     game.scene.start('Shop')
-  })
+  }, board)
   await playShop(page, ({ step }) => Boolean(step), 240 * seconds)
 }
 
@@ -168,4 +168,43 @@ test('keeps every syrup clear of the order slip once the shop knows all recipes'
     check(left).toBeGreaterThanOrEqual(shelf.slip)
     check(right).toBeLessThanOrEqual(shelf.picture)
   }
+})
+
+test('milk fills gradually and Sweet follows the hand across the mixing jug', async ({ page }) => {
+  test.setTimeout(300 * seconds)
+  await openBench(page, ['cha-yen', 'nom-yen'])
+  const milk = await page.evaluate(() => {
+    const shop = (window as any).game.scene.getScene('Shop')
+    shop.go('mix')
+    const mix = shop.station.mix
+    const { box } = mix.bases.get('milk')
+    return { x: box.x, y: box.y - 22 }
+  })
+  await page.waitForFunction(() => !(window as any).game.scene.getScene('Shop').sliding)
+  await go(page, milk.x, milk.y)
+  await page.mouse.down()
+  await go(page, 365, 292)
+  await page.waitForFunction(() => {
+    const mix = (window as any).game.scene.getScene('Shop').station.mix
+    return mix.busy && mix.level > 0 && mix.level < 1 && mix.force > 0
+  })
+  await page.mouse.up()
+  await page.waitForFunction(() => !(window as any).game.scene.getScene('Shop').station.mix.busy)
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('Shop').bench.mix.base)).toBe('milk')
+  const landing = () => page.evaluate(() => {
+    const mix = (window as any).game.scene.getScene('Shop').station.mix
+    return mix.pouring ? mix.landing : null
+  })
+  await go(page, 302, 308)
+  await page.mouse.down()
+  await go(page, 360, 290)
+  await expect.poll(landing).toBeLessThan(368)
+  await go(page, 392, 295)
+  await expect.poll(landing).toBeGreaterThan(384)
+  await go(page, 260, 260)
+  await expect.poll(landing).toBeNull()
+  await go(page, 376, 300)
+  await expect.poll(landing).not.toBeNull()
+  await page.mouse.up()
+  await expect.poll(landing).toBeNull()
 })

@@ -114,18 +114,20 @@ export function shelfLabel(parent: Phaser.GameObjects.Container, item: Phaser.Ga
   const scene = parent.scene
   const x = Math.round(item.x)
   const y = Math.round(item.y) + 3
-  const words = scene.add.bitmapText(x, y + 2, 'small', name).setOrigin(0.5, 0).setTint(tint('wall', 5))
-  const short: Record<string, string> = {
-    'Sala pink': 'Pink', 'White Rabbit': 'Bunny', 'Strawberry': 'Straw', 'Blueberry': 'Blue', 'Mulberry': 'Mulb',
-    'Okinawa': 'Okina', 'Hazelnut': 'Hazel', 'Pistachio': 'Pista', 'Cheesecake': 'Cheese', 'Oreo cream': 'Oreo',
-    'Ube cream': 'Ube', 'Ichigo cream': 'Ichigo', 'Choco shell': 'Choco', 'Brown sugar': 'Brown',
-    'Mini pearls': 'Mini', 'Sugar jelly': 'Jelly', 'Grass jelly': 'Grass', 'Berry bombs': 'Bombs',
-    'Sea salt foam': 'Salt', 'Tea cream': 'Tea', 'Cheese foam': 'Cheese', 'Whipped cream': 'Whip',
-    'Pistachio cream': 'Pista', 'Cookie bits': 'Cookie',
+  const words = scene.add.bitmapText(x, y + 2, 'small', name).setOrigin(0.5, 0).setTint(tint('ink', 1))
+  const half = Math.floor(Math.min(width, words.width + 12) / 2)
+  const scale = Math.min(1, (half * 2 - 6) / words.width)
+  words.setScale(scale, Math.max(0.8, scale))
+  if (scale < 0.85) words.y++
+  const plate = scene.add.graphics()
+  const band = (inset: number, top: number, height: number, colour: number) => {
+    const w = half - inset
+    plate.fillStyle(colour).fillRect(x - w + 1, top, w * 2 - 2, height).fillRect(x - w, top + 1, w * 2, height - 2)
   }
-  if (words.width > width - 4 && short[name]) words.setText(short[name])
-  words.setScale(Math.min(1, (width - 3) / words.width), 1)
-  parent.add([scene.add.rectangle(x, y, width, 13, tint('teal', 1)).setOrigin(0.5, 0), words])
+  band(0, y - 1, 16, tint('ink', 2))
+  band(1, y, 13, tint('wall', 5))
+  plate.fillStyle(tint('wall', 3)).fillRect(x - half + 2, y + 12, half * 2 - 4, 1)
+  parent.add([plate, words])
   const full = scene.add.bitmapText(0, 0, 'big', name).setOrigin(0.5, 0).setTint(tint('ink', 1))
   const tag = scene.add.container(392, 236, [scene.add.rectangle(0, 8, full.width + 20, 22, tint('wall', 5)), full]).setVisible(false)
   parent.add(tag)
@@ -247,7 +249,7 @@ interface Handling {
   /** For single helpings: a tap, or arriving above the goal. Says where it happened if it was carried. */
   drop?: (at: Spot | null) => void
   /** For pouring: starts and says whether anything flows, stops, says whether it flows now, moves the spout with the hand, and hears when it is put down. */
-  pour?: { start: () => boolean; stop: () => void; flows: () => boolean; follow: (spout: Spot) => void; done?: () => void }
+  pour?: { start: () => boolean; stop: () => void; flows: () => boolean; follow: (spout: Spot, finger: Spot) => void; done?: () => void }
 }
 
 /** How far a finger moves before a press becomes a drag, and how long it rests before a press becomes a pour. */
@@ -366,7 +368,7 @@ export function carry(kitchen: Kitchen, target: Phaser.GameObjects.Image, body: 
           on.drop(at)
         }
       }
-      if (pour?.flows()) pour.follow(goal.above(mouth))
+      if (pour?.flows()) pour.follow(goal.above(mouth), at)
       else held.setPosition(Math.round(hand.x), Math.round(hand.y))
     }
     scene.events.on('update', follow)

@@ -174,12 +174,12 @@ export class Fx {
 }
 
 /** Falling liquid, drawn as a ribbon that thins as it drops. */
-export function stream(g: Phaser.GameObjects.Graphics, x: number, y0: number, y1: number, ramp: Ramp, tone: number, width: number, clock: number) {
+export function stream(g: Phaser.GameObjects.Graphics, x: number, y0: number, y1: number, ramp: Ramp, tone: number, width: number, clock: number, landingX = x) {
   const length = Math.max(1, y1 - y0)
   for (let y = Math.round(y0); y <= y1; y++) {
     const t = (y - y0) / length
     const w = Math.max(1, Math.round(width * (1 - 0.45 * t) + Math.sin(y * 0.35 - clock * 26) * 0.8))
-    const left = Math.round(x - w / 2 + Math.sin(y * 0.06 - clock * 9) * 0.7)
+    const left = Math.round(x + (landingX - x) * t * t - w / 2 + Math.sin(y * 0.06 - clock * 9) * 0.7)
     g.fillStyle(tint(ramp, tone)).fillRect(left, y, w, 1)
     if (w > 2) g.fillStyle(tint(ramp, tone + 1.2)).fillRect(left + 1, y, 1, 1)
     if (w > 3) g.fillStyle(tint(ramp, tone - 0.9)).fillRect(left + w - 1, y, 1, 1)

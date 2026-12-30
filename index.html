@@ -19,6 +19,9 @@
       canvas { display: block; image-rendering: pixelated; box-shadow: 0 0 0 calc(var(--pixel, 1px) * 3) #ee8420, 0 0 0 calc(var(--pixel, 1px) * 4) #2e1f2f; clip-path: inset(0 -99px -99px); }
       @font-face { font-family: 'Shop Hand'; src: url('/src/assets/type.woff') format('woff'); font-display: block; }
       .name-box { position: fixed; box-sizing: border-box; padding: 0 0.6em; border: 0; border-bottom: 0.18em solid #e0702a; border-radius: 0; outline: 0; background: transparent; color: #2e1f2f; font-family: 'Shop Hand', ui-rounded, system-ui, sans-serif; -webkit-user-select: text; user-select: text; touch-action: auto; }
+      #autosave { position: fixed; z-index: 5; left: 50%; transform: translateX(-50%); top: calc(var(--top, 0px) + 6px); border-radius: 1em; background: #15484c; color: #fff7d9; font: max(13px, calc(var(--pixel, 1px) * 11)) 'Shop Hand', sans-serif; padding: .2em .85em; pointer-events: none; text-align: center; box-shadow: 0 2px 0 #2e1f2f; }
+      #autosave:empty { display: none; }
+      #autosave:is([data-state="unavailable"], [data-state="conflict"]) { background: #862e35; }
       #turn { display: none; position: fixed; inset: 0; place-items: center; text-align: center; font: 600 22px/1.4 ui-rounded, system-ui, sans-serif; color: #f9efd5; background: #28404e; }
       @media (orientation: portrait) and (max-width: 1100px) { #turn { display: grid; } }
     </style>
@@ -26,6 +29,7 @@
   <body>
     <div id="clock"></div>
     <div id="game"></div>
+    <div id="autosave" role="status" aria-live="polite"></div>
     <div id="turn">Turn your screen sideways<br />to open the shop.</div>
     <script type="module" src="/src/main.ts"></script>
   </body>

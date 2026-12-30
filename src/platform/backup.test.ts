@@ -17,3 +17,10 @@ test('a damaged shop is not opened', () => {
   for (const value of [undefined, null, {}, { save: { ...save, stats: undefined } }]) expect(asShop(value)).toBeNull()
   expect(asShop({ save, today: null })).toEqual({ save, today: null })
 })
+
+test('refuses corrupt nested data before accepting a restore', () => {
+  for (const damage of [{ beats: undefined }, { stats: null }, { placed: null }, { board: ['cha-yen', 'lost'] }, { upgrades: { jars: 7 } }, { creation: { name: 'A' } }]) {
+    expect(readShop(file({ save: { ...save, ...damage } }))).toBeNull()
+  }
+  expect(readShop(file({ today: { day: 1, next: 0, visits: [{}] } }))).toBeNull()
+})

@@ -9,9 +9,10 @@ import { characterById, planDay, WALK_IN_CONFUSED, WALK_IN_HAPPY, WALK_IN_HELLO,
 import { isRainy, themeOf } from '../core/endless'
 import type { Bottom, Drink } from '../core/drinks'
 import type { Order } from '../core/orders'
-import { bank, equipment, patienceFor, receiveGift, sell } from '../core/progress'
+import { bank, equipment, patienceFor, sell } from '../core/progress'
 import { judge, type Verdict } from '../core/scoring'
 import { noTakings, session, settings, type Today } from '../game/session'
+import { settleCup } from '../game/payment'
 import { keepAwake } from '../platform/device'
 import { Fx } from '../render/fx'
 import { lookOf } from '../render/look'
@@ -89,8 +90,10 @@ export class Shop extends StageScene {
     const addons = (Object.keys(ADDONS) as Bottom[]).filter((a) => ADDONS[a].day <= save.day && save.day >= 4)
     this.today = this.openDay()
     // Regulars may ask for drinks that are resting today, so the counter holds whatever is ordered as well.
-    const wishes = this.today.visits.flatMap((v) => v.orders.map((o) => o.wish))
-    const stock = stockFor([...new Set([...save.board, ...wishes.map((w) => w.drinkId)])].map(drinkById), [...new Set([...addons, ...wishes.flatMap((w) => (w.addon ? [w.addon] : []))])])
+    const orders = this.today.visits.flatMap((v) => v.orders)
+    const wishes = orders.map((o) => o.wish)
+    this.menu = [...new Set([...save.board, ...orders.flatMap((o) => [o.wish.drinkId, ...o.also])])]
+    const stock = stockFor(this.menu.map(drinkById), [...new Set([...addons, ...wishes.flatMap((w) => (w.addon ? [w.addon] : []))])])
     this.room = new Room(this, this.timeOfDay(), save.placed, this.parties())
     const chapter = chapterFor(save.day)
     playMusic(themeOf(save)?.music ?? chapter.music)
@@ -126,6 +129,7 @@ export class Shop extends StageScene {
     void this.runDay()
   }
 
+  private menu: string[] = []
   private today!: Today
 
   protected override layout() {
@@ -244,19 +248,6 @@ export class Shop extends StageScene {
     this.goTo('Recap')
   }
 
-  /**
-   * Saves the money and the customer's place in the queue together, so nobody can pay twice if the app closes.
-   * The last customer also moves the calendar on. The recap reads the takings before the next day starts.
-   */
-  private settle() {
-    const { today } = this
-    if (!this.settled) {
-      this.settled = true
-      today.next++
-      if (today.next === today.visits.length) session.save = { ...session.save, day: session.save.day + 1 }
-    }
-    void session.keep()
-  }
   private settled = false
 
   private async serveVisit(plan: Today['visits'][number]) {
@@ -267,6 +258,7 @@ export class Shop extends StageScene {
     const name = who?.name ?? null
 
     this.waited = 0
+    this.settled = false
     this.room.seat(this.parties(), [plan.look, ...(plan.company ?? [])])
     const person = new Person(this, this.view.left - 80, COUNTER, visit.look)
     this.person = person
@@ -287,17 +279,21 @@ export class Shop extends StageScene {
       play('fanfare')
       this.fx.petals(this.view, 16)
       await this.fx.banner('The whole table!', this.view.cx, this.view.top + 74, 'teal', 1500)
-      session.save = { ...session.save, lessons: [...session.save.lessons, 'table'] }
     }
     const say = (line: string, mood: Mood = 'neutral', stay = false) => {
       person.setMood(mood)
       return this.speech.say(name, line, { step: voice, syllable: () => person.syllable() }, stay)
     }
-    for (const line of beat?.before ?? (who ? [pick(who.hello)] : Math.random() < 0.6 ? [pick(WALK_IN_HELLO)] : [])) await say(line)
+    if (!this.today.cup) for (const line of beat?.before ?? (who ? [pick(who.hello)] : Math.random() < 0.6 ? [pick(WALK_IN_HELLO)] : [])) await say(line)
 
-    let good = 0
-    this.settled = false
+    let good = this.today.good ?? 0
     for (const [i, order] of visit.orders.entries()) {
+      if (i < (this.today.cup ?? 0)) continue
+      if (order.event) {
+        play('fanfare')
+        this.fx.petals(this.view, 12)
+        await say(order.event === 'festival' ? 'Festival reunion! A bright house special earns 100 extra pesos.' : 'Lucky ticket! Make this cup shine for 50 extra pesos.', 'happy')
+      }
       this.asked = 0
       this.order = order
       const drink = drinkById(order.wish.drinkId)
@@ -329,16 +325,15 @@ export class Shop extends StageScene {
           await this.present(person, look)
         }
       }
-      await this.react(person, order, drink, verdict, say, who?.happy)
+      await this.react(person, order, verdict.drink, verdict, say, who?.happy)
       if (verdict.mood === 'bright' || verdict.mood === 'happy') good++
       this.bench.next()
       this.resetStations()
       if (i < visit.orders.length - 1) person.clearCup()
     }
-    if (who && beat) {
-      if (good) for (const line of beat.after) await say(line, 'happy')
-      session.save = { ...session.save, beats: { ...session.save.beats, [who.id]: (session.save.beats[who.id] ?? 0) + 1 } }
-      if (beat.gift) await this.receive(beat.gift, name ?? '')
+    if (who && beat && good === visit.orders.length) {
+      for (const line of beat.after) await say(line, 'happy')
+      if (beat.gift) await this.receive(name ?? '')
     }
     this.speech.hide()
     this.company = []
@@ -392,7 +387,7 @@ export class Shop extends StageScene {
   }
 
   // At the bench ----------------------------------------------------------------------------------------------
-  private async prepare(order: Order): Promise<Verdict> {
+  private async prepare(order: Order): Promise<Verdict & { drink: Drink }> {
     // The last words of the customer would hang over the bench.
     this.speech.hide()
     this.setPortrait(this.person!.look)
@@ -425,9 +420,12 @@ export class Shop extends StageScene {
     return this.judge(order)
   }
 
-  private judge(order: Order): Verdict {
+  private judge(order: Order) {
     // When a mood was described, any drink that fits it is right.
-    return [order.wish.drinkId, ...order.also].map((id) => judge(drinkById(id), { ...order.wish, drinkId: id }, this.bench.cup)).reduce((a, b) => (b.score > a.score ? b : a))
+    return [order.wish.drinkId, ...order.also].map((id) => {
+      const drink = drinkById(id)
+      return { ...judge(drink, { ...order.wish, drinkId: id }, this.bench.cup), drink }
+    }).reduce((a, b) => (b.score > a.score ? b : a))
   }
 
   private resetStations() {
@@ -482,7 +480,7 @@ export class Shop extends StageScene {
   }
 
   private openBook() {
-    this.scene.launch('Book', { pin: (id: string) => {
+    this.scene.launch('Book', { menu: this.menu, pin: (id: string) => {
       this.pinned = drinkById(id)
       this.slip.flip('recipe')
       this.changed()
@@ -518,6 +516,11 @@ export class Shop extends StageScene {
     const { fx, view } = this
     const head = { x: STAND, y: COUNTER - 120 }
     const sale = sell(session.save, drink, order.wish.size, order.wish.addon, verdict, this.patience, this.asked)
+    if (order.event && verdict.mood === 'bright') {
+      const bonus = order.event === 'festival' ? 100 : 50
+      sale.tip += bonus
+      sale.net += bonus
+    }
     session.save = bank(session.save, drink.id, sale, verdict)
     heatMusic((session.save.stats.streak - 1) / 5)
     const { takings } = this.today
@@ -526,7 +529,9 @@ export class Shop extends StageScene {
     takings.tips += sale.tip
     takings.served++
     if (verdict.score > takings.bestScore) Object.assign(takings, { bestScore: verdict.score, bestDrink: drink.id })
-    this.settle()
+    session.save = settleCup(session.save, this.today, verdict.mood === 'happy' || verdict.mood === 'bright')
+    this.settled = !this.today.cup
+    void session.keep()
 
     if (verdict.mood === 'bright') {
       takings.bright++
@@ -572,8 +577,7 @@ export class Shop extends StageScene {
     })
   }
 
-  private async receive(gift: string, from: string) {
-    session.save = receiveGift(session.save, gift)
+  private async receive(from: string) {
     this.speech.hide()
     play('fanfare')
     this.room.show(this.room.time, session.save.placed)

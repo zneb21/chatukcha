@@ -65,3 +65,31 @@ export async function save(key: string, value: unknown): Promise<boolean> {
 
 /** Asks the browser not to clear the game's data when the tablet runs low on space. */
 export const keepData = () => void navigator.storage?.persist?.().catch(() => false)
+
+export type Result = 'saved' | 'unavailable' | 'conflict'
+
+/** The revision check and both writes share one IndexedDB transaction across all tabs. */
+export async function writeShop(index: number, expected: number | null, slot: unknown, spare: boolean): Promise<Result> {
+  const db = await open()
+  if (!db) return 'unavailable'
+  const key = 'shop-' + index
+  try {
+    return await new Promise<Result>((resolve) => {
+      const tx = db.transaction('data', 'readwrite')
+      const data = tx.objectStore('data')
+      const request = data.get(key)
+      let conflict = false
+      request.onsuccess = () => {
+        const stored = request.result?.save?.savedAt ?? null
+        conflict = stored !== expected
+        if (conflict) return
+        data.put(slot, key)
+        if (spare) data.put(slot, 'spare-' + index)
+      }
+      tx.oncomplete = () => resolve(conflict ? 'conflict' : 'saved')
+      tx.onabort = tx.onerror = () => resolve('unavailable')
+    })
+  } catch {
+    return 'unavailable'
+  }
+}

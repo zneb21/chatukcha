@@ -70,7 +70,7 @@ export class News extends Phaser.Scene {
   }
 
   update() {
-    const free = !BUSY.some((key) => this.scene.isActive(key))
+    const free = !BUSY.some((key) => this.scene.isActive(key) || this.scene.isPaused(key))
     // Menus bring themselves to the front, and would swallow the taps.
     if (free && this.scene.manager.scenes.at(-1) !== this) this.scene.bringToTop()
     if (free === this.out) return

@@ -496,10 +496,14 @@ export class Shop extends StageScene {
   }
 
   private undo() {
-    if (!this.served || (this.station.build as BuildStation).locked) return
+    if (!this.served || !this.bench.canUndo || (this.station.build as BuildStation).locked) return
     this.station.mix.reset?.()
-    this.bench.undo()
-    play('slide', { volume: 0.5 })
+    const station = this.bench.undo()
+    ;(this.station.build as BuildStation).reset(true)
+    if (!station) return
+    if (station === 'brew') (this.station.brew as BrewStation).restore()
+    if (this.at === station) play('slide', { volume: 0.5 })
+    else this.go(station)
     this.changed()
   }
 

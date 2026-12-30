@@ -148,26 +148,71 @@ test('gives one helping of ice for each visit', async ({ page }) => {
   expect((await cup(page)).ice).toBe(2)
 })
 
-test('keeps every syrup clear of the order slip once the shop knows all recipes', async ({ page }) => {
+test('busy shelves let players identify bottles and toppings without adding them', async ({ page }) => {
   test.setTimeout(480 * seconds)
   await openGame(page)
   const shelf = await page.evaluate(async (recipes) => {
     const { game, session } = window as any
     await session.open(0, 'Z', 'CTC', 'cozy')
-    session.save = { ...session.save, day: 44, lessons: ['tour'], recipes, board: recipes.slice(-8) }
+    session.save = { ...session.save, day: 44, lessons: ['tour'], recipes, board: recipes }
     game.scene.getScenes(true).forEach((s: any) => s.scene.stop())
     const shop = game.scene.getScene('Shop')
     const ready = new Promise<void>((resolve) => shop.events.once('create', () => resolve()))
     game.scene.start('Shop')
     await ready
-    const bottles = [...shop.station.mix.bottles.values()].map((b: any) => [b.x - b.width / 2, b.x + b.width / 2])
-    return { bottles, slip: shop.slip.x + 158, picture: shop.portrait.x }
+    const mix = shop.station.mix
+    const bottles = [...mix.bottles.values()].map((b: any) => [b.x - b.width / 2, b.x + b.width / 2])
+    const rows = new Map<number, number[]>()
+    for (const b of mix.bottles.values()) {
+      const row = rows.get(b.y) ?? []
+      row.push(b.x)
+      rows.set(b.y, row)
+    }
+    const counts = [...rows.values()].map((row) => row.length)
+    const { x, y } = mix.bottles.get('okinawa')
+    return { bottles, counts, x, y, slip: shop.slip.x + 158, picture: shop.portrait.x }
   }, MENU.map((d) => d.id))
   check(shelf.bottles.length).toBeGreaterThan(8)
+  check(shelf.counts.length).toBe(2)
+  check(Math.max(...shelf.counts)).toBeLessThanOrEqual(8)
   for (const [left, right] of shelf.bottles) {
     check(left).toBeGreaterThanOrEqual(shelf.slip)
     check(right).toBeLessThanOrEqual(shelf.picture)
   }
+  await playShop(page, ({ step }) => Boolean(step))
+  await press(page, 'Mix')
+  const settled = () => page.waitForFunction(() => !(window as any).game.scene.getScene('Shop').sliding)
+  await settled()
+  await go(page, shelf.x, shelf.y - 18)
+  await page.mouse.down()
+  const caption = () => page.evaluate(() => {
+    const s = (window as any).game.scene.getScene('Shop')
+    const parent = s.at === 'mix' ? s.station.mix.shelf : s.station.build
+    return parent.getByName('ingredient-name').text
+  })
+  await expect.poll(caption).toBe('Okinawa')
+  await page.waitForTimeout(600)
+  await page.mouse.up()
+  await page.waitForTimeout(150)
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('Shop').bench.mix.flavours)).toEqual([])
+  await press(page, 'Build')
+  await settled()
+  await press(page, 'Toppings')
+  const sugar = await page.evaluate(() => {
+    const s = (window as any).game.scene.getScene('Shop')
+    s.bench.chooseSize('L')
+    s.changed()
+    const { x, y } = s.station.build.tubs.get('1:sugar')
+    return { x, y }
+  })
+  await go(page, sugar.x, sugar.y - 14)
+  await page.mouse.down()
+  await expect.poll(caption).toBe('Sugar')
+  await page.waitForTimeout(600)
+  await page.mouse.up()
+  await page.waitForTimeout(150)
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('Shop').bench.cup.tops)).toEqual([])
+  await press(page, 'Fillings')
 })
 
 test('milk fills gradually and Sweet follows the hand across the mixing jug', async ({ page }) => {
@@ -207,4 +252,47 @@ test('milk fills gradually and Sweet follows the hand across the mixing jug', as
   await expect.poll(landing).not.toBeNull()
   await page.mouse.up()
   await expect.poll(landing).toBeNull()
+})
+
+test('Build follows a moving pour and rapid Undo returns to Mix and Brew', async ({ page }) => {
+  test.setTimeout(300 * seconds)
+  await openBench(page)
+  await page.evaluate(() => {
+    const shop = (window as any).game.scene.getScene('Shop')
+    const { bench } = shop
+    bench.scoop('thai')
+    bench.scoop('thai')
+    bench.pourWater(0.85)
+    bench.releaseKettle()
+    bench.steep(6)
+    bench.lift()
+    bench.addBase('thai')
+    bench.finishMix('pull', 1)
+    bench.chooseSize('L')
+    shop.go('build')
+    shop.changed()
+  })
+  await page.waitForFunction(() => !(window as any).game.scene.getScene('Shop').sliding)
+  await go(page, 202, 358)
+  await page.mouse.down()
+  const landing = () => page.evaluate(() => (window as any).game.scene.getScene('Shop').station.build.pouring?.landing)
+  await go(page, 334, 270)
+  await expect.poll(landing).toBeLessThan(342)
+  await go(page, 366, 270)
+  await expect.poll(landing).toBeGreaterThan(358)
+  await expect.poll(async () => (await cup(page)).level).toBeGreaterThan(0)
+  await page.mouse.up()
+  const state = () => page.evaluate(() => {
+    const { at, bench, sliding } = (window as any).game.scene.getScene('Shop')
+    return [at, bench.cup.size, bench.mix.base, bench.mixed, bench.teas.thai?.left ?? 0, sliding]
+  })
+  await press(page, 'Undo')
+  expect((await cup(page)).level).toBe(0)
+  expect(await state()).toEqual(['build', 'L', 'thai', true, 3, false])
+  const undo = await page.evaluate(() => (window as any).game.scene.getScene('Shop').undoButton.x + 40)
+  const { x, y } = await spot(page, undo, 428)
+  for (let i = 0; i < 3; i++) await page.touchscreen.tap(x, y)
+  await expect.poll(state).toEqual(['mix', null, null, false, 4, false])
+  await page.touchscreen.tap(x, y)
+  await expect.poll(state).toEqual(['brew', null, null, false, 0, false])
 })

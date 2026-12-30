@@ -48,13 +48,18 @@ export class Bench {
   /** True once the mix is ready to pour. */
   mixed = false
   cup: Made = emptyCup()
-  private past: string[] = []
+  private past: { station: Station; state: Partial<Pick<Bench, 'mix' | 'mixed' | 'cup' | 'teas' | 'brew'>> }[] = []
+  private watering = false
 
   constructor(public gear: Gear) {}
 
   /** Remembers the current state so the next step can be undone. */
-  private mark() {
-    this.past.push(JSON.stringify({ mix: this.mix, mixed: this.mixed, cup: this.cup, teas: this.teas }))
+  private mark(station: Station) {
+    // A background steep keeps its time when a Mix or Build action is undone.
+    const state = station === 'brew' ? { brew: this.brew, teas: this.teas }
+      : station === 'mix' ? { mix: this.mix, mixed: this.mixed, teas: this.teas }
+        : { cup: this.cup }
+    this.past.push({ station, state: structuredClone(state) })
     if (this.past.length > 40) this.past.shift()
   }
 
@@ -64,12 +69,16 @@ export class Bench {
 
   undo() {
     if (!this.canUndo) return
-    Object.assign(this, JSON.parse(this.past.pop()!))
+    const { station, state } = this.past.pop()!
+    Object.assign(this, state)
+    this.watering = false
+    return station
   }
 
   // Brewing ---------------------------------------------------------------------------------------------------
   scoop(tea: Tea): boolean {
     if (this.brew.time !== null || (this.brew.tea === tea && this.brew.scoops >= SCOOPS)) return false
+    this.mark('brew')
     if (this.brew.tea !== tea) this.brew = { ...noBrew(), tea }
     this.brew.scoops++
     return true
@@ -77,12 +86,15 @@ export class Bench {
 
   pourWater(amount: number): boolean {
     if (!this.brew.tea || this.brew.time !== null || this.brew.water >= 1) return false
+    if (!this.watering) this.mark('brew')
+    this.watering = true
     this.brew.water = Math.min(1, this.brew.water + amount)
     return true
   }
 
   /** Letting go of the kettle starts the steep, unless there is barely any water yet. */
   releaseKettle() {
+    this.watering = false
     if (this.brew.tea && this.brew.time === null && this.brew.water > 0.3) this.brew.time = 0
   }
 
@@ -96,13 +108,14 @@ export class Bench {
     if (!tea || time === null) return null
     const amount = scoops === SCOOPS ? 1 : 0.55
     const quality = 0.6 * steepScore(time, this.gear) + 0.2 * amount + 0.2 * portionScore(water, WATER_LINE)
+    this.mark('brew')
     this.teas[tea] = { left: this.gear.servings, quality, age: 0 }
     this.brew = noBrew()
-    this.past = []
     return quality
   }
 
   emptyFilter() {
+    this.watering = false
     this.brew = noBrew()
   }
 
@@ -111,7 +124,7 @@ export class Bench {
   addBase(base: Base): boolean {
     if (this.mixed || this.mix.base === base) return false
     if (isTea(base) && !this.teas[base]?.left) return false
-    this.mark()
+    this.mark('mix')
     if (this.mix.base && isTea(this.mix.base)) this.teas[this.mix.base]!.left++
     if (isTea(base)) {
       const tea = this.teas[base]!
@@ -124,13 +137,13 @@ export class Bench {
 
   addFlavour(flavour: Flavour): boolean {
     if (this.mixed || this.mix.flavours.includes(flavour)) return false
-    this.mark()
+    this.mark('mix')
     this.mix.flavours.push(flavour)
     return true
   }
 
   startSweetening() {
-    this.mark()
+    this.mark('mix')
   }
 
   sweeten(amount: number) {
@@ -139,7 +152,7 @@ export class Bench {
 
   finishMix(technique: Technique, quality: number) {
     if (!this.mix.base || this.mixed) return
-    this.mark()
+    this.mark('mix')
     this.mix.technique = technique
     this.mix.quality = quality
     this.mixed = true
@@ -148,14 +161,14 @@ export class Bench {
   // Building --------------------------------------------------------------------------------------------------
   chooseSize(size: Size): boolean {
     if (this.cup.sealed || this.cup.size === size) return false
-    this.mark()
+    this.mark('build')
     this.cup.size = size
     return true
   }
 
   addBottom(kind: Bottom): boolean {
     if (!this.open || (this.cup.bottoms[kind] ?? 0) >= 3) return false
-    this.mark()
+    this.mark('build')
     this.cup.bottoms[kind] = (this.cup.bottoms[kind] ?? 0) + 1
     return true
   }
@@ -170,7 +183,7 @@ export class Bench {
   }
 
   startStroke() {
-    this.mark()
+    this.mark('build')
   }
 
   swirl(kind: Swirl, amount: number) {
@@ -191,7 +204,7 @@ export class Bench {
 
   setIce(level: number) {
     if (!this.open) return
-    this.mark()
+    this.mark('build')
     this.cup.ice = level
   }
 
@@ -203,7 +216,7 @@ export class Bench {
 
   addTop(kind: Top): boolean {
     if (!this.open || this.cup.tops.includes(kind)) return false
-    this.mark()
+    this.mark('build')
     this.cup.tops.push(kind)
     return true
   }
@@ -214,7 +227,6 @@ export class Bench {
 
   seal(): boolean {
     if (!this.open || this.level < 0.05) return false
-    this.mark()
     this.cup.sealed = true
     return true
   }
@@ -224,6 +236,7 @@ export class Bench {
     this.mix = emptyMix()
     this.mixed = false
     this.cup = emptyCup()
+    this.watering = false
     this.past = []
   }
 

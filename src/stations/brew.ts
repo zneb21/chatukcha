@@ -41,13 +41,26 @@ export class BrewStation extends Phaser.GameObjects.Container implements Station
   private generation = 0
 
   clearFilter() {
+    this.cancelAction()
+    this.kitchen.bench.emptyFilter()
+    this.refresh()
+  }
+
+  private cancelAction() {
+    this.scene.tweens.killTweensOf(this.filter)
+    this.filter.y = RING.y
     this.generation++
     this.busy = false
     this.stopPour(true)
     this.bubbling?.stop()
     this.bubbling = null
-    this.kitchen.bench.emptyFilter()
-    this.refresh()
+  }
+
+  restore() {
+    this.cancelAction()
+    const { time } = this.kitchen.bench.brew
+    this.rang = time !== null && time >= IDEAL_STEEP - this.kitchen.gear.steepPerfect
+    if (time !== null) this.bubbling = hum('steep')
   }
 
   constructor(private kitchen: Kitchen) {
@@ -209,6 +222,7 @@ export class BrewStation extends Phaser.GameObjects.Container implements Station
     this.bubbling?.stop()
     this.bubbling = null
     this.busy = true
+    this.kitchen.changed()
     this.label.setText(quality > 0.93 ? 'Just right' : (time ?? 0) < IDEAL_STEEP ? 'A little early' : 'A little strong')
     play('lift')
     const x = RING.x + this.offset()

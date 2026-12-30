@@ -3,7 +3,7 @@ import { fingerAt } from '../scenes/stage'
 import { hum, play, playNote } from '../audio/audio'
 import type { Step } from '../core/bench'
 import type { Bottom, Foam, Liquid, Size, Swirl, Top } from '../core/drinks'
-import { CUPS, MARGIN, RISE } from '../render/cup'
+import { CUPS, MARGIN } from '../render/cup'
 import { CupView } from '../render/cupView'
 import type { Pour } from '../render/drink'
 import { stream } from '../render/fx'
@@ -98,7 +98,7 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
     if (groups.length)
       groups.forEach(({ list, kind }, page) => {
         const box = add(scene.add.container())
-        const gap = Math.min(48, 276 / Math.max(1, list.length - 1))
+        const gap = Math.min(76, 276 / Math.max(1, list.length - 1))
         const from = Math.max(256, 352 - ((list.length - 1) * gap) / 2)
         list.forEach((extra, i) => {
           const tub = stand(scene.add.image(Math.round(from + i * gap), LEDGE, 'props', `tub-${extra}`), `tub-${extra}`)
@@ -608,7 +608,7 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
     this.drawLines()
   }
 
-  /** Dotted marks for the pinned recipe, or only the full line when no recipe is pinned. */
+  /** Side marks for the pinned recipe, or only the full line when no recipe is pinned. */
   private drawLines() {
     const g = this.lines.clear()
     const { bench, pinned } = this.kitchen
@@ -626,9 +626,13 @@ export class BuildStation extends Phaser.GameObjects.Container implements Statio
       const w = half(y)
       const glowing = this.kitchen.gear.guideGlow && mark - bench.level < 0.15
       const color = glowing ? tint('mango', 4) : i === marks.length - 1 ? tint('red', 1.6) : tint('teal', 2)
-      if (glowing) g.fillStyle(tint('mango', 2), 0.65).fillRect(CUP.x - w, y - 1, w * 2, 4)
-      for (let x = -w + 2; x < w - 2; x += 4) g.fillStyle(color).fillRect(CUP.x + x, y + Math.round(w * RISE * Math.sqrt(1 - (x / w) ** 2)), 2, 1)
-      g.fillStyle(color).fillTriangle(CUP.x + w + 3, y, CUP.x + w + 9, y - 4, CUP.x + w + 9, y + 4)
+      // Keep the centre clear so the guide cannot look like another layer of tea.
+      for (const side of [-1, 1]) {
+        const x = CUP.x + side * (w + 6)
+        if (glowing) g.fillStyle(tint('mango', 2), 0.5).fillRect(x - 4, y - 3, 9, 7)
+        g.fillStyle(tint('ink', 1)).fillRect(x - 3, y - 1, 7, 3)
+        g.fillStyle(color).fillRect(x - 3, y, 7, 1)
+      }
     })
     const foam = pinned?.recipe.foam
     if (foam && bench.level > 0.6 && (bench.cup.foam?.amount ?? 0) < 0.76) g.fillStyle(tint('berry', 2)).fillTriangle(CUP.x + 31, this.rim - 2, CUP.x + 37, this.rim - 6, CUP.x + 37, this.rim + 2)

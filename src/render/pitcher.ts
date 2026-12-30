@@ -42,9 +42,9 @@ class Stirred extends Drink {
     this.to = to
   }
 
-  add(tone: Tone, rows: number) {
+  add(tone: Tone, rows: number, x: number) {
     this.cloud = tone
-    if (this.level > 8) this.fluid.add(this.column(4, this.level), this.level - 5, 3, rows)
+    if (this.level > 8) this.fluid.add(this.column(x, this.level), this.level - 5, 3, rows)
   }
 
   /** A stream lands for a moment, `force` 0 to 1. */
@@ -119,10 +119,10 @@ export class Glass extends Phaser.GameObjects.Container {
     return this
   }
 
-  tick(seconds: number, landing = 0) {
+  tick(seconds: number, landing = 0, x = landing > 0 ? 1 : 0) {
     const { stirred } = this
     if (!stirred) return
-    if (landing) stirred.rain(landing > 0 ? 1 : 0, Math.abs(landing))
+    if (landing) stirred.rain(x, Math.abs(landing))
     stirred.step(seconds, null)
     if ((this.due -= seconds) > 0) return
     this.due = Math.max(-0.03, this.due) + pace(0.032, seconds)
@@ -131,8 +131,8 @@ export class Glass extends Phaser.GameObjects.Container {
   }
 
   /** Milk or syrup goes in, `rows` pixels of it. */
-  cloud(ramp: Ramp, tone: number, rows: number) {
-    this.stirred?.add({ ramp, tone }, rows)
+  cloud(ramp: Ramp, tone: number, rows: number, x = 4) {
+    this.stirred?.add({ ramp, tone }, rows, x)
   }
 
   shake(force: number) {

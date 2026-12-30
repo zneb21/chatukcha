@@ -1,6 +1,29 @@
 import { characterById, remember } from '../core/day'
-import { receiveGift, type Save } from '../core/progress'
+import type { Drink } from '../core/drinks'
+import type { Order } from '../core/orders'
+import type { Verdict } from '../core/scoring'
+import { bank, receiveGift, sell, type Save } from '../core/progress'
 import type { Today } from './session'
+
+/** All counters must agree before the first autosave, even if the player closes during the reaction. */
+export function recordSale(save: Save, today: Today, order: Order, drink: Drink, verdict: Verdict, patience: number, hints: number) {
+  const sale = sell(save, drink, order.wish.size, order.wish.addon, verdict, patience, hints)
+  const bright = verdict.mood === 'bright'
+  if (order.event && bright) {
+    const bonus = order.event === 'festival' ? 100 : 50
+    sale.tip += bonus
+    sale.net += bonus
+  }
+  const { takings } = today
+  takings.sales += sale.price
+  takings.cost += sale.cost
+  takings.tips += sale.tip
+  takings.served++
+  if (bright) takings.bright++
+  if (verdict.score > takings.bestScore) Object.assign(takings, { bestScore: verdict.score, bestDrink: drink.id })
+  const next = settleCup(bank(save, drink.id, sale, verdict), today, verdict.mood === 'happy' || bright)
+  return { sale, save: next }
+}
 
 /** Commit a paid cup, friendship, gift and queue position in the same save as its sale. */
 export function settleCup(save: Save, today: Today, happy: boolean): Save {

@@ -9,10 +9,10 @@ import { characterById, planDay, WALK_IN_CONFUSED, WALK_IN_HAPPY, WALK_IN_HELLO,
 import { isRainy, themeOf } from '../core/endless'
 import type { Bottom, Drink, Tea } from '../core/drinks'
 import type { Order } from '../core/orders'
-import { bank, equipment, patienceFor, sell } from '../core/progress'
+import { equipment, patienceFor } from '../core/progress'
 import { judge, type Verdict } from '../core/scoring'
 import { noTakings, session, settings, type Today } from '../game/session'
-import { settleCup } from '../game/payment'
+import { recordSale } from '../game/payment'
 import { keepAwake } from '../platform/device'
 import { Fx } from '../render/fx'
 import { lookOf } from '../render/look'
@@ -541,26 +541,13 @@ export class Shop extends StageScene {
   private async react(person: Person, order: Order, drink: Drink, verdict: Verdict, say: (line: string, mood?: Mood, stay?: boolean) => Promise<void>, happy?: readonly string[]) {
     const { fx, view } = this
     const head = { x: STAND, y: COUNTER - 120 }
-    const sale = sell(session.save, drink, order.wish.size, order.wish.addon, verdict, this.patience, this.asked)
-    if (order.event && verdict.mood === 'bright') {
-      const bonus = order.event === 'festival' ? 100 : 50
-      sale.tip += bonus
-      sale.net += bonus
-    }
-    session.save = bank(session.save, drink.id, sale, verdict)
-    heatMusic((session.save.stats.streak - 1) / 5)
-    const { takings } = this.today
-    takings.sales += sale.price
-    takings.cost += sale.cost
-    takings.tips += sale.tip
-    takings.served++
-    if (verdict.score > takings.bestScore) Object.assign(takings, { bestScore: verdict.score, bestDrink: drink.id })
-    session.save = settleCup(session.save, this.today, verdict.mood === 'happy' || verdict.mood === 'bright')
+    const { save, sale } = recordSale(session.save, this.today, order, drink, verdict, this.patience, this.asked)
+    session.save = save
+    heatMusic((save.stats.streak - 1) / 5)
     this.settled = !this.today.cup
     void session.keep()
 
     if (verdict.mood === 'bright') {
-      takings.bright++
       person.setMood('wow')
       play('perfect')
       fx.impact(head.x, head.y, view, this.room, person)
@@ -736,7 +723,7 @@ export class Shop extends StageScene {
       this.guide.show('Tap ' + BASE_NAMES[step.target] + ' or drag it to the jug.', gesture)
     } else if (step.do === 'sweeten' && gesture.kind === 'hold') {
       const mark: string = this.order?.wish.sugar === 'lite' ? 'half mark' : 'red mark'
-      const text = settings.tapToPour ? 'Tap the milk. Tap again at the ' : 'Hold the milk. Let go at the '
+      const text = settings.tapToPour ? 'Tap Sweet. Tap again at the ' : 'Hold Sweet. Let go at the '
       this.guide.show(text + mark + '.', settings.tapToPour ? { kind: 'tap', x: gesture.x, y: gesture.y } : gesture)
     } else if (settings.tapToPour && gesture.kind === 'hold' && step.do !== 'technique') {
       this.guide.show(step.do === 'foam' ? 'Tap to add foam. Tap again to stop.' : 'Tap to pour. Tap again at the line.', { kind: 'tap', x: gesture.x, y: gesture.y })

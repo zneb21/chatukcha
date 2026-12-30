@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { FRIENDS } from '../content/friends'
-import { MENU } from '../content/menu'
+import { create, recall } from './creation'
+import { MENU, MINE } from '../content/menu'
 import { planDay, remember, customersFor } from './day'
 import { featured, goalOf, specialOf, turnWeek } from './endless'
 import { newSave } from './progress'
@@ -42,5 +43,19 @@ it('offers the daily special and enough chances to complete a weekly drink goal'
     if (goal.text.startsWith('Serve') && goal.daysLeft === 7) {
       expect(orders.filter((o) => featured(save).includes(o.wish.drinkId)).length).toBeGreaterThanOrEqual(Math.ceil(goal.target / 7))
     }
+  }
+})
+
+it('occasionally adds a lucky ticket and brings the house drink back for a reunion', () => {
+  const early = newSave('Tea', 'Corner', 'standard')
+  expect(planDay(early).flatMap(v => v.orders).some(o => o.event)).toBe(false)
+  expect(planDay({ ...early, day: 7 }).flatMap(v => v.orders).filter(o => o.event === 'lucky')).toHaveLength(1)
+  const late = create(play(90, 0, 41).save, { name: 'Bright', base: 'thai', flavour: null, foam: null, inside: null, top: null })
+  recall(late)
+  try {
+    const party = planDay(late).find(v => v.orders.some(o => o.event === 'festival'))
+    expect(party?.orders[1]).toMatchObject({ event: 'festival', wish: { drinkId: MINE } })
+  } finally {
+    recall(null)
   }
 })

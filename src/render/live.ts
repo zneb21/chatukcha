@@ -18,6 +18,8 @@ export class Live extends Drink {
   /** What lies at the bottom by now. Pieces that still sink are not counted. */
   bottom: CupLook['bottom'] = []
   private layers: Layer[] = []
+  /** The incoming liquid is visible even before it has reached the first layer. */
+  streamTone?: Pick<Layer, 'ramp' | 'tone'>
   private wanted: CupLook | null = null
   private waiting: { in: number; x: number; z: number; vx: number; vy: number }[] = []
   private sinking: { kind: Piece; x: number; y: number; z: number; vy: number; pick: number }[] = []
@@ -292,7 +294,7 @@ export class Live extends Drink {
 
   /** The stream, in the colour of what is being poured. */
   private paintFall(out: Pixels, cx: number, floor: number) {
-    const top = this.layers.at(-1)
+    const top = this.streamTone ?? this.layers.at(-1)
     if (!top) return true
     const { links } = this
     for (let k = 0; k < links.length; k++) {

@@ -107,7 +107,37 @@ export function spout(frame: Tilted) {
   return { x: tip[0]! - w / 2, y: tip[1]! - h / 2 }
 }
 
-const activeLabels = new WeakMap<Phaser.GameObjects.Container, Phaser.GameObjects.Container>()
+/** An upright container rises in an arc and tips until its lip meets the stream. */
+export function swingPourer(body: Phaser.GameObjects.Container, origin: Spot, tip: Spot, from: Spot, lift: number) {
+  body.setPosition(
+    Phaser.Math.Linear(origin.x, from.x - tip.x, lift),
+    Phaser.Math.Linear(origin.y, from.y - tip.y, lift) - 24 * Math.sin(lift * Math.PI),
+  ).setAngle(60 * (1 - lift))
+}
+
+/** The spout follows the hand, then the falling liquid catches up. */
+export function steerPour(from: Spot, target: Spot, landing: number, seconds: number) {
+  const follow = 1 - Math.exp(-24 * seconds)
+  from.x += (target.x - from.x) * follow
+  from.y += (target.y - from.y) * follow
+  return landing + (from.x - landing) * (1 - Math.exp(-14 * seconds))
+}
+
+
+/** Keep names and touch targets wide, balancing items across two shelves. */
+export function shelfSlot(index: number, total: number, centre = 396) {
+  const first = total > 4 ? Math.ceil(total / 2) : 0
+  const upper = index < first
+  const count = upper ? first : total - first
+  const column = upper ? index : index - first
+  const spacing = Math.min(total > 4 ? 104 : 80, Math.floor(320 / count))
+  const middle = total > 4 ? 396 : Math.max(centre, 236 + count * spacing / 2)
+  return {
+    x: Math.round(middle + (column - (count - 1) / 2) * spacing),
+    y: upper ? UPPER + 1 : LEDGE,
+    width: spacing - 5,
+  }
+}
 
 /** Enamel shelf labels stay put while the player carries an ingredient. */
 export function shelfLabel(parent: Phaser.GameObjects.Container, item: Phaser.GameObjects.Image, name: string, width: number) {
@@ -128,18 +158,11 @@ export function shelfLabel(parent: Phaser.GameObjects.Container, item: Phaser.Ga
   band(1, y, 13, tint('wall', 5))
   plate.fillStyle(tint('wall', 3)).fillRect(x - half + 2, y + 12, half * 2 - 4, 1)
   parent.add([plate, words])
-  const full = scene.add.bitmapText(0, 0, 'big', name).setOrigin(0.5, 0).setTint(tint('ink', 1))
-  const tag = scene.add.container(392, 236, [scene.add.rectangle(0, 8, full.width + 20, 22, tint('wall', 5)), full]).setVisible(false)
-  parent.add(tag)
-  let hide: Phaser.Time.TimerEvent | undefined
-  const show = () => {
-    hide?.remove()
-    activeLabels.get(parent)?.setVisible(false)
-    activeLabels.set(parent, tag)
-    parent.bringToTop(tag)
-    tag.setVisible(true)
-    hide = scene.time.delayedCall(1000, () => tag.setVisible(false))
-  }
+}
+
+/** A busy shelf shares one caption. Touching or hovering identifies the item. */
+export function previewName(item: Phaser.GameObjects.Image, show: () => void) {
+  item.setData('inspect', true)
   item.on('pointerdown', show)
   item.on('pointerover', (p: Phaser.Input.Pointer) => { if (!p.isDown && !p.wasTouch) show() })
 }
@@ -249,7 +272,7 @@ interface Handling {
   /** For single helpings: a tap, or arriving above the goal. Says where it happened if it was carried. */
   drop?: (at: Spot | null) => void
   /** For pouring: starts and says whether anything flows, stops, says whether it flows now, moves the spout with the hand, and hears when it is put down. */
-  pour?: { start: () => boolean; stop: () => void; flows: () => boolean; follow: (spout: Spot, finger: Spot) => void; done?: () => void }
+  pour?: { start: (at?: Spot) => boolean; stop: () => void; flows: () => boolean; follow: (spout: Spot, finger: Spot) => void; done?: () => void }
 }
 
 /** How far a finger moves before a press becomes a drag, and how long it rests before a press becomes a pour. */
@@ -314,14 +337,16 @@ export function carry(kitchen: Kitchen, target: Phaser.GameObjects.Image, body: 
     const follow = (_time: number, delta: number) => {
       const at = finger()
       if (!pointer.isDown) {
-        const tapped = !held
+        const inspecting = target.getData('inspect') && rested >= 0.35
+        const tapped = !held && !inspecting
         letGo()
         if (pour) {
           if (held || !kitchen.tapToPour) pour.stop()
-          else if (pour.start()) scene.input.once('pointerdown', () => pour.stop())
+          else if (tapped && pour.start()) scene.input.once('pointerdown', () => pour.stop())
         }
         putBack(true)
         pour?.done?.()
+        // Holding still to read a name should not add a syrup or start a technique.
         if (tapped) on.drop?.(null)
         return
       }
@@ -329,7 +354,9 @@ export function carry(kitchen: Kitchen, target: Phaser.GameObjects.Image, body: 
         if (Math.hypot(at.x - from.x, at.y - from.y) < DRAG) {
           const before = rested
           rested += delta / 1000
-          if (pour && !kitchen.tapToPour && before < REST && rested >= REST) pour.start()
+          // Give unlabelled foam tubs a moment to show their name before a hold pours.
+          const delay = target.getData('inspect') ? 0.55 : REST
+          if (pour && !kitchen.tapToPour && before < delay && rested >= delay) pour.start()
           return
         }
         pour?.stop()
@@ -352,7 +379,7 @@ export function carry(kitchen: Kitchen, target: Phaser.GameObjects.Image, body: 
         pour?.stop()
         scoop?.fill(true)
       }
-      if (arrived && pour && !pour.start()) {
+      if (arrived && pour && !pour.start(at)) {
         letGo()
         return putBack(true)
       }

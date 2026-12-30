@@ -8,6 +8,7 @@ import { THEMES } from '../core/endless'
 import { fitsWish } from '../core/orders'
 import type { Slot, Today } from '../game/session'
 import { giveFile } from './files'
+import { revisionOf } from './storage'
 
 const KIND = 'cha-tuk-chak-save'
 
@@ -25,7 +26,7 @@ const unique = (arr: string[]) => new Set(arr).size === arr.length
 const looks = (id: string) => CROWD.includes(id) || Boolean(characterById(id))
 
 function validSave(s: Save) {
-  if (!record(s) || s.version !== 1 || !count(s.day) || !s.day || !count(s.money) || !count(s.savedAt)) return false
+  if (!record(s) || s.version !== 1 || !count(s.day) || !s.day || !count(s.money) || revisionOf({ save: s }) === null) return false
   if (!word(s.name) || !word(s.shop) || !['cozy', 'standard', 'rush'].includes(s.pace)) return false
   if (!strings(s.lessons) || !strings(s.decor) || !record(s.placed) || !record(s.upgrades) || !record(s.beats)) return false
   if (!s.decor.every((id) => STARTING_DECOR.includes(id) || DECOR.some((item) => item.id === id)) || !Object.entries(s.placed).every(([slot, style]) => word(style) && s.decor.includes(slot + ':' + style))) return false
@@ -57,8 +58,11 @@ function validDay(s: Save, t: Today) {
   for (const [index, v] of t.visits.entries()) {
     if (!record(v) || !looks(v.look) || (v.who !== null && (!characterById(v.who) || v.look !== v.who))) return false
     if (v.beat !== null && (!v.who || !count(v.beat) || !characterById(v.who)?.story[v.beat])) return false
-    if (v.company !== undefined && (!strings(v.company) || !v.company.every(looks))) return false
+    if (v.company !== undefined && (!v.who || !strings(v.company) || !unique([v.who, ...v.company]) || !v.company.every(characterById))) return false
     if (!Array.isArray(v.orders) || !v.orders.length || v.orders.length > 10 || (index === t.next && (t.cup ?? 0) >= v.orders.length)) return false
+    // The old friends' table could list nine guests for only five paid cups.
+    if (v.company?.length && v.orders.length === 5 && v.company.length > 4) v.company = v.company.slice(0, 4)
+    if (v.company?.length && v.company.length + 1 !== v.orders.length) return false
     for (const o of v.orders) {
       if (!record(o) || !word(o.text) || !word(o.plain) || !word(o.clearer) || !strings(o.also) || !o.also.every((id) => s.recipes.includes(id))) return false
       if (!['direct', 'taglish', 'describe', 'mood', 'riddle'].includes(o.style) || (o.event !== undefined && !['lucky', 'festival'].includes(o.event))) return false

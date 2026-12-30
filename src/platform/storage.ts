@@ -68,6 +68,12 @@ export const keepData = () => void navigator.storage?.persist?.().catch(() => fa
 
 export type Result = 'saved' | 'unavailable' | 'conflict'
 
+/** A broken timestamp must not poison the first write after spare-copy recovery. */
+export function revisionOf(value: unknown): number | null {
+  const n = (value as { save?: { savedAt?: unknown } } | null)?.save?.savedAt
+  return typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 && n < Number.MAX_SAFE_INTEGER ? n : null
+}
+
 /** The revision check and both writes share one IndexedDB transaction across all tabs. */
 export async function writeShop(index: number, expected: number | null, slot: unknown, spare: boolean): Promise<Result> {
   const db = await open()
@@ -80,7 +86,7 @@ export async function writeShop(index: number, expected: number | null, slot: un
       const request = data.get(key)
       let conflict = false
       request.onsuccess = () => {
-        const stored = request.result?.save?.savedAt ?? null
+        const stored = revisionOf(request.result)
         conflict = stored !== expected
         if (conflict) return
         data.put(slot, key)

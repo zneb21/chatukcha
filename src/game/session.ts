@@ -2,7 +2,7 @@ import { furnish, newSave, type Pace, type Save } from '../core/progress'
 import { recall } from '../core/creation'
 import { asShop } from '../platform/backup'
 import { isPhone } from '../platform/device'
-import { load, save as store, storageStatus, writeShop, type Result } from '../platform/storage'
+import { load, revisionOf, save as store, storageStatus, writeShop, type Result } from '../platform/storage'
 import { setMusicVolume, volume } from '../audio/audio'
 import type { Order } from '../core/orders'
 
@@ -80,7 +80,7 @@ class Session {
     // A shop that cannot be read is replaced by its spare copy from the start of that day.
     this.slots = await Promise.all(Array.from({ length: SLOTS }, async (_, i) => {
       const primary = await load<Slot>('shop-' + i)
-      this.revisions[i] = primary?.save?.savedAt ?? null
+      this.revisions[i] = revisionOf(primary)
       const slot = asShop(primary) ?? asShop(await load('spare-' + i))
       if (slot) slot.save = furnish(slot.save)
       this.snapshots[i] = JSON.stringify(slot)

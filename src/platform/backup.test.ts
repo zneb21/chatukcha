@@ -39,6 +39,17 @@ test('keeps old queues but removes alternatives without a price for the order si
   expect(asShop(JSON.parse(backup()))).toBeNull()
 })
 
+test('migrates the old oversized table and refuses a walk-in as a tracked companion', () => {
+  const orders = Array(5).fill(planDay(save)[0]!.orders[0]!)
+  const company = ['shariya', 'charles', 'tantan', 'miguel', 'uzziah', 'lanz', 'jake', 'bobby']
+  const today = { day: 30, visits: [{ look: 'zneb', who: 'zneb', beat: null, orders, company }], next: 0,
+    takings: { sales: 0, cost: 0, tips: 0, served: 0, bright: 0, bestScore: 0, bestDrink: '' } }
+  const backup = () => readShop(file({ save: { ...save, day: 30 }, today }))
+  expect(backup()?.today?.visits[0]?.company).toEqual(company.slice(0, 4))
+  company[0] = 'crowd-1'
+  expect(backup()).toBeNull()
+})
+
 test('loads real order queues from opening day through endless weeks', () => {
   for (const day of [1, 2, 7, 14, 25, 30, 40, 41, 42, 65]) {
     const shop = play(90, 0, day - 1).save

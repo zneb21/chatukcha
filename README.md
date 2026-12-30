@@ -6,30 +6,67 @@
 </p>
 
 <p align="center">
-  A cozy pixel-art game about running a tiny Thai tea shop. Read the order, pull the tea, brighten someone's day.
+  <strong><a href="https://zneb21.github.io/chatukcha/">Play in your browser</a></strong>
+  &nbsp; · &nbsp;
+  <strong><a href="https://zneb21.github.io/chatukcha/android/">Download for Android</a></strong>
+  &nbsp; · &nbsp;
+  <a href="https://github.com/zneb21/chatukcha/releases/latest">Release notes</a>
 </p>
+
+**Cha Tuk Chak** is a cozy pixel-art game about running a Thai tea shop. Some customers ask for Cha Yen. Others just remember “the pink one.” Learn their usual orders, pull tea between pitchers, and invent a drink for the festival.
+
+Play in landscape on a tablet, phone, or computer. No account or ads. Choose **Cozy** if you want customers to wait while you learn.
 
 <p align="center">
-  <strong><a href="https://zneb21.github.io/chatukcha/">Play it in your browser</a></strong>
-  <br>
-  Made for tablets, and plays on phones and computers too. Works offline. No account, no ads.
+  <a href="#your-first-drink">How to play</a> ·
+  <a href="#install-and-update">Install and update</a> ·
+  <a href="#keep-your-shop">Back up a shop</a> ·
+  <a href="#local-development">Run locally</a> ·
+  <a href="#tests-and-releases">Tests and releases</a>
 </p>
 
-<h2><img src="docs/media/sign-play.png" height="44" alt="How it plays"></h2>
+## Your first drink
 
-<img src="docs/media/pull.gif" width="100%" alt="Gameplay: a steel pitcher rises and falls while milk tea stretches between it and a second pitcher.">
+<img src="docs/media/pull.gif" width="100%" alt="Tea stretches between two steel pitchers as the upper pitcher rises and falls.">
 
-Thai tea is *pulled*: poured from high up, back and forth, until it froths. You do that with your finger. A smooth, tall pull makes a better drink.
+A tall, steady pour gives Thai tea its froth. Follow the order slip through three stations. Use your finger or a mouse.
 
-Around that sits a whole shop. You brew leaves in a cloth filter, mix, shake, whisk, blend and torch, then build the cup layer by layer: pearls, ice, tea, foam. Some customers name their drink. Others just say "the pink one that is not tea", and you work it out.
+| Station | What to do |
+| --- | --- |
+| **Brew** | Scoop leaves into the filter, pour water to the line, then lift the filter when the gauge reaches the gold marks. |
+| **Mix** | Tap a base or drag it to the jug for one serving. Add syrups, steer the Sweet tin and release at the requested sweetness. Pull, stir, shake, whisk or blend as the recipe calls for. |
+| **Build** | Pick a cup size and add the fillings and ice. Guide the stream to the dashed marks, add toppings, then seal and serve. |
 
-<img src="docs/media/serve.gif" width="100%" alt="Gameplay: a customer takes a drink at the counter while other guests sit at the tables behind.">
+**On a crowded shelf**, hover or press to see one full name at a time. Hold a syrup bottle still to read its label, then release without adding it. Use **Toppings** and **Fillings** to switch shelves in Build.
 
-Even the wait is part of the show. The loading bar is a giant glass, and P'Nok fills it with ice, tea and milk as the files arrive.
+Pin a recipe in **Recipes** to see a separate fill mark for each layer.
 
-<img src="docs/media/loading.gif" width="100%" alt="The loading screen: a woman behind a tea stall pours tea from high up into a giant glass, next to a ginger cat, then waves. The sign says Tap anywhere to continue.">
+**Made a mistake?** Before sealing, tap **Undo** to reverse one action. Each tap takes you to the station where that action happened. **Bin** clears the current drink so you can start again.
 
-There are 39 drinks, 40 days, a festival at the end, and a quiet room that slowly becomes yours. The default pace has no timers at all.
+In **Settings**, turn on **Tap to pour** to tap once to start and again to stop. **Calm effects** reduces motion and disables flashes.
+
+<img src="docs/media/serve.gif" width="100%" alt="A customer takes a drink at the counter while other guests sit at the tables.">
+
+There are 39 drinks to discover across a 40-day story. Check the **Scrapbook** for regulars’ favourite drinks. After the festival, keep the shop open for daily specials, weekly goals and reunions.
+
+## Install and update
+
+| Where you play | How to start |
+| --- | --- |
+| Browser | [Open the game](https://zneb21.github.io/chatukcha/) online. Wait for the offline confirmation before playing without a connection. |
+| iPad or iPhone | In Safari, open the game and choose **Share** → **Add to Home Screen**. Launch it from the new icon. |
+| Android browser | In Chrome, open the game and choose **Add to Home screen** → **Install**. |
+| Android app | Use the [Android download page](https://zneb21.github.io/chatukcha/android/) for the latest signed APK. Open the downloaded file and follow Android’s installation prompts. |
+
+To check your version, look at the bottom-right corner of the loading screen or main menu. When an update appears, choose **Update now** while online. On Android, open the downloaded APK to finish the update. **Keep the existing app installed** so Android can update it in place.
+
+### Keep your shop
+
+The browser and Android app have separate saves. Back up your shop before updating, switching devices or clearing browser data.
+
+1. On the main menu, open **My shops and backups**.
+2. Select **Back up** under your shop and keep the downloaded JSON file.
+3. On the destination device, choose **Use a backup** in an empty slot and select that file. A fresh installation also offers **Use a backup** on the main menu.
 
 <h2><img src="docs/media/sign-look.png" height="44" alt="Look around"></h2>
 
@@ -40,17 +77,48 @@ There are 39 drinks, 40 days, a festival at the end, and a quiet room that slowl
 | <img src="docs/media/designer.png" alt="A form for designing a drink, with choices for base, flavour, foam and topping."> | <img src="docs/media/ending.png" alt="A group photo of sixteen laughing customers under paper lanterns."> |
 | Inventing a drink for the festival | The last night |
 
-<h2><img src="docs/media/sign-inside.png" height="44" alt="Under the counter"></h2>
+## Local development
 
-**Every pixel stays a pixel.** Tablets have odd screen sizes, and stretching pixel art to fit them makes some pixels fatter than others. This game does the opposite. It picks a whole-number zoom for the screen, then shows a little more or less of the room. An iPad sees more ceiling, a wide Android tablet sees more wall, and a test checks that every art pixel covers a whole number of real ones on both tablets. Small screens and windows are the exception: when a whole number would leave the game tiny, it uses a finer zoom.
+Use Node.js 24 and the pnpm 10 version pinned in [package.json](package.json).
 
-**The rules never touch the graphics.** Recipes, scoring, tips, patience and saves are plain TypeScript that knows nothing about Phaser. That is why a test can play the entire story in a moment, and why the numbers below are real.
+```sh
+git clone https://github.com/zneb21/chatukcha.git
+cd chatukcha
+pnpm install --frozen-lockfile
+pnpm dev
+```
 
-**Three players balance the shop.** Before anyone plays a new version, three simulated people run the shop for 40 days with the real rules: one precise, one average, one still learning. If any of them runs out of money or waits too long for something new, the tests fail.
+Open the local address printed by Vite. Run `pnpm build` followed by `pnpm preview` to try the production build under `/chatukcha/`.
 
-<img src="docs/media/balance.svg" width="100%" alt="Line chart of simulated daily earnings over 40 days. A precise player ends at 2,023 pesos a day, an average player at 1,690 and a learner at 1,282. All three own all 39 drinks by day 40.">
+## Tests and releases
 
-**The art and the band are code too.** There are no image files to edit by hand. Scripts sculpt the shop, the people and every tool as simple 3D models in Blender, all seen by one camera under one sun. Another script turns those renders into real pixels: it gives each pixel one material and one of nine shades, then draws the edges. [How the art is made](docs/ART.md) shows the steps. For the sound, a small synthesizer plays the music: plucked phin, wooden ranat, breathing khaen and brushes. When you serve several good drinks in a row, a second melody joins in.
+| Command | Purpose |
+| --- | --- |
+| `pnpm check` | Lint, TypeScript, unit tests and the production build. The tests include recipes, scoring, progress and simulated shop days. |
+| `pnpm exec playwright install chromium webkit` | Installs both browser engines for the first test run. |
+| `pnpm test:e2e` | Runs Chromium at two tablet sizes and one phone size. Tests cover real gestures, upgrades, save recovery and reloading. |
+| `ENGINE=webkit pnpm test:e2e` | Runs the same suite in WebKit from a POSIX shell. |
+
+In PowerShell, run the WebKit suite with the following commands.
+
+```powershell
+$env:ENGINE = 'webkit'
+pnpm test:e2e
+Remove-Item Env:ENGINE
+```
+
+The [GitHub Actions workflow](.github/workflows/deploy.yml) checks pushes and pull requests. Only `main` deploys to [GitHub Pages](https://zneb21.github.io/chatukcha/), after the build and both browser jobs pass. [View workflow runs](https://github.com/zneb21/chatukcha/actions/workflows/deploy.yml).
+
+For an Android release, follow the [Android build and signing guide](docs/ANDROID.md). Keep the version in `package.json` and `public/android/version.json` in sync. Attach the signed `cha-tuk-chak.apk` to the latest GitHub release and verify the download **before** pushing the update notice to Pages. Installed apps read that notice to decide when to offer an update.
+
+<details>
+<summary><strong>Under the counter · code, art and sound</strong></summary>
+
+Phaser 4 draws the shop. Plain TypeScript handles orders, drink quality and money, so simulated players can run the story without a browser. The renderer uses whole-number zoom on tablets to keep the pixel art crisp.
+
+Even the loading bar is a drink. P’Nok fills the glass as the game files arrive.
+
+<img src="docs/media/loading.gif" width="100%" alt="P’Nok pours tea into a giant glass while a ginger cat watches.">
 
 ```mermaid
 flowchart LR
@@ -65,57 +133,19 @@ flowchart LR
 ```
 
 | Folder | What lives there |
-|---|---|
-| `src/core` | Orders, scoring, money, days, saves. No graphics allowed |
-| `src/content` | The menu, the customers and their stories, upgrades, furniture |
-| `src/stations` | The three workbenches and their gestures |
-| `src/scenes` | Every screen, from the splash to the ending |
-| `src/render` | The palette, liquids, people, weather and effects |
-| `tools` | The scripts that make the art, the sound and the chart above |
+| --- | --- |
+| `src/core` | Brewing, scoring, upgrades, story progression and endless play |
+| `src/content` | Drinks, customers, dialogue and furniture |
+| `src/stations` | Brew, Mix and Build interactions |
+| `src/scenes` | Screens, conversations and navigation |
+| `src/render` | Palettes, moving liquids, ice and effects |
+| `src/platform` | Backups, offline support and Android updates |
+| `tools` | Art, sound and balance scripts |
 
-Built with [Phaser 4](https://phaser.io), TypeScript, Vite and Capacitor. The longer story, including what went wrong, is in the [case study](docs/CASE_STUDY.md).
+[How the art is made](docs/ART.md) follows the journey from Blender models to shaded pixels. The [case study](docs/CASE_STUDY.md) covers design decisions and lessons from building the game.
 
-<h2><img src="docs/media/sign-tested.png" height="44" alt="Tasted and tested"></h2>
+</details>
 
-| What | How |
-|---|---|
-| 76 unit tests | Scoring, recipes, tips, saves, stories, and 40 simulated days |
-| 8 browser tests, at 2 tablet sizes and 1 phone size | A robot welcomes itself in, opens a shop, makes drinks with real gestures, reloads and finds its save. Run in Chromium and in WebKit, the engine behind Safari |
-| Damaged saves | A test breaks a save on purpose and expects the spare copy to take over |
-| Speed | On a desktop processor slowed to a quarter, half of all frames are ready within 4 ms and 95 in 100 within 8 ms. Smooth play at 60 frames a second allows 16.7 ms |
-| Size | About 8 MB for the whole game, offline copy included |
+## Credits and licence
 
-Every push runs all of it before the site updates.
-
-<h2><img src="docs/media/sign-install.png" height="44" alt="Put it on a tablet"></h2>
-
-**iPad or iPhone**
-1. Open [the game](https://zneb21.github.io/chatukcha/) in Safari.
-2. Tap Share, then **Add to Home Screen**. Keep **Open as Web App** on.
-3. Open it from the new icon.
-
-**Android**
-1. Open [the game](https://zneb21.github.io/chatukcha/) in Chrome.
-2. Open the menu, then **Add to Home screen** and **Install**.
-3. Open it from the new icon.
-
-There is also an [Android app to download](https://zneb21.github.io/chatukcha/android/). [docs/ANDROID.md](docs/ANDROID.md) tells how it is built.
-
-<h2><img src="docs/media/sign-run.png" height="44" alt="Run it yourself"></h2>
-
-You need Node 24 and pnpm 10.
-
-```sh
-git clone https://github.com/zneb21/chatukcha
-cd chatukcha
-pnpm install
-pnpm dev
-```
-
-`pnpm check` runs the linter, types, unit tests and build. For the browser tests, run `pnpm exec playwright install chromium webkit` once, then `pnpm test:e2e`.
-
-<h2><img src="docs/media/sign-thanks.png" height="44" alt="Thanks"></h2>
-
-This is an unofficial fan project, made for fun. It is not made by, paid for by or connected to the Cha Tuk Chak brand. Go and drink their tea. It is better than pixels.
-
-The code is under the [MIT licence](LICENSE). The artwork, music and writing are not: please do not reuse them. Fonts and libraries are listed in [CREDITS.md](CREDITS.md).
+Cha Tuk Chak is an unofficial fan project, independent of the brand. The [MIT licence](LICENSE) covers the code. The artwork, music and writing are excluded. Please see [credits](CREDITS.md) for fonts and third-party libraries.

@@ -5,6 +5,7 @@ import { CHOICES, flavoursFor, foamsFor, insidesFor, toDrink } from '../core/cre
 import { characterById, CROWD } from '../core/day'
 import { BOARD_SIZE, type Save } from '../core/progress'
 import { THEMES } from '../core/endless'
+import { fitsWish } from '../core/orders'
 import type { Slot, Today } from '../game/session'
 import { giveFile } from './files'
 
@@ -51,6 +52,7 @@ function validDay(s: Save, t: Today) {
   const a = t.takings
   if (!record(a) || ![a.sales, a.cost, a.tips, a.served, a.bright, a.bestScore].every(count) || (a.bestDrink !== '' && !s.recipes.includes(a.bestDrink))) return false
   if (!count(t.cup ?? 0) || !count(t.good ?? 0) || (t.good ?? 0) > (t.cup ?? 0)) return false
+  if (t.next === t.visits.length && t.cup) return false
   const lookup = (id: string) => id === MINE && s.creation ? toDrink(s.creation) : MENU.find((d) => d.id === id)
   for (const [index, v] of t.visits.entries()) {
     if (!record(v) || !looks(v.look) || (v.who !== null && (!characterById(v.who) || v.look !== v.who))) return false
@@ -62,7 +64,10 @@ function validDay(s: Save, t: Today) {
       if (!['direct', 'taglish', 'describe', 'mood', 'riddle'].includes(o.style) || (o.event !== undefined && !['lucky', 'festival'].includes(o.event))) return false
       const w = o.wish
       if (!record(w) || !s.recipes.includes(w.drinkId) || !['R', 'L', 'T'].includes(w.size) || !lookup(w.drinkId)?.prices[w.size]) return false
-      if (!['zero', 'lite', 'signature'].includes(w.sugar) || !['less', 'none', 'regular'].includes(w.ice) || (w.addon !== undefined && !Object.hasOwn(ADDONS, w.addon))) return false
+      if (!['zero', 'lite', 'signature'].includes(w.sugar) || !['less', 'none', 'regular'].includes(w.ice) || (w.addon !== undefined && (!word(w.addon) || !Object.hasOwn(ADDONS, w.addon)))) return false
+      if (w.noDairy !== undefined && typeof w.noDairy !== 'boolean') return false
+      // Keep v1.0.4 queues playable without allowing an unpriced alternative.
+      o.also = o.also.filter((id) => fitsWish(lookup(id)!, w))
     }
   }
   return true

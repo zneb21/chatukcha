@@ -27,6 +27,18 @@ test('refuses corrupt nested data before accepting a restore', () => {
   expect(readShop(file({ today: { day: 1, next: 0, visits: [{}] } }))).toBeNull()
 })
 
+test('keeps old queues but removes alternatives without a price for the order size', () => {
+  const order = planDay(save)[0]!.orders[0]!
+  order.wish.size = 'R'
+  order.also = ['ruby', 'nom-yen']
+  const today = { day: 1, next: 0, visits: [{ look: 'crowd-1', who: null, beat: null, orders: [order] }],
+    takings: { sales: 0, cost: 0, tips: 0, served: 0, bright: 0, bestScore: 0, bestDrink: '' } }
+  const backup = () => file({ save: { ...save, recipes: ['cha-yen', 'ruby', 'nom-yen'] }, today })
+  expect(readShop(backup())?.today?.visits[0]?.orders[0]?.also).toEqual(['nom-yen'])
+  Object.assign(order.wish, { addon: { toString: null } })
+  expect(asShop(JSON.parse(backup()))).toBeNull()
+})
+
 test('loads real order queues from opening day through endless weeks', () => {
   for (const day of [1, 2, 7, 14, 25, 30, 40, 41, 42, 65]) {
     const shop = play(90, 0, day - 1).save

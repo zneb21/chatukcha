@@ -24,6 +24,28 @@ test('an older tab cannot overwrite the newer shop or delete it', async ({ page,
   expect(await page.evaluate(() => (window as any).session.slots[0].save.money)).toBe(4321)
 })
 
+test('background autosave cannot undo a restore or bring a deleted shop back', async ({ page }) => {
+  test.setTimeout(180 * seconds)
+  await openGame(page)
+  expect(await page.evaluate(async () => {
+    const { session } = window as any
+    await session.open(0, 'Z', 'Corner', 'cozy')
+    const backup = structuredClone(session.current)
+    backup.save.money = 4321
+    session.save.money = 123
+    await Promise.all([session.restore(0, backup), session.keepNow()])
+    await session.start()
+    return session.current.save.money
+  })).toBe(4321)
+  expect(await page.evaluate(async () => {
+    const { session } = window as any
+    session.save.money = 111
+    await Promise.all([session.remove(0), session.keepNow()])
+    await session.start()
+    return session.current
+  })).toBeNull()
+})
+
 test('the version follows the build and the eight friends can appear in the scrapbook', async ({ page }) => {
   test.setTimeout(180 * seconds)
   await page.goto('./?test')

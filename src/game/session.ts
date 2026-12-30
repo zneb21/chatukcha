@@ -55,7 +55,8 @@ class Session {
   private spare: (number | undefined)[] = []
 
   private revisions: (number | null)[] = []
-  private pending: Promise<unknown> = Promise.resolve()
+  private pending = Promise.resolve(true)
+  private replacing = new Set<number>()
   private snapshots: string[] = []
   private hideNotice?: ReturnType<typeof setTimeout>
 
@@ -125,6 +126,8 @@ class Session {
 
   /** Queue immutable snapshots. Never let a stale tab overwrite another tab's progress. */
   private persist(index: number, slot: Slot | null, replace = false) {
+    // A visibility change during restore/delete must never queue the outgoing shop again.
+    if (this.replacing.has(index)) return replace ? Promise.resolve(false) : this.pending
     const old = this.slots[index]
     if (slot) slot.save = { ...slot.save, savedAt: Math.max(Date.now(), (old?.save.savedAt ?? 0) + 1, (this.revisions[index] ?? 0) + 1) }
     const snapshot = structuredClone(slot)
@@ -144,7 +147,10 @@ class Session {
       if (replace) this.slots[index] = slot
       return true
     }
-    const result = this.pending.then(run)
+    if (replace) this.replacing.add(index)
+    const result = this.pending.then(run).finally(() => {
+      if (replace) this.replacing.delete(index)
+    })
     this.pending = result
     return result
   }

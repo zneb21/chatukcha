@@ -28,7 +28,7 @@ export function recipeLines(drink: Drink, order: Order | null, bench: Bench | nu
   const usesMix = recipe.pours.some((p) => p.liquid === 'mix')
   if (usesMix) {
     lines.push({ text: [BASE_NAMES[recipe.base], ...recipe.flavours.map((f) => FLAVOUR_NAMES[f])].join(', '), done: mix?.base === recipe.base && recipe.flavours.every((f) => mix.flavours.includes(f)) })
-    lines.push({ text: TOOL_NAMES[recipe.technique], done: Boolean(bench?.mixed) })
+    lines.push({ text: TOOL_NAMES[recipe.technique], done: Boolean(bench?.mixed && mix?.technique === recipe.technique) })
   }
   const inside = [
     ...(recipe.swirl ? [recipe.swirl] : []),
@@ -37,16 +37,16 @@ export function recipeLines(drink: Drink, order: Order | null, bench: Bench | nu
   if (inside.length)
     lines.push({
       text: [...(recipe.swirl ? [EXTRA_NAMES[recipe.swirl]] : []), ...(Object.entries(recipe.bottoms) as [Bottom, number][]).map(([b, n]) => EXTRA_NAMES[b] + (n > 1 ? ` x${n}` : ''))].join(', '),
-      done: Boolean(cup) && (!recipe.swirl || (cup?.swirl?.amount ?? 0) >= 0.8) && (Object.entries(recipe.bottoms) as [Bottom, number][]).every(([b, n]) => (cup?.bottoms[b] ?? 0) >= n),
+      done: Boolean(cup) && (!recipe.swirl || (cup?.swirl?.kind === recipe.swirl && cup.swirl.amount >= 0.8)) && (Object.entries(recipe.bottoms) as [Bottom, number][]).every(([b, n]) => (cup?.bottoms[b] ?? 0) >= n),
     })
   if (order?.wish.addon) lines.push({ text: `Add ${ADDONS[order.wish.addon].name}`, done: (cup?.bottoms[order.wish.addon] ?? 0) > (recipe.bottoms[order.wish.addon] ?? 0) })
   if (recipe.pours.length > 1 || !usesMix)
-    lines.push({ text: `Pour ${recipe.pours.map((p) => (p.liquid === 'mix' ? 'the mix' : BASE_NAMES[p.liquid].toLowerCase())).join(', then ')}`, done: (bench?.level ?? 0) >= recipe.pours.reduce((sum, p) => sum + p.amount, 0) - 0.12 })
+    lines.push({ text: `Pour ${recipe.pours.map((p) => (p.liquid === 'mix' ? 'the mix' : BASE_NAMES[p.liquid].toLowerCase())).join(', then ')}`, done: recipe.pours.every((p, i) => cup?.pours[i]?.liquid === p.liquid && cup.pours[i]!.amount >= p.amount * 0.95) })
   const above = [...(recipe.foam ? [recipe.foam] : []), ...recipe.tops]
   if (above.length)
     lines.push({
       text: above.map((a) => EXTRA_NAMES[a]).join(', ') + (recipe.torch ? ', torch it' : ''),
-      done: (!recipe.foam || (cup?.foam?.amount ?? 0) > 0.7) && recipe.tops.every((t) => cup?.tops.includes(t)) && (!recipe.torch || (cup?.torch ?? 0) >= 0.85),
+      done: (!recipe.foam || (cup?.foam?.kind === recipe.foam && cup.foam.amount >= 0.77)) && recipe.tops.every((t) => cup?.tops.includes(t)) && (!recipe.torch || (cup?.torch ?? 0) >= 0.85),
     })
   return lines
 }
@@ -89,7 +89,7 @@ export class Slip extends Phaser.GameObjects.Container {
     const { cup, mix, mixed } = this.bench
     const notes: Line[] = [
       { text: SIZE_NAMES[wish.size], done: cup.size === wish.size },
-      { text: SUGAR_NAMES[wish.sugar], done: mixed || (SUGAR_LEVEL[wish.sugar] > 0 && Math.abs(mix.sweet - SUGAR_LEVEL[wish.sugar]) <= 0.1) },
+      { text: SUGAR_NAMES[wish.sugar], done: (mixed || wish.sugar !== 'zero') && Math.abs(mix.sweet - SUGAR_LEVEL[wish.sugar]) <= 0.1 },
       { text: ICE_NAMES[wish.ice], done: Boolean(cup.size) && cup.ice === ICE_LEVEL[wish.ice] && (wish.ice !== 'none' || this.bench.level > 0) },
     ]
     // Nothing to sweeten in a drink that is poured straight from the carton.
@@ -97,7 +97,10 @@ export class Slip extends Phaser.GameObjects.Container {
     let recipe = side === 'recipe' && pinned ? recipeLines(pinned, order, this.bench) : []
     // A long recipe drops what is done, so the paper never covers the bench.
     if (recipe.reduce((rows, l) => rows + Math.ceil(l.text.length / 20), 0) > 4) recipe = recipe.filter((l) => !l.done)
-    const state = JSON.stringify([side, notes, recipe, pinned?.id, order.text, this.extra])
+    if (side === 'order' && this.extra && wish.addon) {
+      notes.push({ text: 'Add ' + ADDONS[wish.addon].name, done: Boolean(cup.bottoms[wish.addon]) })
+    }
+    const state = JSON.stringify([this.y, side, notes, recipe, pinned?.id, order.text, this.extra])
     if (state === this.now) return
     this.now = state
     this.removeAll(true)
@@ -125,6 +128,8 @@ export class Slip extends Phaser.GameObjects.Container {
     y += 5
     notes.forEach(line)
     const height = Math.ceil((y + 9) / 8) * 8
+    // Never let the paper intercept taps on the cup row on a short display.
+    this.setScale(Math.min(1, (244 - this.y) / height))
     const paper = scene.add.image(0, 0, paperTexture(scene, WIDTH, height, true)).setOrigin(0)
     paper.setInteractive().on('pointerdown', () => {
       play('page')

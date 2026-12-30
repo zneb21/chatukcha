@@ -38,6 +38,26 @@ function follow(bench: Bench, drink: Drink, wish: Wish) {
 const wishFor = (drink: Drink, rest: Partial<Wish> = {}): Wish => ({ drinkId: drink.id, size: Object.keys(drink.prices)[0] as Size, sugar: 'signature', ice: 'regular', ...rest })
 
 describe('the guide', () => {
+  it('limits scoops and lets the player change the leaves before brewing', () => {
+    const bench = new Bench(gear)
+    expect(bench.scoop('black')).toBe(true)
+    expect(bench.scoop('black')).toBe(true)
+    expect(bench.scoop('black')).toBe(false)
+    expect(bench.scoop('thai')).toBe(true)
+    expect(bench.brew).toMatchObject({ tea: 'thai', scoops: 1 })
+  })
+
+  it('never sends the player back to pour into a full, incorrectly layered cup', () => {
+    const drink = MENU.find(d => d.recipe.pours.length > 1)!
+    const bench = new Bench(gear)
+    const wish = wishFor(drink)
+    follow(bench, drink, wish)
+    const first = bench.cup.pours[0]!
+    bench.cup.pours = [{ ...first, amount: 1 }]
+    bench.cup.sealed = false
+    expect(nextStep(bench, drink, wish).do).toBe('restart')
+  })
+
   it('leads to a perfect cup for every drink, sugar level and ice level', () => {
     for (const drink of MENU)
       for (const sugar of ['signature', 'lite', 'zero'] as const)

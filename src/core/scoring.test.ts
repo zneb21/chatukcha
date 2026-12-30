@@ -12,6 +12,14 @@ const change = (id: string, edit: (cup: Made) => void, rest: Partial<Wish> = {})
 }
 
 describe('judge', () => {
+  it('takes zero sugar and no ice seriously, including when both are missed', () => {
+    const drink = drinkById('cha-yen')
+    const cup = idealCup(drink, wishFor(drink.id))
+    expect(judge(drink, wishFor(drink.id, { sugar: 'zero' }), cup).score).toBeLessThan(90)
+    expect(judge(drink, wishFor(drink.id, { ice: 'none' }), cup).score).toBeLessThan(90)
+    expect(judge(drink, wishFor(drink.id, { sugar: 'zero', ice: 'none' }), cup).score).toBeLessThan(75)
+  })
+
   it('gives every drink on the menu full marks when made perfectly', () => {
     for (const drink of MENU)
       for (const sugar of ['signature', 'lite', 'zero'] as const) {

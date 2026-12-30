@@ -100,3 +100,39 @@ test('bin clears a tea pull and the workbench pause opens the book', async ({ pa
   await press(page, 'Scrapbook')
   expect(await page.evaluate(() => (window as any).game.scene.isActive('Book'))).toBe(true)
 })
+
+test('a quick re-grab after a high tea pull can still lower the pitcher', async ({ page }) => {
+  test.setTimeout(90000)
+  await openGame(page)
+  await page.evaluate(async () => {
+    const { game, session } = window as any
+    await session.open(0, 'Z', 'Corner', 'cozy')
+    session.save = { ...session.save, lessons: ['tour'], upgrades: { helper: 1 } }
+    game.scene.getScenes(true).forEach((s: any) => s.scene.stop())
+    game.scene.start('Shop')
+  })
+  const hand = await playShop(page, s => s.kind === 'pull')
+  const { x, y } = hand.at!
+  const low = y + hand.size! / 2
+  const high = y - hand.size! / 2
+  const { mouse } = page
+  await mouse.move(x, low)
+  await mouse.down()
+  await page.waitForTimeout(100)
+  await mouse.move(x, high, { steps: 12 })
+  await page.waitForTimeout(200)
+  await mouse.up()
+  await mouse.move(x, low)
+  await page.waitForTimeout(140)
+  await mouse.down()
+  await page.waitForTimeout(100)
+  const finished = () => page.evaluate(() => (window as any).game.scene.getScene('Shop').bench.mixed)
+  for (let i = 0; i < 6 && !await finished(); i++) {
+    await mouse.move(x, high, { steps: 12 })
+    await page.waitForTimeout(160)
+    await mouse.move(x, low, { steps: 12 })
+    await page.waitForTimeout(160)
+  }
+  await mouse.up()
+  expect(await finished()).toBe(true)
+})

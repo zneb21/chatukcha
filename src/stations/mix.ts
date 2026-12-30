@@ -438,9 +438,14 @@ export class MixStation extends Phaser.GameObjects.Container implements Station 
       gesture: { kind: 'pull' as const, x: STAGE.x + 40, y: 250, size: 150 },
       tick: (seconds: number) => {
         const f = this.finger()
+        // Track the clamped target, so dragging past a stop never costs travel on the way back.
         if (!f) grab = null
-        else grab ??= { y: f.y, height }
-        const wanted = f && grab ? Phaser.Math.Clamp(grab.height + (grab.y - f.y) / 150, 0, 1) : ending ? height : Math.max(0.12, height - seconds * 0.6)
+        else if (!grab) grab = { y: f.y, height }
+        else {
+          grab.height = Phaser.Math.Clamp(grab.height + (grab.y - f.y) / 150, 0, 1)
+          grab.y = f.y
+        }
+        const wanted = grab?.height ?? (ending ? height : Math.max(0.12, height - seconds * 0.6))
         height += (wanted - height) * Math.min(1, seconds * 26)
         const event = ending ? null : rule.move(height, seconds)
         const speed = (height - last) / Math.max(0.001, seconds)

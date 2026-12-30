@@ -7,7 +7,7 @@ import { minutesAt } from '../core/clock'
 import { Bench, nextStep, type Step } from '../core/bench'
 import { characterById, planDay, WALK_IN_CONFUSED, WALK_IN_HAPPY, WALK_IN_HELLO, type Visit } from '../core/day'
 import { isRainy, themeOf } from '../core/endless'
-import type { Bottom, Drink } from '../core/drinks'
+import type { Bottom, Drink, Tea } from '../core/drinks'
 import type { Order } from '../core/orders'
 import { bank, equipment, patienceFor, sell } from '../core/progress'
 import { judge, type Verdict } from '../core/scoring'
@@ -22,7 +22,7 @@ import { Room, type Time } from '../render/room'
 import { CupView } from '../render/cupView'
 import { BrewStation } from '../stations/brew'
 import { BuildStation } from '../stations/build'
-import { stockFor, type Gesture, type Kitchen, type Station } from '../stations/kitchen'
+import { BASE_NAMES, stockFor, type Gesture, type Kitchen, type Station } from '../stations/kitchen'
 import { MixStation } from '../stations/mix'
 import { Button } from '../ui/button'
 import { GAME_LESSONS, Guide, LESSONS, MOVE_ON } from '../ui/guide'
@@ -56,6 +56,8 @@ export class Shop extends StageScene {
   private guide!: Guide
   private tabs = new Map<Step['station'], Button>()
   private undoButton!: Button
+  private benchPause!: Button
+  private teaTypes: Tea[] = []
   private portrait!: Phaser.GameObjects.Container
   private sun!: Phaser.GameObjects.Image
   private money!: Chip
@@ -84,6 +86,7 @@ export class Shop extends StageScene {
     this.pinned = null
     this.order = null
     this.served = null
+    this.sliding = false
     this.tabs.clear()
     const gear = equipment(save)
     this.bench = new Bench(gear)
@@ -94,6 +97,7 @@ export class Shop extends StageScene {
     const wishes = orders.map((o) => o.wish)
     this.menu = [...new Set([...save.board, ...orders.flatMap((o) => [o.wish.drinkId, ...o.also])])]
     const stock = stockFor(this.menu.map(drinkById), [...new Set([...addons, ...wishes.flatMap((w) => (w.addon ? [w.addon] : []))])])
+    this.teaTypes = stock.teas
     this.room = new Room(this, this.timeOfDay(), save.placed, this.parties())
     const chapter = chapterFor(save.day)
     playMusic(themeOf(save)?.music ?? chapter.music)
@@ -135,9 +139,11 @@ export class Shop extends StageScene {
   protected override layout() {
     // Only the pieces that hang from the edges move. A drink in progress is never touched.
     this.slip.setY(this.view.top + 10)
+    if (this.order) this.slip.refresh(this.pinned)
     this.portrait.setY(this.view.top + 10)
     this.hudTop.setPosition(this.view.left, this.view.top)
     this.pauseButton.setX(this.view.width - 42)
+    this.benchPause.setPosition(this.view.right - 40, this.view.top + 6)
     this.placeMoney()
     this.guide.moveNote(this.view.top + 8)
   }
@@ -206,11 +212,25 @@ export class Shop extends StageScene {
       this.bar.add(button)
     })
     const tools = left ? 72 : 396
-    this.bar.add(new Button(this, tools, 414, 'Recipes', { width: 100, height: 30, ramp: 'teal', icon: 'icon-book', onTap: () => this.openBook() }))
+    const recipes = new Button(this, tools, 414, 'Recipes', { width: 100, height: 30, ramp: 'teal', icon: 'icon-book', onTap: () => this.openBook() })
+    this.bar.add(recipes)
     this.undoButton = new Button(this, tools + 104, 414, 'Undo', { width: 80, height: 30, ramp: 'wall', icon: 'icon-undo', onTap: () => this.undo() })
     this.bar.add(this.undoButton)
     const bin = new Button(this, tools + 188, 414, 'Bin', { width: 60, height: 30, ramp: 'wall', icon: 'icon-trash', onTap: () => this.throwAway() })
     this.bar.add(bin)
+    this.benchPause = new Button(this, view.right - 40, view.top + 6, '', { icon: 'icon-pause', width: 32, height: 32, onTap: () => this.pause() })
+    this.bar.add(this.benchPause)
+    const resume = () => {
+      const toolsX = settings.leftHanded ? 72 : 396
+      ORDER.forEach((name, i) => this.tabs.get(name)!.setX((settings.leftHanded ? 322 : 72) + i * 104))
+      recipes.setX(toolsX)
+      this.undoButton.setX(toolsX + 104)
+      bin.setX(toolsX + 188)
+      this.patienceTotal = patienceFor(session.save)
+      this.refresh()
+    }
+    this.events.on('resume', resume)
+    this.events.once('shutdown', () => this.events.off('resume', resume))
   }
 
   private showMoney() {
@@ -429,6 +449,8 @@ export class Shop extends StageScene {
   }
 
   private resetStations() {
+    if (equipment(session.save).helperBrews) this.bench.refill(this.teaTypes)
+    this.station.mix.reset?.()
     this.station.build.reset?.()
     this.refresh()
   }
@@ -452,9 +474,10 @@ export class Shop extends StageScene {
   }
 
   go = (station: Step['station']) => {
-    if (station === this.at || !this.making) return
+    if (station === this.at || !this.making || (this.station.build as BuildStation).locked) return
     this.at = station
     play('slide', { volume: 0.4 })
+    this.tweens.killTweensOf(this.stations)
     this.sliding = true
     this.tweens.add({ targets: this.stations, x: -ORDER.indexOf(station) * ART_WIDTH, duration: settings.calm ? 1 : 240, ease: 'Quad.inOut', onComplete: () => (this.sliding = false) })
     this.refresh()
@@ -466,13 +489,16 @@ export class Shop extends StageScene {
   }
 
   private undo() {
+    if (!this.served || (this.station.build as BuildStation).locked) return
+    this.station.mix.reset?.()
     this.bench.undo()
     play('slide', { volume: 0.5 })
     this.changed()
   }
 
   private throwAway() {
-    if (this.bench.cup.sealed && !this.served) return
+    if (!this.served || (this.station.build as BuildStation).locked) return
+    ;(this.station.brew as BrewStation).clearFilter()
     play('spill')
     this.bench.bin()
     this.resetStations()
@@ -629,7 +655,7 @@ export class Shop extends StageScene {
     if (!this.making || !this.order) return null
     if (this.sliding) return { step: nextStep(this.bench, drinkById(this.order.wish.drinkId), this.order.wish), gesture: { kind: 'wait' } }
     const step = nextStep(this.bench, drinkById(this.order.wish.drinkId), this.order.wish)
-    if (step.do === 'restart') return { step, gesture: { kind: 'tap', x: (settings.leftHanded ? 72 : 396) + 216, y: 428 } }
+    if (step.do === 'restart') return { step, gesture: { kind: 'tap', x: this.bench.canUndo ? this.undoButton.x + 40 : this.undoButton.x + 114, y: 428 } }
     if (step.station !== this.at) {
       const tab = this.tabs.get(step.station)!
       return { step, gesture: { kind: 'tap', x: tab.x + 50, y: tab.y + 14 } }
@@ -654,6 +680,17 @@ export class Shop extends StageScene {
     // Tea keeps steeping while the player looks elsewhere.
     if (this.at !== 'brew') this.station.brew.tick(seconds)
     this.idle += seconds
+    if (this.at === 'build' && !this.sliding && this.idle > 0.9 && this.order && this.bench.open && !this.input.activePointer.isDown) {
+      const station = this.station.build as BuildStation
+      if (station.canAssist) {
+        const { wish, also } = this.order
+        const target = this.pinned?.id ?? wish.drinkId
+        if (target === wish.drinkId || also.includes(target)) {
+          const recipe = drinkById(target)
+          if (nextStep(this.bench, recipe, wish).do === 'seal' && judge(recipe, wish, { ...this.bench.cup, sealed: true }).score >= 90) station.assist()
+        }
+      }
+    }
     const teaching = this.teach()
     this.guide.update(delta)
     if (!teaching && this.patienceTotal) this.patience = Math.max(0, this.patience - seconds / this.patienceTotal)
@@ -688,15 +725,23 @@ export class Shop extends StageScene {
       this.lastStep = ''
     }
     const firstDay = this.today.day === 1 && this.today.next < 5
-    if (known && !(firstDay && this.idle > 6)) {
+    if (known && hint.step.do !== 'restart' && !(firstDay && this.idle > 6)) {
       this.guide.hide()
       return firstDay
     }
     const { step, gesture } = hint
-    if (step.do === 'sweeten' && gesture.kind === 'hold' && settings.tapToPour) {
-      this.guide.show('Tap the milk. Tap again at the red mark.', { kind: 'tap', x: gesture.x, y: gesture.y })
+    if (step.do === 'restart') {
+      this.guide.show(this.bench.canUndo ? 'Tap Undo to fix the last step.' : 'Use the bin to start over.', gesture)
+    } else if (step.do === 'base' && this.at === 'mix') {
+      this.guide.show('Tap ' + BASE_NAMES[step.target] + ' or drag it to the jug.', gesture)
+    } else if (step.do === 'sweeten' && gesture.kind === 'hold') {
+      const mark: string = this.order?.wish.sugar === 'lite' ? 'half mark' : 'red mark'
+      const text = settings.tapToPour ? 'Tap the milk. Tap again at the ' : 'Hold the milk. Let go at the '
+      this.guide.show(text + mark + '.', settings.tapToPour ? { kind: 'tap', x: gesture.x, y: gesture.y } : gesture)
+    } else if (settings.tapToPour && gesture.kind === 'hold' && step.do !== 'technique') {
+      this.guide.show(step.do === 'foam' ? 'Tap to add foam. Tap again to stop.' : 'Tap to pour. Tap again at the line.', { kind: 'tap', x: gesture.x, y: gesture.y })
     } else {
-      this.guide.show(step.station !== this.at && step.do !== 'restart' ? MOVE_ON[step.station] : game ? GAME_LESSONS[game]! : LESSONS[step.do], gesture)
+      this.guide.show(step.station !== this.at ? MOVE_ON[step.station] : game ? GAME_LESSONS[game]! : LESSONS[step.do], gesture)
     }
     return true
   }

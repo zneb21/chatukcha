@@ -8,7 +8,7 @@ import { shade, tint } from '../render/palette'
 import { Glass } from '../render/pitcher'
 import { Dial } from '../ui/dial'
 import { trayTexture } from '../ui/skin'
-import { BASE_NAMES, carry, dress, Goal, Grounds, reach, Scoop, spout, stand, tipFrom, tray, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
+import { BASE_NAMES, carry, dress, Goal, Grounds, reach, Scoop, spout, stand, studs, tipFrom, tray, wallShelf, type Gesture, type Kitchen, type Station } from './kitchen'
 
 const RING = { x: 380, y: 228 }
 const BASE = 340
@@ -38,6 +38,17 @@ export class BrewStation extends Phaser.GameObjects.Container implements Station
   private rang = false
   private puff = 0
   private busy = false
+  private generation = 0
+
+  clearFilter() {
+    this.generation++
+    this.busy = false
+    this.stopPour(true)
+    this.bubbling?.stop()
+    this.bubbling = null
+    this.kitchen.bench.emptyFilter()
+    this.refresh()
+  }
 
   constructor(private kitchen: Kitchen) {
     const { scene } = kitchen
@@ -93,6 +104,12 @@ export class BrewStation extends Phaser.GameObjects.Container implements Station
         return off < -good ? shade('mango', 4) : off > good ? shade('cocoa', 0) : Math.abs(off) <= perfect ? shade('red', 1.6) : off < 0 ? shade('cha', 3) : shade('red', 0)
       }),
     )
+    const tiers = kitchen.gear.tiers
+    studs(this, 433, 305, tiers.filter ?? 0)
+    studs(this, 540, 345, tiers.kettle ?? 0)
+    studs(this, 380, 340, tiers.pitchers ?? 0)
+    if (kitchen.gear.bell) add(scene.add.image(465, 298, 'props', 'thumb-bell').setOrigin(0.5, 1).setScale(0.5))
+    if (kitchen.gear.helperBrews) add(scene.add.bitmapText(303, 380, 'big', 'Mika keeps tea ready').setOrigin(0.5, 0).setTint(tint('teal', 0)))
     this.label = add(scene.add.bitmapText(392, 396, 'small', '').setOrigin(0.5, 0).setTint(tint('wall', 5)))
     this.refresh()
   }
@@ -112,7 +129,9 @@ export class BrewStation extends Phaser.GameObjects.Container implements Station
   private addScoop(tea: Tea, jar: Phaser.GameObjects.Image, at: { x: number; y: number } | null) {
     const { scene, bench, fx } = this.kitchen
     if (this.busy || bench.brew.time !== null) return
+    const generation = this.generation
     const land = () => {
+      if (generation !== this.generation) return
       this.busy = false
       if (!bench.scoop(tea)) return
       playNote('scoop', bench.brew.scoops - 1)
@@ -200,7 +219,9 @@ export class BrewStation extends Phaser.GameObjects.Container implements Station
       fx.show('flick', x, 280, { fps: 12 })
       void fx.banner('Perfect steep!', x, 250, 'teal', 620)
     }
+    const generation = this.generation
     scene.time.delayedCall(720, () => {
+      if (generation !== this.generation) return
       this.busy = false
       this.kitchen.changed('lift')
       this.kitchen.go('mix')

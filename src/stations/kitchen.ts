@@ -1,4 +1,5 @@
 import Phaser from 'phaser'
+import { isPhone } from '../platform/device'
 import { fingerAt } from '../scenes/stage'
 import type { Bench, Step } from '../core/bench'
 import type { Base, Bottom, Drink, Flavour, Foam, Liquid, Size, Swirl, Tea, Technique, Top } from '../core/drinks'
@@ -106,10 +107,60 @@ export function spout(frame: Tilted) {
   return { x: tip[0]! - w / 2, y: tip[1]! - h / 2 }
 }
 
+const activeLabels = new WeakMap<Phaser.GameObjects.Container, Phaser.GameObjects.Container>()
+
+/** Enamel shelf labels stay put while the player carries an ingredient. */
+export function shelfLabel(parent: Phaser.GameObjects.Container, item: Phaser.GameObjects.Image, name: string, width: number) {
+  const scene = parent.scene
+  const x = Math.round(item.x)
+  const y = Math.round(item.y) + 3
+  const words = scene.add.bitmapText(x, y + 2, 'small', name).setOrigin(0.5, 0).setTint(tint('wall', 5))
+  const short: Record<string, string> = {
+    'Sala pink': 'Pink', 'White Rabbit': 'Bunny', 'Strawberry': 'Straw', 'Blueberry': 'Blue', 'Mulberry': 'Mulb',
+    'Okinawa': 'Okina', 'Hazelnut': 'Hazel', 'Pistachio': 'Pista', 'Cheesecake': 'Cheese', 'Oreo cream': 'Oreo',
+    'Ube cream': 'Ube', 'Ichigo cream': 'Ichigo', 'Choco shell': 'Choco', 'Brown sugar': 'Brown',
+    'Mini pearls': 'Mini', 'Sugar jelly': 'Jelly', 'Grass jelly': 'Grass', 'Berry bombs': 'Bombs',
+    'Sea salt foam': 'Salt', 'Tea cream': 'Tea', 'Cheese foam': 'Cheese', 'Whipped cream': 'Whip',
+    'Pistachio cream': 'Pista', 'Cookie bits': 'Cookie',
+  }
+  if (words.width > width - 4 && short[name]) words.setText(short[name])
+  words.setScale(Math.min(1, (width - 3) / words.width), 1)
+  parent.add([scene.add.rectangle(x, y, width, 13, tint('teal', 1)).setOrigin(0.5, 0), words])
+  const full = scene.add.bitmapText(0, 0, 'big', name).setOrigin(0.5, 0).setTint(tint('ink', 1))
+  const tag = scene.add.container(392, 236, [scene.add.rectangle(0, 8, full.width + 20, 22, tint('wall', 5)), full]).setVisible(false)
+  parent.add(tag)
+  let hide: Phaser.Time.TimerEvent | undefined
+  const show = () => {
+    hide?.remove()
+    activeLabels.get(parent)?.setVisible(false)
+    activeLabels.set(parent, tag)
+    parent.bringToTop(tag)
+    tag.setVisible(true)
+    hide = scene.time.delayedCall(1000, () => tag.setVisible(false))
+  }
+  item.on('pointerdown', show)
+  item.on('pointerover', (p: Phaser.Input.Pointer) => { if (!p.isDown && !p.wasTouch) show() })
+}
+
+/** Brass studs on upgraded equipment indicate its current tier. */
+export function studs(parent: Phaser.GameObjects.Container, x: number, y: number, tier: number) {
+  if (!tier) return
+  const plate = parent.scene.add.graphics()
+  parent.add(plate)
+  plate.fillStyle(tint('teal', 0)).fillRoundedRect(x - tier * 4 - 2, y, tier * 8 + 4, 9, 3)
+  for (let i = 0; i < tier; i++) {
+    const at = x - tier * 4 + i * 8 + 2
+    plate.fillStyle(tint('mango', 2)).fillRect(at, y + 2, 5, 5).fillStyle(tint('wall', 5)).fillRect(at + 1, y + 2, 2, 2)
+  }
+}
+
 /** An object on the bench that reacts to fingers. */
 export function reach(target: Phaser.GameObjects.Image, on: { tap?: () => void; down?: (pointer: Phaser.Input.Pointer) => void; up?: () => void }, pad = 4) {
   const { width, height } = target
-  target.setInteractive(new Phaser.Geom.Rectangle(-pad, -pad, width + pad * 2, height + pad * 2), Phaser.Geom.Rectangle.Contains)
+  const phone = isPhone()
+  const dx = phone ? Math.max(pad, (32 - width) / 2) : pad
+  const dy = phone ? Math.max(pad, (38 - height) / 2) : pad
+  target.setInteractive(new Phaser.Geom.Rectangle(-dx, -dy, width + dx * 2, height + dy * 2), Phaser.Geom.Rectangle.Contains)
   target.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
     on.down?.(pointer)
     on.tap?.()

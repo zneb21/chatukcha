@@ -59,6 +59,7 @@ export function equipment(save: Save) {
   const t = (id: UpgradeId) => tier(save, id)
   return {
     /** Seconds each side of the ideal steep that still count as good and as perfect. */
+    tiers: save.upgrades,
     steepGood: 2 + t('filter') * 0.5,
     steepPerfect: 0.75 + t('filter') * 0.3,
     servings: 4 + t('pitchers') * 2,

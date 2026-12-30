@@ -3,6 +3,7 @@ import type { Character } from '../core/story'
 export const FRIENDS: Character[] = [
   {
     id: 'shariya', name: 'Shariya', voice: 5, usual: 'signature', habit: { size: 'L' },
+    remembered: 'My usual! You remembered before I even got my stamp card out.',
     hello: ['The usual. There are nine usuals. Guess.', 'I was here an hour ago. That does not count.'],
     happy: ['Stamp my card. Stamp it twice.', 'I could be anywhere. I choose here.'],
     confused: ['I know this menu better than my own name. This is not it.', 'We need to talk. After you remake it.'],
@@ -16,6 +17,7 @@ export const FRIENDS: Character[] = [
   },
   {
     id: 'charles', name: 'Charles', voice: 1, usual: 'cha-yen', says: 'Orange.', habit: {},
+    remembered: 'You remembered. Orange.',
     hello: ['Hey.', 'You know why I am here.'],
     happy: ['Orange.', 'Very orange. Thank you.'],
     confused: ['...That is not orange.', 'My eyes say no.'],
@@ -27,6 +29,7 @@ export const FRIENDS: Character[] = [
   },
   {
     id: 'tantan', name: 'Tantan', voice: 3, usual: 'banana-milk', says: 'Yellow, yellow, down, pearls. That is the combo.', habit: {},
+    remembered: 'Banana, pearls, perfect combo! You saved my high score!',
     hello: ['One credit left. I spent it on tea.', 'Player two has entered the shop.'],
     happy: ['Perfect! Full combo!', 'New high score.'],
     confused: ['Miss! Continue?', 'I think you dropped an input.'],
@@ -38,6 +41,7 @@ export const FRIENDS: Character[] = [
   },
   {
     id: 'miguel', name: 'Miguel', voice: 0, usual: 'emerald', habit: { ice: 'none' },
+    remembered: 'My Emerald, no ice. You remembered the part that matters.',
     hello: ['Is the air-con on? It feels like the air-con is on.', 'Brr. Hello.'],
     happy: ['Smooth. Still cold, though.', 'That one is clean.'],
     confused: ['This sent a chill down my spine. A colder one.', 'Not my flavour, chief.'],
@@ -50,6 +54,7 @@ export const FRIENDS: Character[] = [
   },
   {
     id: 'uzziah', name: 'Uzziah', voice: -2, usual: 'blueberry-yuzu', says: 'Something blue in E minor, with a bright lemon solo at the end.', habit: { size: 'L' },
+    remembered: 'My usual, right down to the lemon solo. Perfect pitch.',
     hello: ['I heard the bass from the street.', 'Got a minute? I have a riff.'],
     happy: ['Now that has tone.', 'Turn it up. The drink, I mean.'],
     confused: ['That is a wrong note, friend.', 'Hmm. Different key.'],
@@ -62,6 +67,7 @@ export const FRIENDS: Character[] = [
   },
   {
     id: 'lanz', name: 'Lanz', voice: 2, usual: 'okinawa', says: 'Mm-hm-hmm... warm. Like a campfire, last song of the night. With pearls.', habit: {},
+    remembered: 'That roasted Okinawa again. You remembered my favorite song.',
     hello: ['Mm-hmm-hm. Sorry. Song in my head.', 'Can I tune up in the corner?'],
     happy: ['That one resolves nicely.', 'I am going to steal that feeling.'],
     confused: ['That chord does not belong here.', 'Hm. Minor when I wanted major.'],
@@ -74,6 +80,7 @@ export const FRIENDS: Character[] = [
   },
   {
     id: 'jake', name: 'Jake', voice: 0, usual: 'black-tiger', habit: {},
+    remembered: 'My Black Tiger. You remembered the floor plan.',
     hello: ['Your counter is two millimetres off level. I still like it.', 'I am only here to look at the ceiling.'],
     happy: ['Clean section. Good layers.', 'I would build this.'],
     confused: ['This was not in the drawings.', 'The structure has failed.'],
@@ -86,6 +93,7 @@ export const FRIENDS: Character[] = [
   },
   {
     id: 'bobby', name: 'Bobby', voice: -1, usual: 'royal-tiger', habit: {},
+    remembered: 'My Royal Tiger! You remembered the royal decree.',
     hello: ['Jake told you the counter is off, yes? It is the floor.', 'What a lovely, slightly crooked place.'],
     happy: ['Ah. Now I shall rest my chin on my hand.', 'Magnificent. Load-bearing, even.'],
     confused: ['I would send this back for revision.', 'Charming idea. Wrong building.'],

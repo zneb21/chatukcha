@@ -45,6 +45,11 @@ export function friendship(save: Save, id: string) {
   return save.customers?.[id] ?? { visits: seen, happy: seen, last: 0 }
 }
 
+export function usualReaction(save: Save, who: Character | null, requested: string, served: string, bright: boolean, hints: number) {
+  if (!who || !bright || hints || requested !== who.usual || served !== who.usual) return null
+  return friendship(save, who.id).visits > 0 ? who.remembered : null
+}
+
 export function remember(save: Save, ids: string[], happy: boolean): Save {
   const customers = { ...save.customers }
   for (const id of new Set(ids)) {

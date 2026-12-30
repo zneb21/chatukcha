@@ -17,6 +17,8 @@ export interface Character {
   /** Pitch of the voice, as steps on the music's scale. */
   voice: number
   usual: string
+  /** A returning regular recognizes a bright cup of their usual. */
+  remembered: string
   /** Opening words on an ordinary visit. */
   hello: string[]
   happy: string[]

@@ -3,6 +3,7 @@ import type { Character } from '../core/story'
 export const CAST: readonly Character[] = [
   {
     id: 'pnok', name: "P'Nok", voice: 3, usual: 'cha-yen', habit: { sugar: 'signature', ice: 'regular' },
+    remembered: 'Back for my Cha Yen, and you still pull it just the way I taught you.',
     hello: ['I was only passing. Your sign was on.', 'Let me see those hands. Still steady?'],
     happy: ['Now that is a proper pull.', 'I would serve this in my own shop.'],
     confused: ['Breathe. Tea can smell panic.', 'Taste it yourself first. Always.'],
@@ -16,6 +17,7 @@ export const CAST: readonly Character[] = [
   },
   {
     id: 'remy', name: 'Lola Remy', voice: 5, usual: 'nom-yen', habit: { ice: 'less', sugar: 'lite' },
+    remembered: 'Ay, my pink milk! You even remembered the half sugar.',
     hello: ['Anak, is my chair free?', 'I walked here. All eleven minutes.'],
     happy: ['Ay, that is just how I remember it.', 'I will tell the whole choir.'],
     confused: ['Hmm. My memory is old, but not that old.', 'This one is a stranger to me, anak.'],
@@ -28,6 +30,7 @@ export const CAST: readonly Character[] = [
   },
   {
     id: 'jonjon', name: 'Jonjon', voice: 1, usual: 'cha-yen', habit: { ice: 'less' },
+    remembered: 'Less ice, more Cha Yen. You know me, boss!',
     hello: ['Boss! Quick one!', 'Engine is running, boss.'],
     happy: ['Solid! Five stars!', 'Boss, you just saved my afternoon.'],
     confused: ['Uh, boss? This one is not mine.', 'Boss, I think you gave me somebody else\'s.'],
@@ -41,6 +44,7 @@ export const CAST: readonly Character[] = [
   },
   {
     id: 'kiko', name: 'Kiko', voice: 8, usual: 'banana-milk', habit: { size: 'R' },
+    remembered: 'My little banana milk! You remembered the pearls!',
     hello: ['I have exact money!', 'Is the cat awake?'],
     happy: ['WOW!', 'Can I live here?'],
     confused: ['Um. This tastes like homework.', 'I do not think this is the one.'],
@@ -54,6 +58,7 @@ export const CAST: readonly Character[] = [
   },
   {
     id: 'tan', name: 'Ms. Tan', voice: 2, usual: 'signature', group: 2, habit: { sugar: 'lite' },
+    remembered: 'My usual, half sugar. No need to put that in writing anymore.',
     hello: ['Good morning. I have nine minutes.', 'Two today. One is a bribe.'],
     happy: ['Excellent. I am putting this in the minutes.', 'Efficient, and delicious.'],
     confused: ['This is not what we agreed.', 'I will have to escalate this. To myself.'],
@@ -67,6 +72,7 @@ export const CAST: readonly Character[] = [
   },
   {
     id: 'bea', name: 'Bea', voice: 4, usual: 'koko-yen', habit: { size: 'L' },
+    remembered: 'Large Koko Yen. You know my shift better than I do.',
     hello: ['Good morning! Yes, I know what time it is.', 'My shift starts when yours ends.'],
     happy: ['Okay, now I am awake.', 'You are the best part of my morning. Evening. Whatever.'],
     confused: ['Is this a dream? It tastes like a dream.', 'I am too sleepy to know what this is.'],
@@ -79,6 +85,7 @@ export const CAST: readonly Character[] = [
   },
   {
     id: 'dodong', name: 'Tatay Dodong', voice: -2, usual: 'okinawa', habit: { ice: 'regular' },
+    remembered: 'My Okinawa! You know what keeps this old engine running.',
     hello: ['Heard you from outside. Good sound, that pull.', 'Tank is empty, anak.'],
     happy: ['Smooth. No knocking.', 'Now the engine turns.'],
     confused: ['Hmm. Something is misfiring here.', 'Wrong part for this machine.'],
@@ -91,6 +98,7 @@ export const CAST: readonly Character[] = [
   },
   {
     id: 'vince', name: 'Vince', voice: 0, usual: 'signature', habit: { sugar: 'zero', ice: 'regular' },
+    remembered: 'You remembered. Pearls, no sugar. Fine, I am impressed.',
     hello: ['Just checking on the neighbourhood.', 'We have an app, you know. You have a cat.'],
     happy: ['Hm. Fine. It is very fine.', 'Do not quote me on this. It is wonderful.'],
     confused: ['Our machines would never do this.', 'Interesting. Not good. Interesting.'],
@@ -104,6 +112,7 @@ export const CAST: readonly Character[] = [
   },
   {
     id: 'zneb', name: 'Zneb', voice: 1, usual: 'cha-khiao', habit: {},
+    remembered: 'Cha Khiao again! You saved my favorite setting.',
     hello: ['It works on my machine.', 'Can I sit by the window? I need one more hour. Or four.'],
     happy: ['Shipped it. Ten out of ten.', 'No notes. No bugs.'],
     confused: ['Hmm. Undefined is not a milk tea.', 'I think there is a bug in my cup.'],
@@ -117,6 +126,7 @@ export const CAST: readonly Character[] = [
   },
   {
     id: 'amihan', name: 'Amihan', voice: 4, usual: 'okinawa', habit: { sugar: 'lite' },
+    remembered: 'You remembered my Okinawa. I keep coming back to this chapter.',
     hello: ['The library closes at six, so I run here at six-oh-one.', 'Shh. Sorry, habit.'],
     happy: ['I would renew this drink forever.', 'This one goes on the staff picks shelf.'],
     confused: ['I think this was filed in the wrong place.', 'Different book, same cover?'],
@@ -128,6 +138,7 @@ export const CAST: readonly Character[] = [
   },
   {
     id: 'paeng', name: 'Paeng', voice: -1, usual: 'jungle-berry', habit: { size: 'L' },
+    remembered: 'My Jungle Berry! You know which wave I like to catch.',
     hello: ['Surf is flat, so I came here.', 'Smells like summer in here.'],
     happy: ['Ohh, that is a wave.', 'Clean. So clean.'],
     confused: ['Wiped out on that one, friend.', 'Whoa. Wrong beach.'],
@@ -138,6 +149,7 @@ export const CAST: readonly Character[] = [
   },
   {
     id: 'mika', name: 'Mika', voice: 7, usual: 'signature', habit: { size: 'R' },
+    remembered: 'My regular Signature! Teach me how you remember every order?',
     hello: ['Are you hiring? Just asking. Again.', 'I practised pulling at home. My ceiling is orange now.'],
     happy: ['One day I will make one this good.', 'Okay, but how did you DO that?'],
     confused: ['Even I would not have done that. No offence!', 'Is this a test? Did I pass?'],
@@ -149,6 +161,7 @@ export const CAST: readonly Character[] = [
   },
   {
     id: 'greta', name: 'Greta', voice: 6, usual: 'nom-yen', habit: {},
+    remembered: 'My pink milk! I can order it here without my phrasebook now.',
     hello: ['My map said "hidden gem". My map was right.', 'I am learning Tagalog! Isang tsaa, please!'],
     happy: ['Ang sarap! Did I say it right?', 'This is going in the postcard.'],
     confused: ['Is this a local thing? I respect it.', 'I think I said the wrong word again.'],
@@ -159,6 +172,7 @@ export const CAST: readonly Character[] = [
   },
   {
     id: 'noel', name: 'Noel', voice: 0, usual: 'cocoa-seasalt', habit: { ice: 'none' },
+    remembered: 'My cocoa, no ice. You remember the spaces between the lines.',
     hello: ['I am a poet. I will pay in coins.', 'Something for a man with a blank page.'],
     happy: ['I have found my last line.', 'Yes. That is the feeling exactly.'],
     confused: ['This does not rhyme with anything.', 'Tragic. I can use it.'],
@@ -169,6 +183,7 @@ export const CAST: readonly Character[] = [
   },
   {
     id: 'yaya', name: 'Ate Luz', voice: 5, usual: 'emerald', habit: { sugar: 'zero' },
+    remembered: 'My Emerald, no sugar! At least someone remembers what I like.',
     hello: ['The twins are asleep. I have ten minutes of peace.', 'Do you know what is on my shoulder? I am afraid to look.'],
     happy: ['Ten perfect minutes.', 'I feel like a person again.'],
     confused: ['Even the twins would not drink this, dear.', 'I asked for peace. This is not peace.'],
@@ -179,6 +194,7 @@ export const CAST: readonly Character[] = [
   },
   {
     id: 'coach', name: 'Coach Ramil', voice: -3, usual: 'black-tiger', habit: { sugar: 'zero', size: 'L' },
+    remembered: 'LARGE TIGER, ZERO SUGAR! You know the play!',
     hello: ['HYDRATION BREAK!', 'We won! Or we lost with dignity.'],
     happy: ['THAT is championship tea!', 'Beautiful form on that pour!'],
     confused: ['FOUL! Let us run that one again.', 'We will review the footage.'],

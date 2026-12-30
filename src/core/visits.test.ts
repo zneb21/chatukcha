@@ -2,10 +2,28 @@ import { expect, it } from 'vitest'
 import { FRIENDS } from '../content/friends'
 import { create, recall } from './creation'
 import { MENU, MINE } from '../content/menu'
-import { planDay, remember, customersFor } from './day'
+import { allCharacters, planDay, remember, customersFor, usualReaction } from './day'
 import { featured, goalOf, specialOf, turnWeek } from './endless'
 import { newSave } from './progress'
 import { play } from './simulate'
+
+it('gives every returning regular a distinct reaction for remembering their own usual', () => {
+  const fresh = newSave('Boss', 'Corner', 'cozy')
+  const lines = new Set<string>()
+  for (const who of allCharacters()) {
+    const usual = who.usual
+    const again = remember(fresh, [who.id], true)
+    expect(usualReaction(fresh, who, usual, usual, true, 0)).toBeNull()
+    expect(usualReaction(again, who, usual, usual, false, 0)).toBeNull()
+    expect(usualReaction(again, who, usual, usual, true, 1)).toBeNull()
+    expect(usualReaction(again, who, usual, 'other', true, 0)).toBeNull()
+    expect(usualReaction(again, who, 'other', usual, true, 0)).toBeNull()
+    const reaction = usualReaction(again, who, usual, usual, true, 0)
+    expect(reaction).toBeTruthy()
+    lines.add(reaction!)
+  }
+  expect(lines.size).toBe(24)
+})
 
 it('introduces all eight friends, rotates visits and counts everyone at the table', () => {
   let save = newSave('Zneb', 'Corner', 'cozy')

@@ -5,7 +5,7 @@ import { ADDONS, drinkById } from '../content/menu'
 import { REMARKS } from '../content/remarks'
 import { minutesAt } from '../core/clock'
 import { Bench, nextStep, type Step } from '../core/bench'
-import { characterById, planDay, WALK_IN_CONFUSED, WALK_IN_HAPPY, WALK_IN_HELLO, type Visit } from '../core/day'
+import { characterById, planDay, usualReaction, WALK_IN_CONFUSED, WALK_IN_HAPPY, WALK_IN_HELLO, type Visit } from '../core/day'
 import { isRainy, themeOf } from '../core/endless'
 import type { Bottom, Drink, Tea } from '../core/drinks'
 import type { Order } from '../core/orders'
@@ -345,7 +345,14 @@ export class Shop extends StageScene {
           await this.present(person, look)
         }
       }
-      await this.react(person, order, verdict.drink, verdict, say, who?.happy)
+      // Check prior visits before the payment records this one. A second takeaway cup has no speaker.
+      const regular = i === 0 ? who : asking ?? null
+      const remembered = usualReaction(session.save, regular, order.wish.drinkId, verdict.drink.id, verdict.mood === 'bright', this.asked)
+      const reply = guest && asking ? (line: string, mood: Mood = 'neutral') => {
+        guest.setMood(mood)
+        return this.speech.say(asking.name, line, { step: asking.voice, syllable: () => guest.syllable() })
+      } : say
+      await this.react(person, order, verdict.drink, verdict, reply, remembered ? [remembered] : (regular ?? who)?.happy)
       if (verdict.mood === 'bright' || verdict.mood === 'happy') good++
       this.bench.next()
       this.resetStations()

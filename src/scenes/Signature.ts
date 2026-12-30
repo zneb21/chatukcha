@@ -33,8 +33,13 @@ export class Signature extends StageScene {
     super('Signature')
   }
 
-  // The keyboard changes the window's size, so this screen stays as it is.
-  protected override layout() {}
+  // Keep focused DOM inputs alive while the keyboard changes the usable screen.
+  private form: { y: number }[] = []
+  private lastTop = 0
+  protected override layout() {
+    for (const part of this.form) part.y += this.view.top - this.lastTop
+    this.lastTop = this.view.top
+  }
 
   create() {
     this.fresh()
@@ -43,6 +48,8 @@ export class Signature extends StageScene {
     this.notes = []
     playMusic('music-festival')
     this.add.image(0, 0, 'bench-evening').setOrigin(0)
+    this.lastTop = view.top
+    const first = this.children.length
     const y = view.top + 46
     panel(this, 236, y - 14, 392, 264)
     heading(this, 432, y - 14, 'Your festival drink')
@@ -83,6 +90,7 @@ export class Signature extends StageScene {
       new Button(this, 584, at, '>', { width: 34, height: 28, ramp: 'wall', sound: null, onTap: () => turn(1) })
     })
     label(this, 252, y + 226, `Sells for ${pesos(CREATION_PRICE)} in the large cup`, { ramp: 'stone', step: 1 })
+    this.form = this.children.list.slice(first) as (Phaser.GameObjects.GameObject & { y: number })[]
     tray({ scene: this }, this.add.container(), 'slate', CUP.x - 58, CUP.y - 26, CUP.x + 58, CUP.y + 14)
     this.pantry = this.add.container()
     this.cup = new CupView(this, CUP.x, CUP.y, 'giant', { layers: [] }).wake()

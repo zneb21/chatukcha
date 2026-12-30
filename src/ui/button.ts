@@ -1,4 +1,5 @@
 import Phaser from 'phaser'
+import { isPhone } from '../platform/device'
 import { play } from '../audio/audio'
 import { tint, type Ramp } from '../render/palette'
 import { badgeTexture, buttonTexture, lineTexture, type ButtonState } from './skin'
@@ -62,7 +63,8 @@ export class Button extends Phaser.GameObjects.Container {
     // The hit area reaches a little past the artwork, so a near miss still counts.
     // Along the bottom it reaches the edge of the screen, where thumbs land.
     const below = this.y > 380 ? 448 - this.y : height + 3
-    this.face.setInteractive(new Phaser.Geom.Rectangle(-3, -3, width + 6, below + 3), Phaser.Geom.Rectangle.Contains)
+    const above = isPhone() && y >= 410 ? 7 : 3
+    this.face.setInteractive(new Phaser.Geom.Rectangle(-3, -above, width + 6, below + above), Phaser.Geom.Rectangle.Contains)
     this.face.on('pointerdown', () => {
       if (this.state2 === 'off') return
       this.paint('down')

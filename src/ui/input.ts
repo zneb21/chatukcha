@@ -9,12 +9,20 @@ export function textBox(scene: StageScene, x: number, y: number, width: number, 
   box.spellcheck = false
   box.className = 'name-box'
   document.body.append(box)
+  const offsetY = y - scene.view.top
   const fit = () => {
     const canvas = scene.game.canvas.getBoundingClientRect()
     const k = canvas.width / scene.view.width
-    Object.assign(box.style, { left: `${canvas.left + (x - scene.view.left) * k}px`, top: `${canvas.top + (y - scene.view.top) * k}px`, width: `${width * k}px`, height: `${26 * k}px`, fontSize: `${20 * k}px` })
+    Object.assign(box.style, { left: `${canvas.left + (x - scene.view.left) * k}px`, top: `${canvas.top + offsetY * k}px`, width: `${width * k}px`, height: `${26 * k}px`, fontSize: `${20 * k}px` })
   }
   fit()
+  const resized = () => requestAnimationFrame(fit)
+  scene.scale.on('resize', resized)
+  window.addEventListener('resize', resized)
+  scene.events.once('shutdown', () => {
+    scene.scale.off('resize', resized)
+    window.removeEventListener('resize', resized)
+  })
   // Only letters that the game's own fonts can draw. Others lose their accent, or are left out.
   box.addEventListener('input', () => {
     const clean = box.value.replace(/[^\wÑñ '"&!?.,:;()+*/%=<>-]/gu, (c) => c.normalize('NFD').replace(/\W/g, ''))
